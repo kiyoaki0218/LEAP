@@ -1075,6 +1075,31 @@
       take(samePos.trap, 1);
       take(samePos.plain, need - picked.length);
       if (picked.length < need) take(rest, need - picked.length);
+
+      // 5) 保険: 全問出題などで blocked（セット内の他の正解）がプール全体を覆うと候補が尽きるため、
+      //    blocked を外して補充し、4択が必ず成立するようにする。
+      //    同じ語・同じ語義は重複させず、ゾーンの ID 空間（英単語 1〜 / 古文 10001〜）もまたがない。
+      if (picked.length < need) {
+        const idSpaceOf = (list) => {
+          const ids = (list || []).map(w => Number(w && w.id)).filter(n => isFinite(n));
+          return ids.length && ids[0] >= 10000 ? "kobun" : "leap";
+        };
+        const space = idSpaceOf(source);
+        const spare = [];
+        const collect = (list) => (Array.isArray(list) ? list : []).forEach(w => {
+          if (!w || w.id === target.id) return;
+          if (!w.word && !w.meaning) return;
+          if (idSpaceOf([w]) !== space) return;
+          const key = mode === "word" ? String(w.word || "") : String(w.meaning || "");
+          if (!key || usedKeys.has(key)) return;
+          if (String(w.meaning || "") === targetMeaning) return;
+          if (mode === "word" && String(w.word || "").toLowerCase() === targetWord) return;
+          spare.push({ key, word: w });
+        });
+        collect(source);
+        if (source !== ALL_WORDS) collect(ALL_WORDS);
+        take(spare, need - picked.length);
+      }
       return picked;
     }
 

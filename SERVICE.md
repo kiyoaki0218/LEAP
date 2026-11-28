@@ -9,6 +9,7 @@
 > 2. 必ず末尾の「更新履歴」に日付・変更内容を追記する。
 > 3. 数値（収録語数・実績数・ショップ点数など）や保存キーを変えた場合は、本文中の該当箇所も直す。
 > 4. このルールは `AGENTS.md` にも記載している。
+> 5. 開発の鉄則（更新情報への追記・`APP_VER`/`CACHE`・検証手順など）は `docs/鉄則.md` にまとめている。
 
 最終更新: 2026-11-29
 
@@ -315,6 +316,7 @@ const MOCK_TIER_LABELS = { 1: "最難関", 2: "難関", 3: "中堅", 4: "チャ�
 - 同じ品詞を優先。
 - 苦手単語・つづりが似た語（共通接頭辞長 `sharedPrefixLength`）を混ぜる。
 - クイズセット内の他の正解を `blocked` にして「メタ読み」を防止。
+- **全問出題などで `blocked` がプール全体を覆うと候補が尽きる**ため、最後に `blocked` を外して補充するパスを持つ（同一語・同一語義は重複させない）。補充元はプール → `ALL_WORDS` の順で、ID 空間（英単語 1〜 / 古文 10001〜）をまたがない。これにより出題数「全問」や語数の少ないカスタム範囲でも必ず4択になる。
 - 古文は同じ subject（古文）からダミーを作り、英語が混ざらない。古文の例文クイズでも同じ意味の語をダミーから除外する。
 
 ### 4.4 ゲームモード
@@ -1079,6 +1081,8 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-11-29 | 🧩 **全問出題でクイズを開始できない不具合を修正**（`js/quiz-engine.js` `pickDistractorWords`）。原因は「出題セット内の正解はダミーに使わない」`blocked` が、出題数「全問」＝セットがプール全体のときにプールの全語義を塞ぎ、ダミー候補が0件→ `options.length < 4` で全問除外されていたこと（現在UI・クラシックUIの共通経路。例文・リスニング・スペルも同じ生成を通る）。4択に足りないときは `blocked` を外してプール→ `ALL_WORDS` の順に補充する最終パスを追加（同一語・同一語義は除外、ID 空間はまたがない）。回帰テスト `tests/distractor-options.test.js`（6ケース）を追加。`APP_VER=leap-v60-distractor-fallback` / `CACHE=leap-v83`。|
+| 2026-11-29 | 📜 **開発の鉄則を `docs/鉄則.md` に明文化**。「ファイルを編集したら必ず更新情報（`SERVICE.md` §16／利用者向けは `updates_data.js`）に追記する」を筆頭に、数値・保存キーの本文反映、`APP_VER` と `CACHE` の同時更新、`sw.js` の `ASSETS` 追加、`<head>` インライン3ブロックの外部化禁止、`patches/` 再実行禁止、`LEAP_` 接頭辞、秘密情報・`noindex`、検証手順、完了チェックを一覧化。`AGENTS.md` と `SERVICE.md` 冒頭の更新ルールから参照。コード変更なし（`APP_VER=leap-v59-classic-ui-shared` / `CACHE=leap-v82` 据え置き）。|
 | 2026-11-29 | ♻️ **クラシックUIを共有エンジンへ接続**。出題セット生成（`buildQuizQuestions` / `buildQuizQuestion` / `pickDistractorWords(..., pool)`）、正解報酬（`correctAnswerCoinBonus` / `grantCorrectAnswerReward`）、誤答記録（`recordWrongAnswer`）、完走記録（`recordQuizCompletion`）、学習カレンダー（`bumpDailyLog`）を `js/quiz-engine.js` の共通関数に切り出し、現在UIとクラシックUIの両方が同じ実装を使うようにした（`classic-mode.js` は描画専念）。旧称号マスタは `js/core.js` の `CLASSIC_TITLES` / `CLASSIC_DEFAULT_TITLE_ID` に移し、HTML と cloud-sync の二重定義（「単語ビギナー」リテラル）を削除。Part名・説明は `LEAP_PARTS` を参照。`APP_VER=leap-v59-classic-ui-shared` / `CACHE=leap-v82`。|
 | 2026-11-29 | 🕰️ **クラシックUI（初期版）を追加**（`js/classic-mode.js` ＋ `screen-classic-*` 5画面）。設定・その他の「表示モード」で現在UIと切替（`LEAP_UI_MODE_V1`）。単語は現在の `LEAP_WORDS_DATA`（Part 1〜5・全2300語、カスタム範囲可）を使い、コイン・EXP・レベル・`wordStats`・`weakWords`（`source: "classic"`）・`dailyLog`・`scoreHistory`・`totalQuizzes`・`maxComboEver`・実績は現在のUIと完全共有。旧ショップの称号8種だけは `userData.classic = { highScore, ownedTitles, equippedTitle }` として前称号／後称号とは分離し、クラウド統合でも和集合・最大値でマージ。旧版（`LEAP_QUIZ_USER_DATA`）の称号・ハイスコアは初回に引き継ぐ。`APP_VER=leap-v58-classic-ui` / `CACHE=leap-v81`。|
 | 2026-11-29 | 🛒 **ショップのタブ帯を仕上げ**。横スクロール化しただけでは端で文字が切れて「壊れて見える」ため、①細いスクロールバーを常時表示（`.shop-tabs-scroll`）、②スクロールできる側にだけ端のフェード（`#shop-tabs-fade-left` / `#shop-tabs-fade-right`、`updateShopTabScrollHints()`）、③選択タブの中央寄せを `scrollIntoView` からタブ帯限定の `centerShopTab()` に変更（ページ全体が横スクロールしない）、④ショップ表示時に `initShopTabs()` でタブ位置とフェードを初期化、を追加。`APP_VER=leap-v57-shop-tab-scroll-hint` / `CACHE=leap-v80`。|
