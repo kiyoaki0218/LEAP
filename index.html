@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v54-home-notif-prompt";
+      const APP_VER = "leap-v55-ux-polish";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -581,7 +581,10 @@
           <div class="flex justify-center">
             <button type="button" onclick="speakListeningWord()" title="もう一度聞く" class="w-20 h-20 rounded-full bg-sky-50 border-2 border-sky-200 text-sky-600 hover:bg-sky-100 active:scale-95 flex items-center justify-center text-3xl transition cursor-pointer">🔊</button>
           </div>
-          <p id="quiz-listening-length" class="text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-full inline-block">0文字</p>
+          <div class="flex items-center justify-center gap-2">
+            <p id="quiz-listening-length" class="text-[11px] font-bold text-sky-700 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-full inline-block">0文字</p>
+            <button type="button" id="quiz-listening-speed-btn" onclick="cycleTtsSpeed(); speakListeningWord();" title="タップで速度変更" class="text-[11px] font-bold text-slate-700 bg-white hover:bg-slate-100 active:scale-95 border border-slate-200 px-2.5 py-0.5 rounded-full inline-block shadow-sm transition cursor-pointer">⚡ 1.0x</button>
+          </div>
           <p class="text-[11px] text-slate-400 leading-relaxed">タップでもう一度再生（音が出ないときは端末の音量・マナーモードを確認）</p>
         </div>
         <!-- スペル入力表示（見出し語を隠し、語義から英単語を入力させる） -->
@@ -662,6 +665,10 @@
         <button type="button" id="shop-tab-avatar" onclick="switchShopTab('avatar')" class="flex-1 min-w-[64px] shrink-0 py-2 px-1 text-[11px] font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap">
           <span>🦉 絵柄</span>
           <span id="avatar-owned-count" class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.2 rounded-full">1/15</span>
+        </button>
+        <button type="button" id="shop-tab-item" onclick="switchShopTab('item')" class="flex-1 min-w-[64px] shrink-0 py-2 px-1 text-[11px] font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap">
+          <span>❄️ アイテム</span>
+          <span id="item-owned-count" class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.2 rounded-full">0/2</span>
         </button>
         <button type="button" onclick="openAchievementsModal()" class="flex-1 min-w-[50px] shrink-0 py-2 px-1 text-[11px] font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap">
           <span>🏆</span>
@@ -1335,6 +1342,13 @@
       </div>
 
       <!-- リトライ / ホームボタン / 挑戦ボタン -->
+      <div id="result-review-complete-banner" class="hidden p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-center space-y-1 shadow-sm">
+        <p class="text-sm font-bold flex items-center justify-center gap-1.5">
+          <span>🎉</span>
+          <span>間違い直し完全制覇！</span>
+        </p>
+        <p class="text-xs text-emerald-600">ミスした単語をすべて復習・克服しました！素晴らしい粘り強さです！</p>
+      </div>
       <div id="result-review-mistakes" class="hidden">
         <button type="button" onclick="reviewResultMistakes()" class="w-full py-3.5 bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white font-bold rounded-xl shadow-md transition text-sm flex items-center justify-center gap-2 cursor-pointer">
           <span>🔥 間違えた単語だけ復習（<span id="result-review-count">0</span>語）</span>
@@ -1558,6 +1572,22 @@
             <span id="voice-toggle-icon">🔊</span>
             <span id="voice-toggle-label">音声読み上げ ON</span>
           </button>
+          <!-- 読み上げ速度設定 -->
+          <div class="bg-white border border-slate-200 rounded-xl p-3 space-y-2 shadow-sm">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-slate-700 flex items-center gap-1.5">
+                <span>⚡</span>
+                <span>読み上げ速度</span>
+              </span>
+              <span id="tts-speed-current-label" class="text-slate-400 font-mono font-medium">1.0x</span>
+            </div>
+            <div class="flex gap-1.5">
+              <button type="button" id="tts-speed-btn-0_8" onclick="setTtsSpeed(0.8)" class="flex-1 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">0.8x</button>
+              <button type="button" id="tts-speed-btn-1_0" onclick="setTtsSpeed(1.0)" class="flex-1 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 text-white shadow-sm transition cursor-pointer">1.0x</button>
+              <button type="button" id="tts-speed-btn-1_2" onclick="setTtsSpeed(1.2)" class="flex-1 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">1.2x</button>
+              <button type="button" id="tts-speed-btn-1_5" onclick="setTtsSpeed(1.5)" class="flex-1 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer">1.5x</button>
+            </div>
+          </div>
         </div>
 
         <div class="space-y-2 pt-3 border-t border-slate-100">
@@ -2036,7 +2066,8 @@
       dailyClears: 0, // デイリーチャレンジをクリアした回数
       reviewClears: 0, // 忘却曲線復習を完了した回数
       ownedAvatars: ["avatar_auto"],
-      equippedAvatar: "avatar_auto"
+      equippedAvatar: "avatar_auto",
+      streakFreezeCount: 0 // ストリーク・フリーズ（身代わりチケット、最大2個）
     };
 
     // ===== レベル・EXP =====
@@ -2128,6 +2159,7 @@
       if (typeof userData.lastPlayDate !== "string") userData.lastPlayDate = "";
       if (typeof userData.dailyClears !== "number") userData.dailyClears = 0;
       if (typeof userData.reviewClears !== "number") userData.reviewClears = 0;
+      userData.streakFreezeCount = Math.min(2, Math.max(0, Number(userData.streakFreezeCount) || 0));
       if (!Array.isArray(userData.ownedAvatars) || userData.ownedAvatars.length === 0) userData.ownedAvatars = ["avatar_auto"];
       if (!userData.ownedAvatars.includes("avatar_auto")) userData.ownedAvatars.unshift("avatar_auto");
       if (!AVATAR_ITEMS.some(a => a.id === userData.equippedAvatar) || !userData.ownedAvatars.includes(userData.equippedAvatar)) {
@@ -2315,7 +2347,10 @@
       const homeT = document.getElementById("home-title");
       if (hCoins) hCoins.textContent = userData.coins;
       if (hTitle) hTitle.textContent = full;
-      if (hStreak) hStreak.innerHTML = `${userData.streak || 0} <span class="text-xs font-normal text-orange-500">日</span>`;
+      if (hStreak) {
+        const freezeBadge = (userData.streakFreezeCount || 0) > 0 ? `<span class="text-[10px] bg-sky-100 text-sky-700 px-1.5 py-0.5 rounded-full ml-1" title="ストリーク・フリーズ所持数">❄️×${userData.streakFreezeCount}</span>` : "";
+        hStreak.innerHTML = `${userData.streak || 0} <span class="text-xs font-normal text-orange-500">日</span>${freezeBadge}`;
+      }
       if (hLearned) hLearned.innerHTML = `${Object.keys(userData.wordStats || {}).length} <span class="text-xs font-normal text-sky-500">語</span>`;
       if (homeT) homeT.textContent = full;
 
@@ -2565,11 +2600,56 @@
     function initSpeechSynthesis() {
       if (!window.speechSynthesis) return;
       refreshTtsVoices();
+      updateTtsSpeedUI();
       try { window.speechSynthesis.onvoiceschanged = refreshTtsVoices; } catch (e) {}
       // 最初の操作でアンロック。iPadOS は click/touchend を要求することがあるため全部拾う。
       ["pointerdown", "touchstart", "touchend", "click", "keydown"].forEach((evt) => {
         document.addEventListener(evt, unlockSpeech, { capture: true, passive: true });
       });
+    }
+
+    // ===== 音声速度設定 (0.8x / 1.0x / 1.2x / 1.5x) =====
+    const TTS_SPEED_KEY = "LEAP_TTS_SPEED_V1";
+    const TTS_SPEEDS = [0.8, 1.0, 1.2, 1.5];
+
+    function getTtsSpeed() {
+      const saved = parseFloat(localStorage.getItem(TTS_SPEED_KEY));
+      return (isFinite(saved) && saved >= 0.5 && saved <= 2.5) ? saved : 1.0;
+    }
+
+    function setTtsSpeed(speed) {
+      const num = Number(speed);
+      if (!isFinite(num) || num <= 0) return;
+      localStorage.setItem(TTS_SPEED_KEY, String(num));
+      updateTtsSpeedUI();
+      showToast(`⚡ 読み上げ速度: ${num}x`);
+    }
+
+    function cycleTtsSpeed() {
+      const current = getTtsSpeed();
+      const idx = TTS_SPEEDS.indexOf(current);
+      const next = idx >= 0 ? (TTS_SPEEDS[(idx + 1) % TTS_SPEEDS.length] || 1.0) : 1.0;
+      localStorage.setItem(TTS_SPEED_KEY, String(next));
+      updateTtsSpeedUI();
+      showToast(`⚡ 読み上げ速度: ${next}x`);
+    }
+
+    function updateTtsSpeedUI() {
+      const speed = getTtsSpeed();
+      TTS_SPEEDS.forEach((s) => {
+        const key = s.toString().replace('.', '_');
+        const btn = document.getElementById(`tts-speed-btn-${key}`);
+        if (btn) {
+          const active = Math.abs(s - speed) < 0.01;
+          btn.className = active
+            ? "flex-1 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 text-white shadow-sm transition cursor-pointer"
+            : "flex-1 py-1.5 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 transition cursor-pointer";
+        }
+      });
+      const lbl = document.getElementById("tts-speed-current-label");
+      if (lbl) lbl.textContent = `${speed}x`;
+      const qSpeed = document.getElementById("quiz-listening-speed-btn");
+      if (qSpeed) qSpeed.textContent = `⚡ ${speed}x`;
     }
 
     // opts: { lang, rate, pitch }
@@ -2583,11 +2663,12 @@
         refreshTtsVoices();
 
         const lang = options.lang || "en-US";
+        const userRate = getTtsSpeed();
         const speakOnce = (attempt) => {
           try {
             const utter = new SpeechSynthesisUtterance(clean);
             utter.lang = lang;
-            utter.rate = typeof options.rate === "number" ? options.rate : 0.9;
+            utter.rate = typeof options.rate === "number" ? options.rate : userRate;
             utter.pitch = typeof options.pitch === "number" ? options.pitch : 1.0;
             const voice = pickTtsVoice(lang);
             if (voice) utter.voice = voice;
@@ -3619,6 +3700,7 @@ listContainer.appendChild(row);
     function openSettingsModal() {
       const modal = document.getElementById("settings-modal");
       if (!modal) return;
+      updateTtsSpeedUI();
       modal.classList.remove("hidden");
       modal.classList.add("flex");
     }

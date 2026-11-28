@@ -10,7 +10,7 @@
 > 3. 数値（収録語数・実績数・ショップ点数など）や保存キーを変えた場合は、本文中の該当箇所も直す。
 > 4. このルールは `AGENTS.md` にも記載している。
 
-最終更新: 2026-11-28
+最終更新: 2026-11-29
 
 ---
 
@@ -365,10 +365,17 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
 - **復習の出題プールは `ALL_WORDS` の単語オブジェクトに置き換える**。`weakWords` の保存レコードは `id / word / meaning / 復習状態` だけを持ち、`detail.ipa` や品詞を持たない。以前はこのレコードをそのまま出題していたため、**復習クイズだけ発音記号が出なかった**（`startWeakWordsQuiz` の `canonical()`）。
 - 発音記号は `wordIpa(w)` が `detail.ipa` → `w.ipa` → `LEAP_WORD_DETAILS[String(w.id)].ipa` の順で引く。詳細データが未展開の単語（クラウドから復元した苦手など）でも表示できる。苦手単語一覧・結果画面の誤答一覧・模試の弱点分析レポートの誤答一覧にも同じヘルパーで発音記号を表示する。
 
-### 4.8 連続学習（ストリーク）
+### 4.8 連続学習（ストリーク）と身代わり保護
 
-- `recordPlayDay()` がクイズ完走時に `lastPlayDate` / `streak` を更新（前日なら+1、同日据え置き、途切れで1）。
+- `recordPlayDay()` がクイズ完走時に `lastPlayDate` / `streak` を更新（前日なら+1、同日据え置き）。
+- **ストリーク・フリーズ（身代わりチケット）**: 体調不良等で1日空いてしまった場合、`userData.streakFreezeCount > 0` であれば自動で1個消費して連続日数を保護（+1継続）し、通知トーストを表示する。ショップ（`screen-shop`）の「❄️ アイテム」タブで 500 Coin で購入可能（最大所持数 2 個）。ホーム画面の連続学習表示に所持バッジ（`❄️×N`）を表示。
 - ホームに「連続学習 n 日」を表示。
+
+### 4.8.1 間違い直しの連続復習ループUX
+
+- 結果画面の「🔥 間違えた単語だけ復習」（`reviewResultMistakes()`）を開始すると、間違い直しモード（`isMistakeReviewLoop: true`、ラウンド数追跡）として出題。
+- 再度ミスが出た場合、結果画面のボタンが「🔥 残り n 問 をさらに復習（あと少し！）」に変化してシームレスにループ継続。
+- すべて正解（ミス 0 問）で完走した瞬間に「🎉 間違い直し完全制覇！」の専用祝福カードとトーストを表示し、そのセッション内での完全克服を実感できる。
 
 ---
 
@@ -575,6 +582,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 - **ダークモード**: ヘッダーの月/太陽ボタン。`LEAP_DARK_MODE_V1`。Tailwind クラスを CSS で上書きする方式（`html.dark [class~="bg-white"]` など）。コントラスト確保のため独自調整あり。古文ゾーンは紫系テーマ（`body.kobun-mode`）。
 - **PWA**: `manifest.json`（standalone）。ホームにインストールバナー（iOS Safari は手順文言を変更、`LEAP_PWA_BANNER_DISMISSED_V1` で非表示）。
 - **音声読み上げ**: `voiceEnabled`（初期 ON）。クイズの単語、例文、辞典の詳細、リーダー本文を読み上げ。ゾーンで言語を切替。
+- **読み上げ速度調整**: `LEAP_TTS_SPEED_V1`（`0.8` / `1.0` / `1.2` / `1.5`、初期値 `1.0`）。設定シートの選択ピルまたはリスニング画面の速度ボタン（タップでサイクル切替）から変更可能。`speakEnglish` の `utter.rate` に適用。
 - **自動再生制限対策（iOS/iPadOS）**: 最初のユーザー操作（`pointerdown` / `touchstart` / `touchend` / `click` / `keydown`、capture）で `unlockSpeech()` を呼び、**空文字の発話を同期実行**して音声エンジンをアンロックする。iPadOS は `pointerdown` だけでは不十分なことがあるため `click` / `touchend` でも再試行し、アンロック用の発話は直後の `cancel()` で消さない。
 - **発話の同期実行**: 操作から 1 秒以内の `speakEnglish()` はユーザー操作内とみなして `speak()` を**同期的に**呼ぶ（iOS/iPadOS は `setTimeout` 経由の初回発話を無視する）。それ以外は `cancel()` 後に短い遅延を置いて発話する。
 - **声の選択**: `initSpeechSynthesis()` が `voiceschanged` を購読して声を再取得し、`pickTtsVoice()` が `en-US` / `ja-JP` に合う声を選ぶ。Safari は `utter.voice` が未設定だと発話せず止まることがある（WebKit bug 243055）ため、言語一致がなければ先頭の声を必ず割り当てる。一時エラー時は一度再試行する。
@@ -615,6 +623,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 | `LEAP_QUIZ_STYLE_V1` | `"normal"` / `"context"` / `"listening"` / `"spelling"` |
 | `LEAP_QUIZ_RESUME_V1` | 中断したクイズの再開情報（`{ v, subject, ids[], index, style, label, correctCount, combo, maxCombo, earnedCoins, earnedExp, score, mistakeIds[], isDaily, isWeak, savedAt }`） |
 | `LEAP_FEEDBACK_V1` | 正誤の効果音・バイブ（`"0"` でOFF。未設定はON） |
+| `LEAP_TTS_SPEED_V1` | 音声読み上げの速度倍率（`"0.8"` / `"1.0"` / `"1.2"` / `"1.5"`。未設定は `"1.0"`） |
 | `LEAP_DAILY_GOAL_SEEN_V1` | 今日の目標達成トーストを出した日（`YYYY-MM-DD`） |
 | `LEAP_GAME_MODE_V1` | `"normal"` / `"sprint"` / `"sudden"` |
 | `LEAP_QUIZ_STATUS_FILTER_V2` | 学習状況フィルタ（配列。V1 は旧形式） |
@@ -656,7 +665,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
   examHistory: [ { id, date, subject, range, correct, total, accuracy, grade, seconds } ], // 到達度テスト 最大20件
   dailyLog: { "YYYY-MM-DD": n }, // 学習カレンダー用の日別解答数（最大400日分）
   totalQuizzes, maxComboEver,
-  streak, lastPlayDate, lastDailyDate, dailyClears, reviewClears,
+  streak, streakFreezeCount, lastPlayDate, lastDailyDate, dailyClears, reviewClears,
   voiceEnabled, affixStats: {}, readerRuns, dictOpened
 }
 ```
@@ -1046,6 +1055,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-11-29 | ⚡ **音声読み上げ速度調整・間違い直し連続復習ループ・ストリークフリーズ（身代わり保護）を追加**。①**読み上げ速度調整**（`LEAP_TTS_SPEED_V1`、`0.8x` / `1.0x` / `1.2x` / `1.5x`）：設定シートに選択ピルを追加し、リスニング出題画面（`quiz-listening-box`）にも現在の速度バッジを配置してタップで即時トグル・再再生可能にした。`speakEnglish` の `utter.rate` に適用。②**間違い直し連続復習ループ**（`quiz-engine.js`）：結果画面の「🔥 間違えた単語だけ復習」をループ化（`isMistakeReviewLoop`）。まだ誤答があれば「🔥 残り n 問 をさらに復習（あと少し！）」で即座に再挑戦でき、全問正解で「🎉 間違い直し完全制覇！」の専用祝福カードとトーストを表示。③**ストリーク・フリーズ（身代わり保護）**（`userData.streakFreezeCount`）：体調不良等で1日学習が空いた際、フリーズを1個自動消費して連続日数を維持・保護（+1継続）。ショップ（`screen-shop`）に「❄️ アイテム」タブを新設し 500 Coin で購入可能（最大2個所持）。ホーム画面のストリーク表示に所持バッジ（`❄️×N`）を追加。④単体テスト `tests/streak-freeze.test.js`（7件）を追加。`APP_VER=leap-v55-ux-polish` / `CACHE=leap-v78`。|
 | 2026-11-28 | 🔔 **ホーム画面に通知許可案内バナーを追加**（`#home-notification-banner`、`js/notification.js`）。通知がOFF（未許可または無効化）の場合にホーム画面へ案内カードを表示し、「🔔 通知をONにする」をタップするとワンタップでブラウザ通知権限のリクエストとリマインダー有効化が行えるように改善。通知が有効化されるとバナーは自動で非表示となる。単体テスト `tests/notification.test.js`（7件）に状態判定のテストを追加。`APP_VER=leap-v54-home-notif-prompt` / `CACHE=leap-v77`。|
 | 2026-11-28 | 🔔 **学習リマインダー通知**（ブラウザ経由の Web Notification API / Service Worker `showNotification`）を追加（`js/notification.js`）。①設定モーダル（`#settings-modal`）に「🔔 学習リマインダー通知」を追加し、専用設定モーダル（`#notification-modal`）で通知権限の許可リクエスト、毎日の通知時刻（`<input type="time">`、初期値 `20:00`）、忘却曲線の復習対象通知・連続記録（ストリーク維持）通知の ON/OFF、即時テスト通知を操作可能にした。②アプリ起動中およびバックグラウンド時に定期チェックを行い、設定時刻に未学習かつ同日未通知（`LEAP_NOTIF_LAST_DATE`）であれば通知を発行。③Service Worker（`sw.js`）に `notificationclick` を追加し、通知タップ時にアプリへフォーカスまたは起動。④単体テスト `tests/notification.test.js`（6件）を追加。`APP_VER=leap-v53-notification-reminder` / `CACHE=leap-v76`。|
 | 2026-11-28 | 📖 単語辞典の**本誌ビューを見開きレイアウトに刷新**（`js/dict-book.js` 再設計）。LEAP本誌の見開きを忠実に再現：見開き1組＝左4語/右4語、1語＝本誌1エントリを3カラム（左＝淡い青のパネルに番号・見出し語・IPA・品詞、中＝品詞の赤い小枠＋語義①〜（赤）・▸付きメモ、右＝①②の例文と訳、`【…】` を赤太字）で表示。赤いリボンのセクション見出し・右ページの running head（`Active Vocabulary（基幹語）`）・外側下のノンブル・右端の Part 縦タブを追加。前後の見開きへ「ページをめくる」（ボタン／スワイプ／←→キー、`flip-next`/`flip-prev`）。768px未満は縦積み、ダークモードでも紙面は明るいまま。古文単語は対象外。`APP_VER=leap-v52-dict-book-spread` / `CACHE=leap-v75`。|

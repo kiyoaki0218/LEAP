@@ -1592,10 +1592,11 @@
         prefix: document.getElementById("shop-tab-prefix"),
         suffix: document.getElementById("shop-tab-suffix"),
         frame: document.getElementById("shop-tab-frame"),
-        avatar: document.getElementById("shop-tab-avatar")
+        avatar: document.getElementById("shop-tab-avatar"),
+        item: document.getElementById("shop-tab-item")
       };
-      const activeClass = "flex-1 min-w-[70px] shrink-0 py-2 px-1 text-[11px] font-bold rounded-lg bg-white shadow-sm text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap";
-      const idleClass = "flex-1 min-w-[70px] shrink-0 py-2 px-1 text-[11px] font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap";
+      const activeClass = "flex-1 min-w-[64px] shrink-0 py-2 px-1 text-[11px] font-bold rounded-lg bg-white shadow-sm text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap";
+      const idleClass = "flex-1 min-w-[64px] shrink-0 py-2 px-1 text-[11px] font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap";
       Object.keys(tabs).forEach(key => {
         if (!tabs[key]) return;
         tabs[key].className = key === tab ? activeClass : idleClass;
@@ -1619,12 +1620,46 @@
         "prefix-owned-count": `${userData.purchasedPrefixes.length}/${PREFIX_TITLES.length}`,
         "suffix-owned-count": `${userData.purchasedSuffixes.length}/${SUFFIX_TITLES.length}`,
         "frame-owned-count": `${userData.ownedFrames.length}/${FRAME_ITEMS.length}`,
-        "avatar-owned-count": `${userData.ownedAvatars.length}/${AVATAR_ITEMS.length}`
+        "avatar-owned-count": `${userData.ownedAvatars.length}/${AVATAR_ITEMS.length}`,
+        "item-owned-count": `${userData.streakFreezeCount || 0}/2`
       };
       Object.keys(ownedCounts).forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.textContent = ownedCounts[id];
       });
+
+      // サポートアイテム一覧（ストリーク・フリーズ等）
+      if (currentShopTab === "item") {
+        const count = Number(userData.streakFreezeCount) || 0;
+        const box = document.createElement("div");
+        box.className = "col-span-2 sm:col-span-3 p-4 rounded-2xl border border-sky-200 bg-sky-50/70 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4";
+        box.innerHTML = `
+          <div class="flex items-center gap-3.5 w-full sm:w-auto">
+            <div class="w-14 h-14 rounded-2xl bg-white border border-sky-200 flex items-center justify-center text-3xl shadow-sm shrink-0">
+              ❄️
+            </div>
+            <div class="text-left space-y-0.5">
+              <div class="flex items-center gap-2">
+                <h3 class="font-extrabold text-slate-800 text-base">ストリーク・フリーズ</h3>
+                <span class="text-[10px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full border border-sky-200">所持: ${count}/2</span>
+              </div>
+              <p class="text-xs text-slate-600 leading-relaxed">体調不良や忙しさで1日学習できなかったとき、連続記録（ストリーク）が途切れるのを身代わりになって防ぎます。</p>
+              <p class="text-[10px] text-slate-400">※未学習の翌日起動時に自動消費されます（最大2個まで保持可能）</p>
+            </div>
+          </div>
+          <div class="w-full sm:w-auto shrink-0 flex justify-end">
+            ${count >= 2
+              ? `<button type="button" disabled class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-200 text-slate-400 text-xs font-bold cursor-not-allowed">所持上限 (2/2)</button>`
+              : `<button type="button" onclick="buyStreakFreeze()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-95 text-white text-xs font-bold shadow-md transition cursor-pointer flex items-center justify-center gap-1.5">
+                  <span>🪙 500 Coin</span>
+                  <span>購入</span>
+                </button>`
+            }
+          </div>
+        `;
+        container.appendChild(box);
+        return;
+      }
 
       // アバターの絵柄一覧（レベル・実績で解放）
       if (currentShopTab === "avatar") {
@@ -1861,4 +1896,41 @@
     }
     function getPriceSortedSuffixList() {
       return [...SUFFIX_TITLES].sort((a, b) => a.price - b.price);
+    }
+
+    async function buyStreakFreeze() {
+      const price = 500;
+      const count = Number(userData.streakFreezeCount) || 0;
+      if (count >= 2) {
+        await showAlert({
+          title: "所持上限に達しています",
+          message: "ストリーク・フリーズは最大 2 個まで所持できます。\n未学習の日に自動で消費されたら補充しましょう！",
+          icon: "❄️"
+        });
+        return;
+      }
+      if (userData.coins < price) {
+        await showAlert({
+          title: "コインが足りません",
+          message: `必要: 🪙 ${price} Coin / 所持: 🪙 ${userData.coins} Coin\nクイズに正解してコインを貯めましょう！`,
+          icon: "🪙"
+        });
+        return;
+      }
+      const ok = await showConfirm({
+        title: "「ストリーク・フリーズ」を購入しますか？",
+        message: `🪙 ${price} Coin を消費します。\n1日学習できなかった日があっても連続学習日数を身代わりになって保護します。\n\n現在の所持数: ${count}/2 → 購入後: ${count + 1}/2\n残りコイン: 🪙 ${userData.coins - price} Coin`,
+        okText: "購入する",
+        cancelText: "やめる",
+        icon: "❄️",
+        danger: false
+      });
+      if (!ok) return;
+      userData.coins -= price;
+      userData.streakFreezeCount = count + 1;
+      saveUserData();
+      updateUserUI();
+      renderShop();
+      showToast(`❄️ ストリーク・フリーズを購入しました！（所持数: ${userData.streakFreezeCount}/2）`);
+      if (typeof cloudPushSoon === "function") cloudPushSoon("shop");
     }

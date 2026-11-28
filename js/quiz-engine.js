@@ -526,12 +526,25 @@
       return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
     }
 
-    // クイズ完走時に連続学習日数を更新（同日は据え置き、昨日から連続なら+1）
+    // クイズ完走時に連続学習日数を更新（同日は据え置き、昨日から連続なら+1、1日空きでもフリーズがあれば保護）
     function recordPlayDay() {
       const today = getTodayString();
       if (userData.lastPlayDate === today) return;
       const yesterday = addDaysToDate(today, -1);
-      userData.streak = userData.lastPlayDate === yesterday ? (userData.streak || 0) + 1 : 1;
+      if (userData.lastPlayDate === yesterday) {
+        userData.streak = (userData.streak || 0) + 1;
+      } else if (userData.lastPlayDate) {
+        const twoDaysAgo = addDaysToDate(today, -2);
+        if (userData.lastPlayDate === twoDaysAgo && (userData.streakFreezeCount || 0) > 0) {
+          userData.streakFreezeCount = Math.max(0, (userData.streakFreezeCount || 0) - 1);
+          userData.streak = (userData.streak || 0) + 1;
+          showToast(`❄️ ストリーク・フリーズが身代わりに発動！連続学習（${userData.streak}日）を守りました！`);
+        } else {
+          userData.streak = 1;
+        }
+      } else {
+        userData.streak = 1;
+      }
       userData.lastPlayDate = today;
     }
 
@@ -1318,6 +1331,8 @@
       quizState.answerLog = {}; // 模試の提出用（index → 正誤）
       quizState.answerTimes = {}; // 模試の時間配分ログ（index → 解答までの秒数）
       quizState.questionShownAt = 0;
+      quizState.isMistakeReviewLoop = !!(options && options.isMistakeReviewLoop);
+      quizState.mistakeReviewRound = Number(options && options.mistakeReviewRound) || 0;
       quizState.startLevel = getLevelState(userData.exp).level;
 
       const rInfo = document.getElementById("quiz-range-info");
@@ -2497,12 +2512,32 @@
       }
       if (leveledUp) showToast(`🎉 Lv.${levelAfter} にレベルアップ！`);
 
-      // 「間違えた単語だけ復習」ボタンの表示通制
+      // 「間違えた単語だけ復習」ボタンの表示制御 & 完全制覇バナー
       const reviewWrap = document.getElementById("result-review-mistakes");
       const reviewCount = document.getElementById("result-review-count");
+      const reviewCompleteBanner = document.getElementById("result-review-complete-banner");
       const mistakeCount = (quizState.mistakes || []).length;
-      if (reviewWrap) reviewWrap.classList.toggle("hidden", mistakeCount === 0);
-      if (reviewCount) reviewCount.textContent = String(mistakeCount);
+
+      if (quizState.isMistakeReviewLoop && mistakeCount === 0 && !isAborted) {
+        if (reviewCompleteBanner) reviewCompleteBanner.classList.remove("hidden");
+        showToast("🎉 間違い直し完全制覇！全問クリア！");
+      } else {
+        if (reviewCompleteBanner) reviewCompleteBanner.classList.add("hidden");
+      }
+
+      if (reviewWrap) {
+        reviewWrap.classList.toggle("hidden", mistakeCount === 0);
+        const reviewBtn = reviewWrap.querySelector("button");
+        if (reviewBtn) {
+          if (quizState.isMistakeReviewLoop && mistakeCount > 0) {
+            reviewBtn.className = "w-full py-3.5 bg-amber-600 hover:bg-amber-700 active:scale-[0.99] text-white font-bold rounded-xl shadow-md transition text-sm flex items-center justify-center gap-2 cursor-pointer";
+            reviewBtn.innerHTML = `<span>🔥 残り <span id="result-review-count">${mistakeCount}</span>問 をさらに復習（あと少し！）</span>`;
+          } else {
+            reviewBtn.className = "w-full py-3.5 bg-rose-600 hover:bg-rose-700 active:scale-[0.99] text-white font-bold rounded-xl shadow-md transition text-sm flex items-center justify-center gap-2 cursor-pointer";
+            reviewBtn.innerHTML = `<span>🔥 間違えた単語だけ復習（<span id="result-review-count">${mistakeCount}</span>語）</span>`;
+          }
+        }
+      }
 
       // 間違えた単語リスト（復習用）
       const mistakeSection = document.getElementById("result-mistakes-section");
@@ -2635,12 +2670,18 @@
     function reviewResultMistakes() {
       const pool = (quizState.mistakes || []).slice();
       if (!pool.length) { showToast("復習する単語がありません"); return; }
+      const round = (quizState.mistakeReviewRound || 0) + 1;
       isDailyMode = false;
       isWeakMode = false;
       quizGameMode = "normal";
       questionLimit = Math.min(20, pool.length);
-      selectedRange = { start: selectedRange.start, end: selectedRange.end, label: "間違い直し" };
-      startQuizWithPool(pool, { questionCount: questionLimit, forceNormalMode: true });
+      selectedRange = { start: selectedRange.start, end: selectedRange.end, label: round > 1 ? `間違い直し (再挑戦${round})` : "間違い直し" };
+      startQuizWithPool(pool, {
+        questionCount: questionLimit,
+        forceNormalMode: true,
+        isMistakeReviewLoop: true,
+        mistakeReviewRound: round
+      });
     }
 
     function retryCurrentQuiz() {
