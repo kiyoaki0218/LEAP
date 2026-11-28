@@ -1595,12 +1595,25 @@
         avatar: document.getElementById("shop-tab-avatar"),
         item: document.getElementById("shop-tab-item")
       };
-      const activeClass = "flex-1 min-w-[64px] shrink-0 py-2 px-1 text-[11px] font-bold rounded-lg bg-white shadow-sm text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap";
-      const idleClass = "flex-1 min-w-[64px] shrink-0 py-2 px-1 text-[11px] font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap";
+      const activeClass = "shrink-0 py-2 px-3 text-xs font-bold rounded-lg bg-white shadow-sm text-slate-900 transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap";
+      const idleClass = "shrink-0 py-2 px-3 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-300/40 transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap";
       Object.keys(tabs).forEach(key => {
-        if (!tabs[key]) return;
-        tabs[key].className = key === tab ? activeClass : idleClass;
+        const btn = tabs[key];
+        if (!btn) return;
+        const isActive = key === tab;
+        btn.className = isActive ? activeClass : idleClass;
+        const badge = btn.querySelector(`span[id$="-owned-count"]`);
+        if (badge) {
+          badge.className = isActive
+            ? "text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full font-bold"
+            : "text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full font-bold";
+        }
       });
+      if (tabs[tab]) {
+        try {
+          tabs[tab].scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        } catch (e) {}
+      }
       renderShop();
     }
 

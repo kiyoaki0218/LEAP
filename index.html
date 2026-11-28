@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v55-ux-polish";
+      const APP_VER = "leap-v56-shop-tab-scroll";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -648,32 +648,34 @@
         <p class="text-[10px] text-slate-500 text-center leading-relaxed pt-1 border-t border-slate-700/60">前称号＝「〜の」「〜な」「〜し」で終わる修飾語／後称号＝助詞なしの名詞。組み合わせると「修飾語＋肩書き」になります。</p>
       </div>
 
-      <!-- 前称号 / 後称号 / アバター / 実績切替タブ -->
-      <div class="flex flex-nowrap overflow-x-auto bg-slate-200/70 p-1 rounded-xl gap-1 no-scrollbar" style="-webkit-overflow-scrolling: touch;">
-        <button type="button" id="shop-tab-prefix" onclick="switchShopTab('prefix')" class="flex-1 min-w-[70px] shrink-0 py-2 px-1 text-[11px] font-bold rounded-lg bg-white shadow-sm text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap">
-          <span>🏷️ 前称号</span>
-          <span id="prefix-owned-count" class="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded-full">1/86</span>
-        </button>
-        <button type="button" id="shop-tab-suffix" onclick="switchShopTab('suffix')" class="flex-1 min-w-[70px] shrink-0 py-2 px-1 text-[11px] font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap">
-          <span>🎖️ 後称号</span>
-          <span id="suffix-owned-count" class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.2 rounded-full">1/84</span>
-        </button>
-        <button type="button" id="shop-tab-frame" onclick="switchShopTab('frame')" class="flex-1 min-w-[70px] shrink-0 py-2 px-1 text-[11px] font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap">
-          <span>🖼️ フレーム</span>
-          <span id="frame-owned-count" class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.2 rounded-full">1/27</span>
-        </button>
-        <button type="button" id="shop-tab-avatar" onclick="switchShopTab('avatar')" class="flex-1 min-w-[64px] shrink-0 py-2 px-1 text-[11px] font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap">
-          <span>🦉 絵柄</span>
-          <span id="avatar-owned-count" class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.2 rounded-full">1/15</span>
-        </button>
-        <button type="button" id="shop-tab-item" onclick="switchShopTab('item')" class="flex-1 min-w-[64px] shrink-0 py-2 px-1 text-[11px] font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap">
-          <span>❄️ アイテム</span>
-          <span id="item-owned-count" class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.2 rounded-full">0/2</span>
-        </button>
-        <button type="button" onclick="openAchievementsModal()" class="flex-1 min-w-[50px] shrink-0 py-2 px-1 text-[11px] font-bold rounded-lg text-slate-600 hover:text-slate-900 transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap">
-          <span>🏆</span>
-          <span id="shop-achievement-count" class="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.2 rounded-full">0/0</span>
-        </button>
+      <!-- 前称号 / 後称号 / フレーム / アバター / アイテム / 実績切替タブ（横スクロール式） -->
+      <div class="relative">
+        <div id="shop-tabs-scroll" class="flex flex-nowrap overflow-x-auto bg-slate-200/70 p-1.5 rounded-xl gap-1.5 no-scrollbar" style="-webkit-overflow-scrolling: touch; scroll-behavior: smooth;">
+          <button type="button" id="shop-tab-prefix" onclick="switchShopTab('prefix')" class="shrink-0 py-2 px-3 text-xs font-bold rounded-lg bg-white shadow-sm text-slate-900 transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
+            <span>🏷️ 前称号</span>
+            <span id="prefix-owned-count" class="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full font-bold">1/86</span>
+          </button>
+          <button type="button" id="shop-tab-suffix" onclick="switchShopTab('suffix')" class="shrink-0 py-2 px-3 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-300/40 transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
+            <span>🎖️ 後称号</span>
+            <span id="suffix-owned-count" class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full font-bold">1/84</span>
+          </button>
+          <button type="button" id="shop-tab-frame" onclick="switchShopTab('frame')" class="shrink-0 py-2 px-3 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-300/40 transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
+            <span>🖼️ フレーム</span>
+            <span id="frame-owned-count" class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full font-bold">1/27</span>
+          </button>
+          <button type="button" id="shop-tab-avatar" onclick="switchShopTab('avatar')" class="shrink-0 py-2 px-3 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-300/40 transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
+            <span>🦉 絵柄</span>
+            <span id="avatar-owned-count" class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full font-bold">1/15</span>
+          </button>
+          <button type="button" id="shop-tab-item" onclick="switchShopTab('item')" class="shrink-0 py-2 px-3 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-300/40 transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
+            <span>❄️ アイテム</span>
+            <span id="item-owned-count" class="text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full font-bold">0/2</span>
+          </button>
+          <button type="button" onclick="openAchievementsModal()" class="shrink-0 py-2 px-3 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-300/40 transition-all flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap">
+            <span>🏆 実績</span>
+            <span id="shop-achievement-count" class="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-full font-bold">0/115</span>
+          </button>
+        </div>
       </div>
 
       <!-- 四角いボックスのグリッド一覧 -->
