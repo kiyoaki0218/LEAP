@@ -522,6 +522,9 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 - 称号は価格順ソート表示（`getPriceSortedPrefixList` など）。
 - 初期所持: `pre_init`（始まりの）、`suf_beginner`（ビギナー）、`frame_normal`、`avatar_auto`（🦉）。
 - 各タブの分母／分子バッジは `renderShop()` の冒頭で全タブ分をまとめて最新化する（タブを開くまで古い値が残らないように）。
+- タブ帯（`#shop-tabs-scroll`）は**横スクロール式**。6タブを均等幅で圧縮しないため、狭い画面でもタブ名とバッジが重ならない。
+  - 続きがあることが分かるよう、**細いスクロールバーを常時表示**し、端に達していない側へ**フェード（`#shop-tabs-fade-left` / `#shop-tabs-fade-right`）**を出す（`updateShopTabScrollHints()`、スクロール・リサイズ時に更新）。
+  - タブ選択時は `centerShopTab()` がタブ帯だけをスムーズに横スクロールして選択タブを中央へ寄せる（`scrollIntoView` は使わない＝ページ全体が横に動かない）。ショップを開いたときは `initShopTabs()` が現在のタブ位置とフェード状態を初期化する。
 
 ### 7.2 実績（`ACHIEVEMENTS`）
 
@@ -1055,6 +1058,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-11-29 | 🛒 **ショップのタブ帯を仕上げ**。横スクロール化しただけでは端で文字が切れて「壊れて見える」ため、①細いスクロールバーを常時表示（`.shop-tabs-scroll`）、②スクロールできる側にだけ端のフェード（`#shop-tabs-fade-left` / `#shop-tabs-fade-right`、`updateShopTabScrollHints()`）、③選択タブの中央寄せを `scrollIntoView` からタブ帯限定の `centerShopTab()` に変更（ページ全体が横スクロールしない）、④ショップ表示時に `initShopTabs()` でタブ位置とフェードを初期化、を追加。`APP_VER=leap-v57-shop-tab-scroll-hint` / `CACHE=leap-v80`。|
 | 2026-11-29 | 🛒 **カスタムショップのタブをスクロール式に刷新**。タブ数増加（前称号/後称号/フレーム/絵柄/アイテム/実績）に伴い、狭い画面で各ボタンの文字やバッジが圧縮されて被る問題を解消。`flex-1` の強制均等幅を廃止し、水平スクロールコンテナ（`-webkit-overflow-scrolling: touch`、`no-scrollbar`）に変更。十分なパディング（`px-3 py-2 text-xs`）と角丸バッジを確保し、タブ選択時に `scrollIntoView` でアクティブなタブが中央へスムーズにスクロールするように改善。`APP_VER=leap-v56-shop-tab-scroll` / `CACHE=leap-v79`。|
 | 2026-11-29 | ⚡ **音声読み上げ速度調整・間違い直し連続復習ループ・ストリークフリーズ（身代わり保護）を追加**。①**読み上げ速度調整**（`LEAP_TTS_SPEED_V1`、`0.8x` / `1.0x` / `1.2x` / `1.5x`）：設定シートに選択ピルを追加し、リスニング出題画面（`quiz-listening-box`）にも現在の速度バッジを配置してタップで即時トグル・再再生可能にした。`speakEnglish` の `utter.rate` に適用。②**間違い直し連続復習ループ**（`quiz-engine.js`）：結果画面の「🔥 間違えた単語だけ復習」をループ化（`isMistakeReviewLoop`）。まだ誤答があれば「🔥 残り n 問 をさらに復習（あと少し！）」で即座に再挑戦でき、全問正解で「🎉 間違い直し完全制覇！」の専用祝福カードとトーストを表示。③**ストリーク・フリーズ（身代わり保護）**（`userData.streakFreezeCount`）：体調不良等で1日学習が空いた際、フリーズを1個自動消費して連続日数を維持・保護（+1継続）。ショップ（`screen-shop`）に「❄️ アイテム」タブを新設し 500 Coin で購入可能（最大2個所持）。ホーム画面のストリーク表示に所持バッジ（`❄️×N`）を追加。④単体テスト `tests/streak-freeze.test.js`（7件）を追加。`APP_VER=leap-v55-ux-polish` / `CACHE=leap-v78`。|
 | 2026-11-28 | 🔔 **ホーム画面に通知許可案内バナーを追加**（`#home-notification-banner`、`js/notification.js`）。通知がOFF（未許可または無効化）の場合にホーム画面へ案内カードを表示し、「🔔 通知をONにする」をタップするとワンタップでブラウザ通知権限のリクエストとリマインダー有効化が行えるように改善。通知が有効化されるとバナーは自動で非表示となる。単体テスト `tests/notification.test.js`（7件）に状態判定のテストを追加。`APP_VER=leap-v54-home-notif-prompt` / `CACHE=leap-v77`。|

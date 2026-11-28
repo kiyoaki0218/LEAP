@@ -727,7 +727,10 @@
         }
       });
       window.scrollTo(0, 0);
-      if (screenId === "screen-shop") renderShop();
+      if (screenId === "screen-shop") {
+        renderShop();
+        if (typeof initShopTabs === "function") initShopTabs();
+      }
       if (screenId === "screen-select") {
         loadCustomRange();
         renderPartSelectList();

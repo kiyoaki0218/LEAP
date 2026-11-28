@@ -2,6 +2,19 @@
 body { font-family: 'Inter', 'Noto Sans JP', sans-serif; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ===== ショップのタブ帯（横スクロール） ===== */
+/* 細いスクロールバーを常時表示し、続きのタブがあることを分かるようにする */
+.shop-tabs-scroll { scrollbar-width: thin; scrollbar-color: rgba(100, 116, 139, 0.55) transparent; }
+.shop-tabs-scroll::-webkit-scrollbar { height: 5px; }
+.shop-tabs-scroll::-webkit-scrollbar-track { background: transparent; }
+.shop-tabs-scroll::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.55); border-radius: 999px; }
+.shop-tabs-scroll::-webkit-scrollbar-thumb:hover { background: rgba(71, 85, 105, 0.75); }
+.shop-tabs-fade { position: absolute; top: 0; bottom: 6px; width: 22px; pointer-events: none; z-index: 1; }
+.shop-tabs-fade-left { left: 0; background: linear-gradient(to right, rgba(226, 232, 240, 0.98), rgba(226, 232, 240, 0)); }
+.shop-tabs-fade-right { right: 0; background: linear-gradient(to left, rgba(226, 232, 240, 0.98), rgba(226, 232, 240, 0)); }
+html.dark .shop-tabs-fade-left, html[data-theme="dark"] .shop-tabs-fade-left { background: linear-gradient(to right, rgba(15, 23, 42, 0.98), rgba(15, 23, 42, 0)); }
+html.dark .shop-tabs-fade-right, html[data-theme="dark"] .shop-tabs-fade-right { background: linear-gradient(to left, rgba(15, 23, 42, 0.98), rgba(15, 23, 42, 0)); }
 /* forwards を付けない: 終了後も transform が残ると中の position: sticky がずれるため */
 .fade-in { animation: fadeIn 0.2s ease-in-out; }
 /* 辞典は中に sticky な絞り込みバーがあるため、transform を使わないフェードにする */

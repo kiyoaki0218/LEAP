@@ -1585,6 +1585,54 @@
 
     // ショップ機能
     let currentShopTab = "prefix";
+    let shopTabScrollBound = false;
+
+    // 端のフェードをスクロール位置に合わせて出し入れする（続きがある合図）
+    function updateShopTabScrollHints() {
+      const scroll = document.getElementById("shop-tabs-scroll");
+      if (!scroll) return;
+      const left = document.getElementById("shop-tabs-fade-left");
+      const right = document.getElementById("shop-tabs-fade-right");
+      const max = scroll.scrollWidth - scroll.clientWidth;
+      const canScroll = max > 2;
+      if (left) left.classList.toggle("hidden", !canScroll || scroll.scrollLeft <= 2);
+      if (right) right.classList.toggle("hidden", !canScroll || scroll.scrollLeft >= max - 2);
+    }
+
+    // 選択中のタブをタブ帯の中央へ寄せる（ページ全体は横スクロールさせない）
+    function centerShopTab(tab, smooth) {
+      const scroll = document.getElementById("shop-tabs-scroll");
+      const btn = document.getElementById(`shop-tab-${tab}`);
+      if (!scroll || !btn) return;
+      const offset = (btn.getBoundingClientRect().left - scroll.getBoundingClientRect().left)
+        - (scroll.clientWidth - btn.offsetWidth) / 2;
+      const max = scroll.scrollWidth - scroll.clientWidth;
+      const next = Math.max(0, Math.min(scroll.scrollLeft + offset, max));
+      if (typeof scroll.scrollTo === "function") {
+        scroll.scrollTo({ left: next, behavior: smooth ? "smooth" : "auto" });
+      } else {
+        scroll.scrollLeft = next;
+      }
+      updateShopTabScrollHints();
+    }
+
+    // ショップを開いたときにタブ帯の状態を初期化する
+    function initShopTabs() {
+      const scroll = document.getElementById("shop-tabs-scroll");
+      if (!scroll) return;
+      if (!shopTabScrollBound) {
+        shopTabScrollBound = true;
+        scroll.addEventListener("scroll", updateShopTabScrollHints, { passive: true });
+        window.addEventListener("resize", updateShopTabScrollHints);
+      }
+      centerShopTab(currentShopTab, false);
+      updateShopTabScrollHints();
+      // 表示直後は幅が確定していないことがあるため、レイアウト後に再計算する
+      requestAnimationFrame(() => {
+        centerShopTab(currentShopTab, false);
+        updateShopTabScrollHints();
+      });
+    }
 
     function switchShopTab(tab) {
       currentShopTab = tab;
@@ -1609,11 +1657,7 @@
             : "text-[10px] bg-slate-200 text-slate-600 px-1.5 py-0.5 rounded-full font-bold";
         }
       });
-      if (tabs[tab]) {
-        try {
-          tabs[tab].scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
-        } catch (e) {}
-      }
+      centerShopTab(tab, true);
       renderShop();
     }
 
