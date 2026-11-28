@@ -116,7 +116,7 @@
 
 ホームの導線は「主導線を上・副次機能を下」の順に並べる。学習ツール（到達度テスト・模試・学習記録・語源・ショップ・実績）とツール（辞典・ご意見・設定）は **`#home-more-menu` として常時表示**する（以前は「📚 ほかのメニュー」の `<details>` に折りたたんでいたが、ショップなどの準メイン機能が設定経由でしか開けず見つけにくかったため廃止）。ヘッダーのコイン表示（`#header-coins-btn`）もタップでショップへ遷移する。ヘッダーの「?」ボタンと設定シートの「使い方ガイド」から `guide-modal`（3ステップ＋学習状況の見かた＋使える機能＋データ保存の説明）を開ける。`home-onboarding` は `totalQuizzes === 0` かつ `scoreHistory` と `wordStats` が空のときだけ表示し、閉じると `LEAP_ONBOARDING_DISMISSED_V1` に記録して以後は出さない。ガイドの「10問でためす」は先頭100語から10問を学習状況フィルタなしで開始する（`startBeginnerQuiz`）。
 
-模試の共有リンク `?mock=<examId>` で開くと、Supabase クライアントの初期化だけを待ってから該当模試を開く（`checkMockExamLink` → `scheduleLinkedMockExam` → `openLinkedMockExam`）。**ログインは不要**。お知らせの本文かタイトルに「模試」を含む場合、ホームのお知らせ行と一覧モーダルに「模試ページを開く」ボタンが出る（`announcementAction`）。
+模試の共有リンク `?mock=<examId>` で開くと、Supabase クライアントの初期化だけを待ってから該当模試を開く（`checkMockExamLink` → `scheduleLinkedMockExam` → `openLinkedMockExam`）。**ログインは不要**。お知らせの本文かタイトルに「模試」を含む場合、お知らせ一覧モーダルに「模試ページを開く」ボタンが出る（`announcementAction`。ホームの2件表示には付けない）。
 
 ---
 
@@ -399,7 +399,7 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
 
 日時を揃えた「時間割制」の模試。**受験はログイン不要**で、未ログインでも受験・採点・復習・端末保存ができる。全国集計（偏差値・順位・志望校判定）への提出と `get_mock_exam_report` は Supabase ＋ ログイン時のみ。Supabase 未設定／通信不可のときは、端末内の単語から作る「いつでも実力診断模試」（Part 1〜5 を均等に混ぜた30問・20分・何度でも受験可）を一覧の先頭に表示する。診断模試も難易度つき採点で偏差値・志望校判定の目安を出す。
 
-- **スケジュール**: `mock_exams` を新しい順に取得し、開催中／開催前を先、終了済みを後に並べる。`start_at` / `end_at` で次の3状態を判定（`mockPhase`）。
+- **スケジュール**: `mock_exams` を新しい順に取得し、開催中／開催前を先、終了済みを後に並べる。`start_at` / `end_at` で次の3状態を判定（`mockPhase`）。終了後はバッジを「終了済み」（その回の結果が端末にあれば「受験済み」）と表示する。
   - 開催前（`now < start_at`）: 開始までのカウントダウンと志望校登録。
   - 受験時間枠内（`start_at <= now <= end_at`）: 「模試を開始する」。制限時間は開催回の `duration_sec`（既定 1500 秒 = 25 分）。
   - 終了後（`now > end_at`）: 成績表（確定 or 暫定）と志望校判定を表示。
@@ -824,7 +824,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 
 #### 公開側（`index.html`）
 
-- **お知らせ**: ホーム上部に公開期間内の最新2件を表示（`pinned` → `published_at` の順）。「すべて見る」で `announcements-modal` に全件表示。未読は `LEAP_ANNOUNCEMENTS_SEEN_V1` で管理し、NEW バッジを出す。**Supabase 未設定時・取得失敗時は何も表示しない**（静的フォールバックなし）。
+- **お知らせ**: ホーム上部に公開期間内の最新2件を表示（`pinned` → `published_at` の順）。「すべて見る」で `announcements-modal` に全件表示。未読は `LEAP_ANNOUNCEMENTS_SEEN_V1` で管理し、NEW バッジを出す。ホームの行には「模試へ」ボタンを付けない（行全体をタップで一覧を開く）。ダークモードでは面を暗いスレートにし、日付などの琥珀色文字を明るい琥珀色にする（`#home-announcements`）。**Supabase 未設定時・取得失敗時は何も表示しない**（静的フォールバックなし）。
 - **意見箱**: ホーム下部・設定シート・模試成績表の3か所から `feedback-modal` を開く。種別（感想/要望/不具合/称賛/その他）、本文（最大2,000字）、★1〜5（任意）、連絡先（任意）、自動添付（表示中の画面名・教科・UA）。下書きは `LEAP_FEEDBACK_DRAFT_V1` に保存。
 - **未ログインでも投稿可**。未設定・オフライン時は送信ボタンを案内に切り替え、「文面をコピー」で定型文をクリップボードへ。
 - 投稿は `rpc("submit_feedback", ...)` を呼ぶだけ。テーブルへの直接 INSERT 権限は anon に与えない。
@@ -1081,6 +1081,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-11-29 | ✨ **タップ後に残る光りを解消し、ダークモードのお知らせと模試の終了表示を調整**。①タップした要素の hover 色がタッチ端末で残る問題に対して、Tailwind の `future.hoverOnlyWhenSupported` を有効化（`hover:` を `@media (hover: hover) and (pointer: fine)` に限定）、自前 CSS の `:hover`（`.menu-tile` / `.reader-target` / ダーク時の `hover:bg-*`）も同じメディア条件に移動し、`-webkit-tap-highlight-color: transparent` を追加。②`#home-announcements` のダーク配色（暗い面＋琥珀色の文字、`text-amber-700/70` などスラッシュ付きクラスの視認性）を修正し、ホームの各お知らせ行から「模試へ」ボタンを外した（一覧モーダルの導線は維持。`hover:bg-amber-100/60` はダーク上書きが常時当たっていたため `hover:bg-amber-100` に変更）。③連続正解の背景明滅・発光（`feverPulse5` / `feverPulse10` / `feverTextGlow*` と `.fever-*-active`）を削除し、コンボバッジのポップとトーストのみ残した。④模試の終了バッジを「終了済み」、結果が端末にある回は「受験済み」と表示（`mockRenderExamList` / `mockRenderStatus` / カウントダウン）。`APP_VER=leap-v61-ui-polish` / `CACHE=leap-v84`。|
 | 2026-11-29 | 🧩 **全問出題でクイズを開始できない不具合を修正**（`js/quiz-engine.js` `pickDistractorWords`）。原因は「出題セット内の正解はダミーに使わない」`blocked` が、出題数「全問」＝セットがプール全体のときにプールの全語義を塞ぎ、ダミー候補が0件→ `options.length < 4` で全問除外されていたこと（現在UI・クラシックUIの共通経路。例文・リスニング・スペルも同じ生成を通る）。4択に足りないときは `blocked` を外してプール→ `ALL_WORDS` の順に補充する最終パスを追加（同一語・同一語義は除外、ID 空間はまたがない）。回帰テスト `tests/distractor-options.test.js`（6ケース）を追加。`APP_VER=leap-v60-distractor-fallback` / `CACHE=leap-v83`。|
 | 2026-11-29 | 📜 **開発の鉄則を `docs/鉄則.md` に明文化**。「ファイルを編集したら必ず更新情報（`SERVICE.md` §16／利用者向けは `updates_data.js`）に追記する」を筆頭に、数値・保存キーの本文反映、`APP_VER` と `CACHE` の同時更新、`sw.js` の `ASSETS` 追加、`<head>` インライン3ブロックの外部化禁止、`patches/` 再実行禁止、`LEAP_` 接頭辞、秘密情報・`noindex`、検証手順、完了チェックを一覧化。`AGENTS.md` と `SERVICE.md` 冒頭の更新ルールから参照。コード変更なし（`APP_VER=leap-v59-classic-ui-shared` / `CACHE=leap-v82` 据え置き）。|
 | 2026-11-29 | ♻️ **クラシックUIを共有エンジンへ接続**。出題セット生成（`buildQuizQuestions` / `buildQuizQuestion` / `pickDistractorWords(..., pool)`）、正解報酬（`correctAnswerCoinBonus` / `grantCorrectAnswerReward`）、誤答記録（`recordWrongAnswer`）、完走記録（`recordQuizCompletion`）、学習カレンダー（`bumpDailyLog`）を `js/quiz-engine.js` の共通関数に切り出し、現在UIとクラシックUIの両方が同じ実装を使うようにした（`classic-mode.js` は描画専念）。旧称号マスタは `js/core.js` の `CLASSIC_TITLES` / `CLASSIC_DEFAULT_TITLE_ID` に移し、HTML と cloud-sync の二重定義（「単語ビギナー」リテラル）を削除。Part名・説明は `LEAP_PARTS` を参照。`APP_VER=leap-v59-classic-ui-shared` / `CACHE=leap-v82`。|

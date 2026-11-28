@@ -2144,26 +2144,17 @@
           showToast("⏱ コンボボーナス +3秒！");
         }
 
-        // Feverアニメーション
+        // コンボ演出（バッジのポップのみ。色の明滅はしない）
         const comboBadge = document.getElementById("quiz-combo-badge");
-        const quizSection = document.getElementById("screen-quiz");
         if (comboBadge) {
           comboBadge.classList.remove("combo-pop-anim");
           void comboBadge.offsetWidth; // reflow
           comboBadge.classList.add("combo-pop-anim");
           setTimeout(() => comboBadge.classList.remove("combo-pop-anim"), 400);
         }
-        if (quizState.combo === 10 && quizSection) {
-          quizSection.classList.remove("fever-5-active","fever-10-active");
-          void quizSection.offsetWidth;
-          quizSection.classList.add("fever-10-active");
-          setTimeout(() => quizSection.classList.remove("fever-10-active"), 800);
+        if (quizState.combo === 10) {
           showToast("🔥🔥 10 COMBO FEVER!! 🔥🔥");
-        } else if (quizState.combo === 5 && quizSection) {
-          quizSection.classList.remove("fever-5-active","fever-10-active");
-          void quizSection.offsetWidth;
-          quizSection.classList.add("fever-5-active");
-          setTimeout(() => quizSection.classList.remove("fever-5-active"), 800);
+        } else if (quizState.combo === 5) {
           showToast("🔥 5 COMBO! 熱い！");
         }
 

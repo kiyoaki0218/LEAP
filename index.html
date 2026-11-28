@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v60-distractor-fallback";
+      const APP_VER = "leap-v61-ui-polish";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -47,6 +47,8 @@
   <script>
     tailwind.config = {
       darkMode: 'class',
+      // タッチ端末でタップ後に hover の色が残る（ずっと光って見える）のを防ぐ
+      future: { hoverOnlyWhenSupported: true },
       theme: {
         extend: {
           colors: {
@@ -3596,13 +3598,12 @@ listContainer.appendChild(row);
         badge.classList.toggle("hidden", unread === 0);
       }
       list.innerHTML = communityAnnouncements.slice(0, 2).map((a) => `
-        <div class="flex items-start gap-1.5 rounded-lg px-1 py-0.5 hover:bg-amber-100/60 transition">
+        <div class="flex items-start gap-1.5 rounded-lg px-1 py-0.5 hover:bg-amber-100 transition">
           <span class="text-amber-500 text-[10px] mt-0.5">•</span>
           <button type="button" onclick="openAnnouncementsModal()" class="min-w-0 flex-1 text-left cursor-pointer">
             <span class="block text-[11px] font-bold text-amber-900 truncate">${escapeHtml(a.title)}</span>
             <span class="block text-[9px] text-amber-700/70">${formatCommunityDate(a.published_at)}</span>
           </button>
-          ${announcementAction(a) === "mock" ? `<button type="button" onclick="openMockFromAnnouncement()" class="shrink-0 text-[9px] font-extrabold text-rose-700 bg-white/70 border border-rose-200 rounded-full px-1.5 py-0.5 hover:bg-white cursor-pointer">模試へ ›</button>` : ""}
         </div>`).join("");
     }
 

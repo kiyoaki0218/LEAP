@@ -1,5 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap');
 body { font-family: 'Inter', 'Noto Sans JP', sans-serif; }
+/* タップ時にブラウザが独自に付けるハイライト（タップ後に残って光って見える）を止める */
+html { -webkit-tap-highlight-color: transparent; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
@@ -22,41 +24,14 @@ html.dark .shop-tabs-fade-right, html[data-theme="dark"] .shop-tabs-fade-right {
 @keyframes fadeInFlat { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
-/* ===== Fever演出アニメーション ===== */
-@keyframes feverPulse5 {
-  0%   { background-color: transparent; }
-  25%  { background-color: rgba(251, 191, 36, 0.18); }
-  50%  { background-color: transparent; }
-  75%  { background-color: rgba(251, 191, 36, 0.18); }
-  100% { background-color: transparent; }
-}
-@keyframes feverPulse10 {
-  0%   { background-color: transparent; }
-  20%  { background-color: rgba(239, 68, 68, 0.18); }
-  40%  { background-color: transparent; }
-  60%  { background-color: rgba(239, 68, 68, 0.18); }
-  80%  { background-color: transparent; }
-  100% { background-color: rgba(239, 68, 68, 0.1); }
-}
+/* ===== コンボ演出アニメーション（背景の明滅・発光は行わない） ===== */
 @keyframes comboPop {
   0%   { transform: scale(1); }
   40%  { transform: scale(1.35); }
   70%  { transform: scale(0.92); }
   100% { transform: scale(1); }
 }
-@keyframes feverTextGlow {
-  0%,100% { text-shadow: none; }
-  50%      { text-shadow: 0 0 12px rgba(251,191,36,0.9), 0 0 24px rgba(251,191,36,0.5); }
-}
-@keyframes feverTextGlow10 {
-  0%,100% { text-shadow: none; }
-  50%      { text-shadow: 0 0 12px rgba(239,68,68,0.9), 0 0 24px rgba(239,68,68,0.5); }
-}
-.fever-5-active  { animation: feverPulse5  0.7s ease-out; }
-.fever-10-active { animation: feverPulse10 0.7s ease-out; }
 .combo-pop-anim  { animation: comboPop 0.35s cubic-bezier(.36,.07,.19,.97); }
-.fever-5-active  #quiz-combo-badge { animation: feverTextGlow   0.7s ease-out; }
-.fever-10-active #quiz-combo-badge { animation: feverTextGlow10 0.7s ease-out; }
 
 /* ===== 自力想起（ブレイン・ファースト）＆選択肢スライドイン ===== */
 @keyframes brainMaskPulse {
@@ -132,8 +107,16 @@ html.dark [class~="bg-rose-500"], html.dark [class~="bg-rose-600"] { background-
 /* 主要ボタン（濃いスレート）はページに沈むため一段明るく */
 html.dark [class~="bg-slate-900"] { background-color: #334155 !important; }
 html.dark [class~="bg-slate-800"] { background-color: #3f4e66 !important; }
-html.dark [class~="hover:bg-slate-800"]:hover { background-color: #475569 !important; }
-html.dark [class~="hover:bg-slate-900"]:hover { background-color: #475569 !important; }
+@media (hover: hover) and (pointer: fine) {
+  html.dark [class~="hover:bg-slate-800"]:hover { background-color: #475569 !important; }
+  html.dark [class~="hover:bg-slate-900"]:hover { background-color: #475569 !important; }
+}
+
+/* お知らせカード（ダーク）: 茶色の面に暗い文字で読みづらいため、暗い面＋琥珀色の文字にそろえる */
+html.dark #home-announcements { background-color: #1b2434 !important; border-color: #334155 !important; }
+html.dark #home-announcements [class*="hover:bg-amber-"]:hover { background-color: rgba(217,119,6,0.18) !important; }
+html.dark #home-announcements [class*="text-amber-700/"],
+html.dark #home-announcements [class*="text-amber-900/"] { color: rgba(252,211,77,0.78) !important; }
 
 /* --- 文字色 --- */
 html.dark [class~="text-slate-900"], html.dark [class~="text-slate-800"] { color: #f8fafc !important; }
@@ -245,7 +228,9 @@ html.dark .reader-ja { color: #b6c3d4; }
   font-weight: 700;
   cursor: pointer;
 }
-.reader-target:hover { background: #fde68a; }
+@media (hover: hover) and (pointer: fine) {
+  .reader-target:hover { background: #fde68a; }
+}
 html.dark .reader-target { background: rgba(217,119,6,0.35); color: #fde68a; border-bottom-color: #f59e0b; }
 
 /* ===== 出題の学習状況フィルター（チップ内の語数） ===== */
@@ -336,10 +321,18 @@ html.dark .cal-cell.l4, html[data-theme="dark"] .cal-cell.l4 { background: #10b9
 
 /* ===== ダークモード追加調整（コントラスト・半透明の抜けを補修） ===== */
 /* 白文字を乗せるブランド色ボタンは少し濃くして読みやすさを確保 */
-html.dark [class~="bg-emerald-600"], html.dark [class~="hover:bg-emerald-700"]:hover { background-color: #047857 !important; }
+html.dark [class~="bg-emerald-600"] { background-color: #047857 !important; }
+@media (hover: hover) and (pointer: fine) {
+  html.dark [class~="hover:bg-emerald-700"]:hover { background-color: #047857 !important; }
+}
 html.dark [class~="bg-indigo-600"] { background-color: #4338ca !important; }
-html.dark [class~="hover:bg-indigo-700"]:hover { background-color: #4338ca !important; }
-html.dark [class~="bg-rose-700"], html.dark [class~="hover:bg-rose-700"]:hover { background-color: #9f1239 !important; }
+@media (hover: hover) and (pointer: fine) {
+  html.dark [class~="hover:bg-indigo-700"]:hover { background-color: #4338ca !important; }
+}
+html.dark [class~="bg-rose-700"] { background-color: #9f1239 !important; }
+@media (hover: hover) and (pointer: fine) {
+  html.dark [class~="hover:bg-rose-700"]:hover { background-color: #9f1239 !important; }
+}
 html.dark [class~="bg-orange-500"], html.dark [class~="bg-orange-600"] { background-color: #c2410c !important; }
 html.dark [class~="bg-slate-300"] { background-color: #475569 !important; }
 
@@ -396,7 +389,9 @@ html.dark select option { background-color: #1e293b; color: #f8fafc; }
   transition: background-color 0.15s, border-color 0.15s, transform 0.15s;
   cursor: pointer;
 }
-.menu-tile:hover { background-color: #f8fafc; }
+@media (hover: hover) and (pointer: fine) {
+  .menu-tile:hover { background-color: #f8fafc; }
+}
 .menu-tile:active { transform: scale(0.98); }
 .menu-tile-icon { display: block; font-size: 1rem; line-height: 1; }
 .menu-tile-label {
@@ -417,7 +412,9 @@ html.dark select option { background-color: #1e293b; color: #f8fafc; }
   white-space: nowrap;
 }
 .menu-tile--shop { border-color: #fde68a; }
-.menu-tile--shop:hover { background-color: #fffbeb; }
+@media (hover: hover) and (pointer: fine) {
+  .menu-tile--shop:hover { background-color: #fffbeb; }
+}
 .menu-tile--shop .menu-tile-sub { color: #b45309; }
 .menu-tile--row {
   text-align: center;
@@ -428,8 +425,10 @@ html.dark select option { background-color: #1e293b; color: #f8fafc; }
 
 html.dark .menu-tile,
 html[data-theme="dark"] .menu-tile { background-color: #172033; border-color: #334155; }
-html.dark .menu-tile:hover,
-html[data-theme="dark"] .menu-tile:hover { background-color: #1f2a40; }
+@media (hover: hover) and (pointer: fine) {
+  html.dark .menu-tile:hover,
+  html[data-theme="dark"] .menu-tile:hover { background-color: #1f2a40; }
+}
 html.dark .menu-tile-label,
 html[data-theme="dark"] .menu-tile-label { color: #f8fafc; }
 html.dark .menu-tile-sub,
