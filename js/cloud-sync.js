@@ -261,6 +261,19 @@
       merged.equippedFrame = a.equippedFrame || b.equippedFrame;
       merged.equippedAvatar = a.equippedAvatar || b.equippedAvatar;
 
+      // クラシックUI（初期版）の称号・ハイスコアも両端末で統合する
+      const ac = (a.classic && typeof a.classic === "object") ? a.classic : {};
+      const bc = (b.classic && typeof b.classic === "object") ? b.classic : {};
+      merged.classic = {
+        highScore: Math.max(cloudNum(ac.highScore), cloudNum(bc.highScore)),
+        ownedTitles: Array.from(new Set([
+          ...(Array.isArray(ac.ownedTitles) ? ac.ownedTitles : []),
+          ...(Array.isArray(bc.ownedTitles) ? bc.ownedTitles : [])
+        ])),
+        equippedTitle: ac.equippedTitle || bc.equippedTitle
+          || (typeof getClassicDefaultTitle === "function" ? getClassicDefaultTitle().name : "")
+      };
+
       const as = a.wordStats || {}, bs = b.wordStats || {};
       const wordStats = {};
       new Set([...Object.keys(as), ...Object.keys(bs)]).forEach((id) => {

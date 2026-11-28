@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v57-shop-tab-scroll-hint";
+      const APP_VER = "leap-v59-classic-ui-shared";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -1377,6 +1377,190 @@
       </div>
     </section>
 
+    <!-- ===== クラシックUI（初期版のシンプル画面）。設定から切り替え。データは現在のものを使用 ===== -->
+    <section id="screen-classic-home" class="fade-in hidden space-y-6">
+      <div class="text-center space-y-2 py-4">
+        <span class="inline-block px-3 py-1 bg-emerald-100 text-emerald-800 text-xs font-semibold rounded-full tracking-wider">SIMPLE &amp; SPEEDY</span>
+        <h2 class="text-3xl font-extrabold tracking-tight text-slate-900">LEAP 4択英単語</h2>
+        <p class="text-slate-500 text-sm">英語から日本語の語義を素早く答えるトレーニング</p>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="p-3 bg-slate-50 rounded-xl">
+          <p class="text-xs text-slate-400 font-medium">ハイスコア</p>
+          <p id="classic-home-highscore" class="text-2xl font-bold text-slate-800 mt-1">0 <span class="text-xs font-normal text-slate-500">pts</span></p>
+        </div>
+        <div class="p-3 bg-slate-50 rounded-xl">
+          <p class="text-xs text-slate-400 font-medium">装着中の称号</p>
+          <p id="classic-home-title" class="text-base font-bold text-emerald-600 truncate mt-1"></p>
+        </div>
+      </div>
+
+      <div class="space-y-3 pt-2">
+        <button type="button" onclick="navigate('screen-classic-select')" class="w-full py-4 bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer">
+          <span>クイズを始める</span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+        </button>
+        <button type="button" onclick="navigate('screen-classic-shop')" class="w-full py-3.5 bg-white hover:bg-slate-100 active:scale-[0.99] border border-slate-200 text-slate-700 font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer">
+          <span>🛍️ 称号ショップ</span>
+        </button>
+      </div>
+
+      <p id="classic-shared-note" class="text-[11px] text-slate-400 text-center leading-relaxed">コイン・EXP・レベルは現在のUIと共通です</p>
+
+      <div class="pt-4 border-t border-slate-200/80 text-xs text-slate-400 flex flex-col items-center gap-2">
+        <p id="classic-data-status">LEAP実データ 読込済</p>
+        <button type="button" onclick="openSettingsModal()" class="text-emerald-600 hover:underline cursor-pointer">⚙️ 設定（表示モードの切り替え）</button>
+      </div>
+    </section>
+
+    <section id="screen-classic-select" class="fade-in hidden space-y-6">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-200 gap-2">
+        <h2 class="text-xl font-bold text-slate-900">出題範囲の選択</h2>
+        <button type="button" onclick="navigate('screen-classic-home')" class="text-sm text-slate-500 hover:text-slate-800 shrink-0 whitespace-nowrap cursor-pointer">戻る</button>
+      </div>
+
+      <div class="flex bg-slate-200/70 p-1 rounded-xl">
+        <button type="button" id="classic-tab-part" onclick="classicSwitchRangeMode('part')" class="flex-1 py-2 text-sm font-semibold rounded-lg bg-white shadow-sm text-slate-900 transition-all cursor-pointer">Partから選択</button>
+        <button type="button" id="classic-tab-custom" onclick="classicSwitchRangeMode('custom')" class="flex-1 py-2 text-sm font-semibold rounded-lg text-slate-600 hover:text-slate-900 transition-all cursor-pointer">カスタム範囲指定</button>
+      </div>
+
+      <div id="classic-panel-part">
+        <div id="classic-part-list" class="space-y-2.5"></div>
+      </div>
+
+      <div id="classic-panel-custom" class="hidden bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+        <div>
+          <label for="classic-custom-start" class="block text-xs font-semibold text-slate-500 mb-1">開始 ID</label>
+          <input type="number" id="classic-custom-start" value="1" min="1" class="w-full p-3 border border-slate-300 rounded-xl font-bold text-slate-800 focus:outline-none focus:border-slate-800">
+        </div>
+        <div>
+          <label for="classic-custom-end" class="block text-xs font-semibold text-slate-500 mb-1">終了 ID</label>
+          <input type="number" id="classic-custom-end" value="100" min="1" class="w-full p-3 border border-slate-300 rounded-xl font-bold text-slate-800 focus:outline-none focus:border-slate-800">
+        </div>
+        <p id="classic-custom-hint" class="text-xs text-emerald-600 font-medium leading-relaxed"></p>
+      </div>
+
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2">
+        <label class="block text-xs font-bold text-slate-500">出題数</label>
+        <div class="grid grid-cols-4 gap-2">
+          <button type="button" data-count="10" onclick="classicSetQuestionCount(10)" class="classic-q-count-btn py-2 text-sm font-semibold border rounded-lg bg-slate-900 text-white border-slate-900 cursor-pointer">10問</button>
+          <button type="button" data-count="20" onclick="classicSetQuestionCount(20)" class="classic-q-count-btn py-2 text-sm font-semibold border rounded-lg bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 cursor-pointer">20問</button>
+          <button type="button" data-count="30" onclick="classicSetQuestionCount(30)" class="classic-q-count-btn py-2 text-sm font-semibold border rounded-lg bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 cursor-pointer">30問</button>
+          <button type="button" data-count="0" onclick="classicSetQuestionCount(0)" class="classic-q-count-btn py-2 text-sm font-semibold border rounded-lg bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 cursor-pointer">全問</button>
+        </div>
+      </div>
+
+      <button type="button" onclick="classicStartCustomQuiz()" class="w-full py-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+        <span>この範囲でスタート</span>
+      </button>
+    </section>
+
+    <section id="screen-classic-quiz" class="fade-in hidden space-y-6">
+      <div class="space-y-2">
+        <div class="flex items-center justify-between text-xs text-slate-500 font-medium gap-2">
+          <span id="classic-quiz-progress-text">Q 1 / 10</span>
+          <div class="flex items-center gap-3 min-w-0">
+            <span id="classic-quiz-combo" class="hidden text-amber-600 font-bold bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200 whitespace-nowrap">🔥 0 COMBO</span>
+            <span id="classic-quiz-range" class="text-slate-400 truncate">Part 1</span>
+          </div>
+        </div>
+        <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+          <div id="classic-quiz-progress-bar" class="bg-emerald-500 h-full w-0 transition-all duration-300"></div>
+        </div>
+      </div>
+
+      <div class="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm text-center min-h-[160px] flex flex-col justify-center items-center">
+        <span id="classic-quiz-word-id" class="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-1">ID: #1</span>
+        <h3 id="classic-quiz-word" class="text-4xl font-extrabold text-slate-900 tracking-tight break-all">agree</h3>
+      </div>
+
+      <div id="classic-quiz-options" class="space-y-3"></div>
+
+      <div class="text-center">
+        <button type="button" onclick="classicAbortQuiz()" class="text-xs text-slate-400 hover:text-rose-500 transition cursor-pointer">中断して戻る</button>
+      </div>
+    </section>
+
+    <section id="screen-classic-shop" class="fade-in hidden space-y-6">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-200 gap-2">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900">称号ショップ</h2>
+          <p class="text-xs text-slate-400">クイズで稼いだコインで称号を手に入れよう</p>
+        </div>
+        <button type="button" onclick="navigate('screen-classic-home')" class="text-sm text-slate-500 hover:text-slate-800 shrink-0 whitespace-nowrap cursor-pointer">戻る</button>
+      </div>
+
+      <div class="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5">
+        <span class="text-xs font-bold text-amber-900">所持コイン（現在のUIと共通）</span>
+        <span class="text-sm font-extrabold text-amber-900 whitespace-nowrap">🪙 <span id="classic-shop-coins">0</span></span>
+      </div>
+
+      <div id="classic-shop-list" class="space-y-3"></div>
+    </section>
+
+    <section id="screen-classic-result" class="fade-in hidden space-y-6">
+      <div class="bg-white rounded-3xl p-6 border border-slate-200 shadow-lg space-y-6 text-center">
+        <div class="space-y-1">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">QUIZ RESULT</span>
+          <h2 id="classic-result-title" class="text-xl font-bold text-emerald-600"></h2>
+        </div>
+
+        <div class="py-4 border-y border-slate-100 flex items-center justify-around gap-2">
+          <div>
+            <p class="text-xs text-slate-400">スコア</p>
+            <p id="classic-result-score" class="text-3xl font-extrabold text-slate-900 mt-1">0<span class="text-xs font-normal text-slate-500">点</span></p>
+          </div>
+          <div class="h-10 w-[1px] bg-slate-200"></div>
+          <div>
+            <p class="text-xs text-slate-400">正答率</p>
+            <p id="classic-result-accuracy" class="text-3xl font-extrabold text-emerald-600 mt-1">0<span class="text-xs font-normal text-slate-500">%</span></p>
+          </div>
+          <div class="h-10 w-[1px] bg-slate-200"></div>
+          <div>
+            <p class="text-xs text-slate-400">最大コンボ</p>
+            <p id="classic-result-combo" class="text-3xl font-extrabold text-amber-500 mt-1">0<span class="text-xs font-normal text-slate-500">回</span></p>
+          </div>
+        </div>
+
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-center justify-center gap-2 text-amber-900 font-bold text-sm">
+          <span>🪙 獲得コイン:</span>
+          <span id="classic-result-coins">+0 Coin</span>
+          <span class="text-xs font-bold text-sky-700 bg-sky-50 border border-sky-200 rounded-full px-2 py-0.5">✨ <span id="classic-result-exp">+0 EXP</span></span>
+        </div>
+
+        <div id="classic-result-mistakes-section" class="text-left space-y-2 hidden">
+          <h4 class="text-xs font-bold text-slate-500 uppercase">間違えた単語の復習</h4>
+          <div id="classic-result-mistakes" class="max-h-40 overflow-y-auto space-y-1.5 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200"></div>
+        </div>
+
+        <div class="space-y-2 pt-2">
+          <p class="text-xs font-semibold text-slate-500">結果をシェアして挑戦状を送る</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" onclick="classicShareResult('x')" class="py-2.5 px-3 bg-black hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+              <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+              <span>X で共有</span>
+            </button>
+            <button type="button" onclick="classicShareResult('line')" class="py-2.5 px-3 bg-[#06C755] hover:opacity-90 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+              <span>LINE で送る</span>
+            </button>
+            <button type="button" onclick="classicShareResult('copy')" class="py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition cursor-pointer">
+              <span>コピー</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button type="button" onclick="classicStartQuiz()" class="py-3.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl shadow-md transition text-sm cursor-pointer">
+          もう一度挑戦
+        </button>
+        <button type="button" onclick="navigate('screen-classic-home')" class="py-3.5 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold rounded-xl shadow-sm transition text-sm cursor-pointer">
+          トップへ戻る
+        </button>
+      </div>
+    </section>
+
   </main>
 
   <!-- 結果カード画像（画面外に構築し、html2canvas で PNG 化する。常時ダーク配色） -->
@@ -1604,6 +1788,18 @@
             </span>
             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 shrink-0">設定 ›</span>
           </button>
+        </div>
+
+        <div class="space-y-2 pt-3 border-t border-slate-100">
+          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">表示モード</p>
+          <button type="button" id="ui-mode-toggle" onclick="toggleClassicUiMode()" class="w-full py-3 px-4 bg-white hover:bg-slate-50 active:scale-[0.99] border border-slate-200 rounded-xl shadow-sm transition-all flex items-center justify-between gap-2 cursor-pointer">
+            <span class="flex items-center gap-2 min-w-0">
+              <span class="text-lg">🕰️</span>
+              <span class="text-sm font-bold text-slate-800">クラシックUI（初期版）</span>
+            </span>
+            <span id="ui-mode-state" class="text-[10px] font-extrabold bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full shrink-0">OFF</span>
+          </button>
+          <p class="text-[10px] text-slate-400 px-1 leading-relaxed">初期版のシンプルな画面に切り替えます。単語データ・コイン・EXP・レベル・苦手単語は現在のUIと共通で、旧ショップの称号だけは前称号／後称号とは別に管理されます。</p>
         </div>
 
         <div class="space-y-2 pt-3 border-t border-slate-100">
@@ -2039,6 +2235,8 @@
   <script src="./js/dict-book.js"></script>
   <script src="./js/notification.js"></script>
   <script src="./js/ui-stats-dict.js"></script>
+  <!-- クラシックUI（初期版のシンプル画面）。表示モードの切替とクラシック版の各画面 -->
+  <script src="./js/classic-mode.js"></script>
   <script>
     // 称号・アイテム・ゾーン定義・データ読込は js/core.js（ファイル分割 Stage 2）
 
@@ -2351,7 +2549,8 @@
       const hLearned = document.getElementById("home-learned-count");
       const homeT = document.getElementById("home-title");
       if (hCoins) hCoins.textContent = userData.coins;
-      if (hTitle) hTitle.textContent = full;
+      // クラシックUIでは旧ショップの称号を表示（前称号／後称号とは別系統）
+      if (hTitle) hTitle.textContent = (typeof isClassicUi === "function" && isClassicUi()) ? getClassicEquippedTitle() : full;
       if (hStreak) {
         const freezeBadge = (userData.streakFreezeCount || 0) > 0 ? `<span class="text-[10px] bg-sky-100 text-sky-700 px-1.5 py-0.5 rounded-full ml-1" title="ストリーク・フリーズ所持数">❄️×${userData.streakFreezeCount}</span>` : "";
         hStreak.innerHTML = `${userData.streak || 0} <span class="text-xs font-normal text-orange-500">日</span>${freezeBadge}`;
@@ -5282,6 +5481,12 @@ listContainer.appendChild(row);
       initDarkMode();
       initSpeechSynthesis();
       loadUserData();
+      // 表示モード（現代UI / クラシックUI）の復元
+      if (typeof initClassicMode === "function") {
+        initClassicMode();
+        // クラシックUIが保存されていれば、クラシック版ホームで起動する
+        if (typeof isClassicUi === "function" && isClassicUi()) navigate("screen-classic-home", { replace: true });
+      }
       hydrateLeapDetails();
       loadUiModes();
       syncDataRangeUi();

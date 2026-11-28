@@ -271,6 +271,23 @@
       { id: "avatar_eye", name: "全知の目", emoji: "👁️", unlockType: "level", unlockValue: 50, unlockLabel: "Lv.50 で解放" }
     ];
 
+    // 初期版UI（クラシック表示モード）の称号マスタ。
+    // 現在の前称号／後称号・フレーム・アバターとは別系統で、クラシックUIのショップだけが参照する。
+    const CLASSIC_TITLES = [
+      { id: "beginner", name: "単語ビギナー", price: 0, desc: "最初から所持している称号" },
+      { id: "challenger", name: "見習いチャレンジャー", price: 50, desc: "一歩を踏み出した学習者" },
+      { id: "diligent", name: "コツコツ努力家", price: 100, desc: "継続学習を怠らない証" },
+      { id: "collector", name: "単語コレクター", price: 250, desc: "語彙集めに情熱を注ぐ者" },
+      { id: "elite", name: "難関大突破", price: 500, desc: "ハイレベルな語彙力の証" },
+      { id: "kyodai", name: "京大志望", price: 750, desc: "高い知性と読解力を目指す称号" },
+      { id: "todai", name: "東大志望", price: 1000, desc: "最高峰の語彙に挑む覚悟" },
+      { id: "master", name: "LEAPマスター", price: 1500, desc: "LEAPの単語を完全に制覇した証" }
+    ];
+    const CLASSIC_DEFAULT_TITLE_ID = "beginner";
+    function getClassicDefaultTitle() {
+      return CLASSIC_TITLES.find(t => t.id === CLASSIC_DEFAULT_TITLE_ID) || CLASSIC_TITLES[0];
+    }
+
     // Part定義（収録データに応じて利用可否を自動判定）
     const LEAP_PARTS = [
       { id: 1, name: "Part 1", desc: "重要・基礎単語", start: 1, end: 400 },
@@ -645,7 +662,7 @@
     }
 
     // 画面遷移
-    const SCREENS = ["screen-home", "screen-select", "screen-quiz", "screen-shop", "screen-social", "screen-dictionary", "screen-reference", "screen-affix", "screen-affix-rush", "screen-affix-memory", "screen-reader", "screen-exam", "screen-stats", "screen-mock-exam", "screen-roadmap", "screen-result"];
+    const SCREENS = ["screen-home", "screen-select", "screen-quiz", "screen-shop", "screen-social", "screen-dictionary", "screen-reference", "screen-affix", "screen-affix-rush", "screen-affix-memory", "screen-reader", "screen-exam", "screen-stats", "screen-mock-exam", "screen-roadmap", "screen-result", "screen-classic-home", "screen-classic-select", "screen-classic-quiz", "screen-classic-shop", "screen-classic-result"];
     function currentScreenId() {
       const found = SCREENS.find(id => {
         const el = document.getElementById(id);
@@ -701,6 +718,11 @@
 
     function navigate(screenId, opts) {
       const options = opts || {};
+      // クラシックUI表示中は、ホーム／ショップをクラシック版の画面に差し替える
+      if (typeof isClassicUi === "function" && isClassicUi()) {
+        if (screenId === "screen-home") screenId = "screen-classic-home";
+        else if (screenId === "screen-shop") screenId = "screen-classic-shop";
+      }
       // クイズ画面を離れるときはタイマーを止める（背後で時間が進み続けるのを防ぐ）
       if (screenId !== "screen-quiz") stopQuizTimers();
       // 接辞クイズのタイマーも同様に止める（ラッシュは終了時にコインを確定）
@@ -731,6 +753,9 @@
         renderShop();
         if (typeof initShopTabs === "function") initShopTabs();
       }
+      if (screenId === "screen-classic-home" && typeof renderClassicHome === "function") renderClassicHome();
+      if (screenId === "screen-classic-select" && typeof renderClassicSelect === "function") renderClassicSelect();
+      if (screenId === "screen-classic-shop" && typeof renderClassicShop === "function") renderClassicShop();
       if (screenId === "screen-select") {
         loadCustomRange();
         renderPartSelectList();
@@ -798,5 +823,6 @@
       let target = (event.state && event.state.screen) ? event.state.screen : "screen-home";
       // 終わったクイズ画面には戻さず、設定画面へ
       if (target === "screen-quiz") target = "screen-select";
+      if (target === "screen-classic-quiz") target = "screen-classic-select";
       navigate(target, { fromHistory: true });
     });

@@ -22,7 +22,7 @@
 - **収録**: 英単語 2,300 語（Part 1〜5）／例文・単語詳細 2,300 語分・例文クイズ 2,000 語分／参考資料 5 章／接辞 32 グループ・132 語根／古文単語 150 語（2 章）・古文詳細 150 語分（例文 354 件）。
 - **主な遊び**: 通常4択・例文穴埋め・リスニング4択・スペル入力・60秒スプリント・サドンデス、到達度テスト（50問・25分・S〜D判定）、**全国一斉模試（日時指定の時間割制・ハイブリッド偏差値・志望校判定）**、デイリーチャレンジ、忘却曲線の苦手復習、学習カレンダー/Part別マスター率の振り返り、コイン/EXP/レベル、称号・フレーム・アバター、実績 115 種（進捗バー・「あと少しで解除」付き）、共有URL（挑戦状）、任意ログインによるクラウド同期・相互フレンドの詳細ステータス閲覧。運営向けに **お知らせ**（ホーム表示）と **意見箱**（匿名可）、管理者用の `admin.html`（模試管理・新規模試作成・過去成績集約・お知らせ CRUD・意見トリアージ）を持つ。
 - **ホスティング**: 静的ホスティング（Vercel 想定。`vercel.json` なし、`.vercel/` は gitignore）。
-- **主要ファイル**: `index.html`（アプリ本体）、`js/core.js`（称号・ゾーン・画面遷移の基盤）、`js/mock-exam.js`（全国一斉模試）、`js/cloud-sync.js`（Supabase 認証・クラウド同期・フレンド）、`js/quiz-engine.js`（出題エンジン・到達度テスト・タイマー）、`js/quiz-resume.js`（つづきからの保存データ）、`js/cloud-merge.js`（苦手単語・克服記録のクラウド統合）、`tests/`（`resume` / `cloud-merge` の単体テスト）、`js/ui-stats-dict.js`（辞典・単語詳細・参考資料・実績・ショップ）、`assets/css/app.css`（アプリ固有 CSS）、`admin.html` ＋ `js/admin.js`（管理者ダッシュボード）、`supabase_config.js`（Supabase 公開設定の共有）、`words_data.js`、`examples_data.js`、`reference_data.js`、`affix_data.js`、`mock_schools_data.js`（模試の志望校マスタ）、`difficulty_data.js`（Part別の難易度）、`updates_data.js`（アプリ内の更新履歴）、`kobun/kobun_words_data.js`、`kobun/kobun_details_data.js`、`sw.js`、`manifest.json`、`supabase/schema.sql`（DB/RLS・模試集計RPC・意見箱RPC）、`supabase/admin_roles.sql`（管理者の一覧・付与・解除RPC）、`supabase/migration_mock_public.sql`（模試の公開スケジュールRPC）、`LEAP単語データ/`・`古文単語データ/`（元データ）、`patches/`（データ生成・一括改修スクリプト）。
+- **主要ファイル**: `index.html`（アプリ本体）、`js/core.js`（称号・ゾーン・画面遷移の基盤）、`js/mock-exam.js`（全国一斉模試）、`js/cloud-sync.js`（Supabase 認証・クラウド同期・フレンド）、`js/quiz-engine.js`（出題エンジン・到達度テスト・タイマー）、`js/quiz-resume.js`（つづきからの保存データ）、`js/cloud-merge.js`（苦手単語・克服記録のクラウド統合）、`tests/`（`resume` / `cloud-merge` の単体テスト）、`js/ui-stats-dict.js`（辞典・単語詳細・参考資料・実績・ショップ）、`js/classic-mode.js`（初期版UI＝クラシック表示モード）、`assets/css/app.css`（アプリ固有 CSS）、`admin.html` ＋ `js/admin.js`（管理者ダッシュボード）、`supabase_config.js`（Supabase 公開設定の共有）、`words_data.js`、`examples_data.js`、`reference_data.js`、`affix_data.js`、`mock_schools_data.js`（模試の志望校マスタ）、`difficulty_data.js`（Part別の難易度）、`updates_data.js`（アプリ内の更新履歴）、`kobun/kobun_words_data.js`、`kobun/kobun_details_data.js`、`sw.js`、`manifest.json`、`supabase/schema.sql`（DB/RLS・模試集計RPC・意見箱RPC）、`supabase/admin_roles.sql`（管理者の一覧・付与・解除RPC）、`supabase/migration_mock_public.sql`（模試の公開スケジュールRPC）、`LEAP単語データ/`・`古文単語データ/`（元データ）、`patches/`（データ生成・一括改修スクリプト）。
 
 ---
 
@@ -104,6 +104,7 @@
 | `screen-reader` | レベル別リーダー | 例文から長文を自動生成して読む（**現在 UI 入口なし＝休眠機能**） |
 | `screen-exam` | 🎓 到達度テスト | 範囲（全範囲／Part単位）を選んで 50問・25分のテスト。S〜D判定と過去の記録を表示 |
 | `screen-stats` | 📊 学習記録 | 直近12週の日別ヒートマップ（学習カレンダー）、連続学習・累計解答・マスター/苦手語数、Part別マスター率 |
+| `screen-classic-home` ほか4画面 | 🕰️ クラシックUI | 初期版のシンプルUI一式（ホーム／範囲選択／クイズ／称号ショップ／結果）。設定の「表示モード」で切替。データは現在のものを共有（§7.3） |
 | `screen-mock-exam` | 🏫 全国一斉模試 | 開催スケジュール一覧、カウントダウン、志望校（第1〜第5）エントリー、制限時間つき受験、偏差値・順位・志望校判定・全大学×文理群の目安一覧、模試ごとの共有リンク（`?mock=<examId>`）。**受験はログイン不要**（結果は端末保存）、ログイン時に全国集計へ提出。Supabase 未設定でもオフライン練習模試（30問・20分）を表示 |
 
 モーダル／ダイアログ: **設定・その他シート（`settings-modal`）**、**使い方ガイド（`guide-modal`）**、**お知らせ一覧（`announcements-modal`）**、**意見箱（`feedback-modal`）**、実績、苦手単語一覧、単語詳細シート、フレンド詳細ステータスシート、結果のフレンド共有シート、初回ログイン時の競合解決ダイアログ、リーダー単語ポップ、確認ダイアログ（`showConfirm`/`showAlert`）、トースト。
@@ -535,6 +536,26 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 - 2026-11-28 追加分の内訳: 到達度テスト 6（初受験・B/A/S判定・5回受験・満点）／語源ゲーム 5（ラッシュ 500/1500/3000点・神経衰弱クリア・両方クリア）／学習量 10（累計 500/2000/5000問、1日 100/300問、単語 1000/1500語、300語マスター、Part 4・5 制覇）／裏世界 2（150語踏破・30語マスター）／継続 3（60日連続・デイリー30回・復習50回）／累計正解 2000。
 - 達成済み ID は `LEAP_ACHIEVEMENTS_V1` に保存。旧 ID は `sanitizeAchievements()` で掃除。
 - 代表例: 初正解、初勝利、累計正解 10/30/…/1000、Lv 2/5/10/20/30、コンボ 3/5/10/15/20/30、正答率90%・100%、完走 5/10/25/50 回、苦手 1/10/30 語、ストリーク 3/7/14/30 日、デイリー 5/10 回、Part 1〜3 の8割カバー、称号・フレーム・アバター収集、古文 初回/10語/50語/10語マスター/表裏両方 など。
+
+### 7.3 表示モード（クラシックUI／`js/classic-mode.js`）
+
+初期版（`LEAP-5209097e71ee42705da3e8e8186bfcdb34b6177f/` のシンプルな1ファイル版）の見た目を再現した**クラシックUI**を、設定から切り替えられる。
+
+- **切替**: 設定・その他シート →「表示モード」→「🕰️ クラシックUI（初期版）」（`toggleClassicUiMode()`）。保存先は `localStorage` の `LEAP_UI_MODE_V1`（`"modern"` / `"classic"`、既定は `modern`）。
+  - クラシック保存中は起動時に `screen-classic-home` で開く。`navigate()` はクラシック表示中に限り `screen-home` / `screen-shop` を `screen-classic-home` / `screen-classic-shop` に読み替える（ヘッダーのロゴやコインのタップもそのまま動く）。
+  - クラシック側ホームの下に「⚙️ 設定（表示モードの切り替え）」があり、設定シートから現在UIへ戻せる。
+- **画面**（`index.html` 内の `screen-classic-*` 5画面）: ホーム（SIMPLE & SPEEDY／ハイスコア／装着中の称号）、範囲選択（Part／カスタムID範囲／10・20・30・全問）、クイズ（進捗バー・コンボ・4択・1〜4キー）、称号ショップ（旧8種）、結果（スコア・正答率・最大コンボ・獲得コイン/EXP・間違い復習・X/LINE/コピー共有）。
+- **ロジックは共有実装を使う**（クラシック専用のクイズ処理は持たない）。`classic-mode.js` は「初期版の見た目」だけを担当し、以下はすべて `js/quiz-engine.js` の共通関数:
+  - 出題セット生成: `buildQuizQuestions(pool, questionCount)` → `buildQuizQuestion()` → `pickDistractorWords(..., pool)`（Part 1〜5 の語数・ID範囲は `LEAP_PARTS` とデータから自動算出）。
+  - 正解報酬: `correctAnswerCoinBonus(combo)`（10 ＋コンボボーナス 2/5/10）＋ `grantCorrectAnswerReward(word, coinBonus)`（コイン・EXP・`wordStats`・レベル）。
+  - 誤答記録: `recordWrongAnswer(word, source)`（`wordStats.total` 加算・`weakWords` 登録・`graduatedWords` の解除）。クラシックは `source: "classic"`（表示は「🕰️クラシック」）。
+  - 完走記録: `recordQuizCompletion(entry)`（`totalQuizzes`・`maxComboEver`・`scoreHistory`・`recordPlayDay()`・保存・実績・クラウド送信）。
+  - 学習カレンダー: `bumpDailyLog()`。
+  - 単語は `LEAP_WORDS_DATA`（ゾーンに関係なく常に LEAP 英単語）をプールとして渡す。
+- **共有するデータ**: コイン `userData.coins`、EXP `userData.exp`、レベル、`wordStats`、`weakWords`、`graduatedWords`、`dailyLog`、`scoreHistory`（`range` に「🕰️クラシック」）、`totalQuizzes`、`maxComboEver`、`streak`、実績。*「つづきから」と到達度テスト等の現代UI専用データは対象外。
+- **切り離すもの**: 旧ショップの称号8種（単語ビギナー／見習いチャレンジャー／コツコツ努力家／単語コレクター／難関大突破／京大志望／東大志望／LEAPマスター）は **`js/core.js` の `CLASSIC_TITLES`**（称号マスタの集約先、既定は `CLASSIC_DEFAULT_TITLE_ID`）に定義し、`userData.classic = { highScore, ownedTitles, equippedTitle }` に保存する。前称号／後称号・フレーム・アバターとは無関係。クラシック表示中はヘッダーの称号チップもこの称号を表示する。表示用の文言・価格はマスタのみが持ち、HTML や cloud-sync 側に氏名をハードコードしない。
+  - 初回は `userData.purchasedTitles` / `equippedTitle` / `highScore`（初期版の保存キーを V3 へ引き継いだ残り）があればそれらをクラシック側へ移行する。
+  - クラウド統合（`mergeProgressData()`）では `classic.ownedTitles` は和集合、`highScore` は最大値を取る。
 
 ---
 
@@ -1058,6 +1079,8 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-11-29 | ♻️ **クラシックUIを共有エンジンへ接続**。出題セット生成（`buildQuizQuestions` / `buildQuizQuestion` / `pickDistractorWords(..., pool)`）、正解報酬（`correctAnswerCoinBonus` / `grantCorrectAnswerReward`）、誤答記録（`recordWrongAnswer`）、完走記録（`recordQuizCompletion`）、学習カレンダー（`bumpDailyLog`）を `js/quiz-engine.js` の共通関数に切り出し、現在UIとクラシックUIの両方が同じ実装を使うようにした（`classic-mode.js` は描画専念）。旧称号マスタは `js/core.js` の `CLASSIC_TITLES` / `CLASSIC_DEFAULT_TITLE_ID` に移し、HTML と cloud-sync の二重定義（「単語ビギナー」リテラル）を削除。Part名・説明は `LEAP_PARTS` を参照。`APP_VER=leap-v59-classic-ui-shared` / `CACHE=leap-v82`。|
+| 2026-11-29 | 🕰️ **クラシックUI（初期版）を追加**（`js/classic-mode.js` ＋ `screen-classic-*` 5画面）。設定・その他の「表示モード」で現在UIと切替（`LEAP_UI_MODE_V1`）。単語は現在の `LEAP_WORDS_DATA`（Part 1〜5・全2300語、カスタム範囲可）を使い、コイン・EXP・レベル・`wordStats`・`weakWords`（`source: "classic"`）・`dailyLog`・`scoreHistory`・`totalQuizzes`・`maxComboEver`・実績は現在のUIと完全共有。旧ショップの称号8種だけは `userData.classic = { highScore, ownedTitles, equippedTitle }` として前称号／後称号とは分離し、クラウド統合でも和集合・最大値でマージ。旧版（`LEAP_QUIZ_USER_DATA`）の称号・ハイスコアは初回に引き継ぐ。`APP_VER=leap-v58-classic-ui` / `CACHE=leap-v81`。|
 | 2026-11-29 | 🛒 **ショップのタブ帯を仕上げ**。横スクロール化しただけでは端で文字が切れて「壊れて見える」ため、①細いスクロールバーを常時表示（`.shop-tabs-scroll`）、②スクロールできる側にだけ端のフェード（`#shop-tabs-fade-left` / `#shop-tabs-fade-right`、`updateShopTabScrollHints()`）、③選択タブの中央寄せを `scrollIntoView` からタブ帯限定の `centerShopTab()` に変更（ページ全体が横スクロールしない）、④ショップ表示時に `initShopTabs()` でタブ位置とフェードを初期化、を追加。`APP_VER=leap-v57-shop-tab-scroll-hint` / `CACHE=leap-v80`。|
 | 2026-11-29 | 🛒 **カスタムショップのタブをスクロール式に刷新**。タブ数増加（前称号/後称号/フレーム/絵柄/アイテム/実績）に伴い、狭い画面で各ボタンの文字やバッジが圧縮されて被る問題を解消。`flex-1` の強制均等幅を廃止し、水平スクロールコンテナ（`-webkit-overflow-scrolling: touch`、`no-scrollbar`）に変更。十分なパディング（`px-3 py-2 text-xs`）と角丸バッジを確保し、タブ選択時に `scrollIntoView` でアクティブなタブが中央へスムーズにスクロールするように改善。`APP_VER=leap-v56-shop-tab-scroll` / `CACHE=leap-v79`。|
 | 2026-11-29 | ⚡ **音声読み上げ速度調整・間違い直し連続復習ループ・ストリークフリーズ（身代わり保護）を追加**。①**読み上げ速度調整**（`LEAP_TTS_SPEED_V1`、`0.8x` / `1.0x` / `1.2x` / `1.5x`）：設定シートに選択ピルを追加し、リスニング出題画面（`quiz-listening-box`）にも現在の速度バッジを配置してタップで即時トグル・再再生可能にした。`speakEnglish` の `utter.rate` に適用。②**間違い直し連続復習ループ**（`quiz-engine.js`）：結果画面の「🔥 間違えた単語だけ復習」をループ化（`isMistakeReviewLoop`）。まだ誤答があれば「🔥 残り n 問 をさらに復習（あと少し！）」で即座に再挑戦でき、全問正解で「🎉 間違い直し完全制覇！」の専用祝福カードとトーストを表示。③**ストリーク・フリーズ（身代わり保護）**（`userData.streakFreezeCount`）：体調不良等で1日学習が空いた際、フリーズを1個自動消費して連続日数を維持・保護（+1継続）。ショップ（`screen-shop`）に「❄️ アイテム」タブを新設し 500 Coin で購入可能（最大2個所持）。ホーム画面のストリーク表示に所持バッジ（`❄️×N`）を追加。④単体テスト `tests/streak-freeze.test.js`（7件）を追加。`APP_VER=leap-v55-ux-polish` / `CACHE=leap-v78`。|

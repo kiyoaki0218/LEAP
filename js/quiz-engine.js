@@ -557,7 +557,7 @@
     };
 
     // 苦手単語を記録した場所（どのモードで間違えたか）
-    const WEAK_SOURCE_LABELS = { quiz: "クイズ", mock: "模試", exam: "到達度テスト", review: "苦手復習", daily: "デイリー" };
+    const WEAK_SOURCE_LABELS = { quiz: "クイズ", mock: "模試", exam: "到達度テスト", review: "苦手復習", daily: "デイリー", classic: "🕰️クラシック" };
     function weakSourceLabel(source) { return WEAK_SOURCE_LABELS[source] || WEAK_SOURCE_LABELS.quiz; }
 
     function getSubjectWeakWords() {
@@ -1029,8 +1029,10 @@
 
     // target と同じ品詞を優先し、苦手単語・スペル類似語を混ぜる。
     // blocked には「クイズセット内の他の正解」を渡し、メタ読みを防ぐ。
-    function pickDistractorWords(target, mode, usedKeys, blocked, count) {
+    // pool を渡すとその配列からダミーを選ぶ（クラシックUIはゾーンに依存せず LEAP データを固定する）。
+    function pickDistractorWords(target, mode, usedKeys, blocked, count, pool) {
       const need = count || 3;
+      const source = Array.isArray(pool) && pool.length ? pool : ALL_WORDS;
       const pos = inferPos(target);
       const weakIds = new Set(Object.keys(userData.weakWords || {}).map(Number));
       const targetWord = String(target.word || "").toLowerCase();
@@ -1038,7 +1040,7 @@
       const samePos = { weak: [], trap: [], plain: [] };
       const rest = [];
 
-      ALL_WORDS.forEach(w => {
+      source.forEach(w => {
         if (!w || w.id === target.id) return;
         if (!w.word && !w.meaning) return;
         const key = mode === "word" ? String(w.word || "") : String(w.meaning || "");
@@ -1074,6 +1076,69 @@
       take(samePos.plain, need - picked.length);
       if (picked.length < need) take(rest, need - picked.length);
       return picked;
+    }
+
+    // ===== 共有クイズコア（現代UIとクラシックUIの両方が使う） =====
+
+    // 1問分の問題・選択肢を組み立てる。pool を渡すとダミー選択肢の供給元を固定できる。
+    function buildQuizQuestion(targetWord, optionMode, blockedMeanings, blockedWords, pool) {
+      const mode = optionMode === "word" ? "word" : "meaning";
+      const correctText = mode === "word" ? String(targetWord.word || "") : String(targetWord.meaning || "");
+      const usedKeys = new Set([correctText]);
+      const blocked = mode === "word" ? blockedWords : blockedMeanings;
+      const distractors = pickDistractorWords(targetWord, mode, usedKeys, blocked || new Set(), 3, pool);
+      return {
+        word: targetWord,
+        type: mode,
+        sentence: "",
+        sentenceEn: "",
+        sentenceJa: "",
+        sentenceJaMark: "",
+        sentenceSource: "",
+        sentenceMarked: "",
+        pos: inferPos(targetWord),
+        options: shuffleArray([
+          { text: correctText, isCorrect: true, word: targetWord },
+          ...distractors.map(w => ({
+            text: mode === "word" ? String(w.word || "") : String(w.meaning || ""),
+            isCorrect: false,
+            word: w
+          }))
+        ])
+      };
+    }
+
+    // 通常モード（語義4択）の出題セットを組み立てる。questionCount が 0 なら全問。
+    function buildQuizQuestions(pool, questionCount) {
+      const candidates = shuffleArray([...(pool || [])]);
+      const limit = Number(questionCount) || 0;
+      const count = limit === 0 ? candidates.length : Math.min(limit, candidates.length);
+      const selectedWords = candidates.slice(0, count);
+      // ディレクターズ・カット方式: セット内の正解はダミーに使わない
+      const blockedMeanings = new Set(selectedWords.map(w => String(w.meaning || "")));
+      const blockedWords = new Set(selectedWords.map(w => String(w.word || "")));
+      return selectedWords.map(w => buildQuizQuestion(w, "meaning", blockedMeanings, blockedWords, pool));
+    }
+
+    // コンボ数に応じた1問分の獲得コイン（10 ＋ コンボボーナス）
+    function correctAnswerCoinBonus(combo) {
+      let coinBonus = 10;
+      if (combo >= 10) coinBonus += 10;
+      else if (combo >= 5) coinBonus += 5;
+      else if (combo >= 3) coinBonus += 2;
+      return coinBonus;
+    }
+
+    // 正解時の共通リワード（学習履歴・コイン・EXP・レベル）。1問ごとに即時保存される。
+    function grantCorrectAnswerReward(word, coinBonus) {
+      if (!word) return;
+      if (!userData.wordStats) userData.wordStats = {};
+      const st = userData.wordStats[word.id] || (userData.wordStats[word.id] = { correct: 0, total: 0 });
+      st.total = (st.total || 0) + 1;
+      st.correct = (st.correct || 0) + 1;
+      userData.coins = (userData.coins || 0) + (Number(coinBonus) || 0);
+      userData.exp = (userData.exp || 0) + EXP_PER_CORRECT;
+      userData.level = getLevelState(userData.exp).level;
     }
 
     // ===== 到達度テスト（50問・25分・S〜D判定）=====
@@ -1281,30 +1346,16 @@
       quizState.questions = selectedWords.map(targetWord => {
         const contextData = style === "context" ? getContextData(targetWord, true) : null;
         const optionMode = contextData ? "word" : "meaning";
-        const correctText = optionMode === "word" ? String(targetWord.word || "") : String(targetWord.meaning || "");
-        const usedKeys = new Set([correctText]);
-        const blocked = optionMode === "word" ? blockedWords : blockedMeanings;
-        const distractors = pickDistractorWords(targetWord, optionMode, usedKeys, blocked, 3);
-        const options = shuffleArray([
-          { text: correctText, isCorrect: true, word: targetWord },
-          ...distractors.map(w => ({
-            text: optionMode === "word" ? String(w.word || "") : String(w.meaning || ""),
-            isCorrect: false,
-            word: w
-          }))
-        ]);
-        return {
-          word: targetWord,
-          type: optionMode,
-          sentence: contextData ? contextData.prompt : "",
-          sentenceEn: contextData ? contextData.en : "",
-          sentenceJa: contextData ? contextData.ja : "",
-          sentenceJaMark: contextData ? contextData.jaMark : "",
-          sentenceSource: contextData ? (contextData.source || "") : "",
-          sentenceMarked: contextData ? (contextData.marked || "") : "",
-          pos: inferPos(targetWord),
-          options
-        };
+        // 問題・選択肢の生成はクラシックUIと共通の buildQuizQuestion()
+        const question = buildQuizQuestion(targetWord, optionMode, blockedMeanings, blockedWords);
+        if (!contextData) return question;
+        question.sentence = contextData.prompt;
+        question.sentenceEn = contextData.en;
+        question.sentenceJa = contextData.ja;
+        question.sentenceJaMark = contextData.jaMark;
+        question.sentenceSource = contextData.source || "";
+        question.sentenceMarked = contextData.marked || "";
+        return question;
       });
 
       quizState.questions = quizState.questions.filter(q => q.options.length >= 4);
@@ -1963,32 +2014,25 @@
       }
     }
 
-    // 不正解時の記録（学習履歴・忘却曲線・ミス一覧）
-    function registerWrongAnswer(q) {
-      if (!q || !q.word) return;
-      quizState.combo = 0;
-      if (!quizState.mistakes.some(m => m.id === q.word.id)) quizState.mistakes.push(q.word);
-
+    // 誤答1問分の記録（学習履歴・忘却曲線・克服記録の取り消し）。
+    // 現在のクイズ・模試・到達度テストとクラシックUIが同じ関数を使う。
+    function recordWrongAnswer(word, source) {
+      if (!word) return;
       if (!userData.wordStats) userData.wordStats = {};
-      if (!userData.wordStats[q.word.id]) userData.wordStats[q.word.id] = { correct: 0, total: 0 };
-      userData.wordStats[q.word.id].total++;
+      if (!userData.wordStats[word.id]) userData.wordStats[word.id] = { correct: 0, total: 0 };
+      userData.wordStats[word.id].total = (userData.wordStats[word.id].total || 0) + 1;
 
       // 忘却曲線システム: 不正解時はステージ1（翌日復習）に登録/リセット
       if (!userData.weakWords) userData.weakWords = {};
       const today = getTodayString();
       const nextDate = addDaysToDate(today, 1);
-      // どのモードで間違えたかを残す（直近の誤答元）
-      const weakSource = mockExamRunning ? "mock"
-        : examRunning ? "exam"
-          : isWeakMode ? "review"
-            : isDailyMode ? "daily"
-              : "quiz";
-      const existing = userData.weakWords[q.word.id];
+      const weakSource = source || "quiz"; // 直近の誤答元
+      const existing = userData.weakWords[word.id];
       if (!existing) {
-        userData.weakWords[q.word.id] = {
-          id: q.word.id,
-          word: q.word.word,
-          meaning: q.word.meaning,
+        userData.weakWords[word.id] = {
+          id: word.id,
+          word: word.word,
+          meaning: word.meaning,
           count: 1,
           stage: 1,
           nextReview: nextDate,
@@ -2003,7 +2047,19 @@
         existing.source = weakSource;
       }
       // 一度克服（苦手リストから卒業）した単語を間違えたら、克服記録を取り消す
-      if (userData.graduatedWords) delete userData.graduatedWords[q.word.id];
+      if (userData.graduatedWords) delete userData.graduatedWords[word.id];
+    }
+
+    // 不正解時の記録（学習履歴・忘却曲線・ミス一覧）
+    function registerWrongAnswer(q) {
+      if (!q || !q.word) return;
+      quizState.combo = 0;
+      if (!quizState.mistakes.some(m => m.id === q.word.id)) quizState.mistakes.push(q.word);
+      recordWrongAnswer(q.word, mockExamRunning ? "mock"
+        : examRunning ? "exam"
+          : isWeakMode ? "review"
+            : isDailyMode ? "daily"
+              : "quiz");
       saveUserData();
     }
 
@@ -2043,20 +2099,18 @@
       }
 
       if (selectedOption.isCorrect) {
-        userData.wordStats[q.word.id].total++;
-        userData.wordStats[q.word.id].correct++;
         quizState.correctCount++;
         quizState.combo++;
         if (quizState.combo > quizState.maxCombo) quizState.maxCombo = quizState.combo;
 
-        let coinBonus = 10;
-        if (quizState.combo >= 10) coinBonus += 10;
-        else if (quizState.combo >= 5) coinBonus += 5;
-        else if (quizState.combo >= 3) coinBonus += 2;
+        const coinBonus = correctAnswerCoinBonus(quizState.combo);
 
         quizState.earnedCoins += coinBonus;
         quizState.earnedExp += EXP_PER_CORRECT;
         quizState.score += quizGameMode === "normal" ? (100 / quizState.questions.length) : 10;
+
+        // コイン・EXP・学習履歴の付与はクラシックUIと共通の関数で行う
+        grantCorrectAnswerReward(q.word, coinBonus);
 
         // 60秒スプリント: 5コンボごとに +3秒
         if (quizGameMode === "sprint" && quizState.combo > 0 && quizState.combo % 5 === 0) {
@@ -2064,11 +2118,6 @@
           updateTimerUi();
           showToast("⏱ コンボボーナス +3秒！");
         }
-
-        // 1問ごとにコインとEXPを即時保存（途中で閉じても失われない）
-        userData.coins += coinBonus;
-        userData.exp = (userData.exp || 0) + EXP_PER_CORRECT;
-        userData.level = getLevelState(userData.exp).level;
 
         // Feverアニメーション
         const comboBadge = document.getElementById("quiz-combo-badge");
@@ -2280,6 +2329,31 @@
       }
     }
 
+    // クイズ完走時の共通記録（完走数・スコア履歴・連続学習・実績・クラウド送信）。
+    // 現代UIの結果画面とクラシックUIの結果画面が同じ関数を使う。
+    function recordQuizCompletion(entry) {
+      const e = entry || {};
+      userData.totalQuizzes = (userData.totalQuizzes || 0) + 1;
+      userData.maxComboEver = Math.max(userData.maxComboEver || 0, e.combo || 0);
+      if (!Array.isArray(userData.scoreHistory)) userData.scoreHistory = [];
+      userData.scoreHistory.unshift({
+        score: e.score || 0,
+        correct: e.correct || 0,
+        total: e.total || 0,
+        accuracy: e.accuracy || 0,
+        combo: e.combo || 0,
+        coins: e.coins || 0,
+        range: e.range || "",
+        date: getTodayString(),
+        isDaily: !!e.isDaily
+      });
+      if (userData.scoreHistory.length > 5) userData.scoreHistory = userData.scoreHistory.slice(0, 5);
+      recordPlayDay();
+      saveUserData();
+      checkAchievements();
+      cloudPushSoon("quiz");
+    }
+
     function finishQuiz(isAborted, endReason) {
       stopQuizTimers();
       clearResumeStateIfCurrent();
@@ -2359,39 +2433,30 @@
       const leveledUp = levelAfter > levelBefore;
       userData.level = levelAfter;
 
-      // スコア履歴に追加（最大5件）
+      // スコア履歴・完走数・連続学習・実績・クラウド送信は共有関数で記録（最大5件）
       if (!isAborted && totalQ > 0) {
-        userData.totalQuizzes = (userData.totalQuizzes || 0) + 1;
-        userData.maxComboEver = Math.max(userData.maxComboEver || 0, quizState.maxCombo || 0);
-        if (!userData.scoreHistory) userData.scoreHistory = [];
-        userData.scoreHistory.unshift({
+        if (isDailyBonus) userData.dailyClears = (userData.dailyClears || 0) + 1;
+        if (isWeakMode) userData.reviewClears = (userData.reviewClears || 0) + 1;
+        recordQuizCompletion({
           score: finalScore,
           correct: quizState.correctCount,
           total: totalQ,
           accuracy: accuracy,
           combo: quizState.maxCombo,
           coins: quizState.earnedCoins,
+          isDaily: isDailyBonus,
           range: examRunning
             ? `${examRangeLabel()} ・ 🎓到達度テスト`
             : selectedRange.label
               + (quizGameMode === "normal" ? "" : ` ・ ${GAME_MODES[quizGameMode].icon}${GAME_MODES[quizGameMode].label}`)
               + (quizState.style === "listening" ? " ・ 🎧音声" : quizState.style === "spelling" ? " ・ 🔤スペル" : "")
-              + (quizState.questions[0] && quizState.questions[0].type === "word" ? " ・ 📝例文" : ""),
-          date: getTodayString(),
-          isDaily: isDailyBonus
+              + (quizState.questions[0] && quizState.questions[0].type === "word" ? " ・ 📝例文" : "")
         });
-        if (userData.scoreHistory.length > 5) userData.scoreHistory = userData.scoreHistory.slice(0, 5);
+      } else {
+        saveUserData();
+        checkAchievements();
+        cloudPushSoon("quiz");
       }
-
-      if (!isAborted) {
-        recordPlayDay();
-        if (isDailyBonus) userData.dailyClears = (userData.dailyClears || 0) + 1;
-        if (isWeakMode) userData.reviewClears = (userData.reviewClears || 0) + 1;
-      }
-
-      saveUserData();
-      checkAchievements();
-      cloudPushSoon("quiz");
 
       const rHead = document.getElementById("result-header-label");
       const rTitle = document.getElementById("result-title-name");
