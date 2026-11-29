@@ -1283,6 +1283,26 @@
       navigate("screen-reference");
     }
 
+    function openDictReference() {
+      if (currentSubject === "kobun") {
+        openKobunReference();
+      } else {
+        openReference();
+      }
+    }
+
+    function openKobunReference() {
+      const pre = document.getElementById("kobun-reference-pre");
+      if (pre) {
+        if (typeof KOBUN_REFERENCE_TEXT !== "undefined") {
+          pre.textContent = KOBUN_REFERENCE_TEXT;
+        } else {
+          pre.textContent = "古文まとめデータが読み込まれていません。";
+        }
+      }
+      navigate("screen-kobun-reference");
+    }
+
     // ===== 辞典の絞り込み（Part・番号範囲） =====
     function loadDictionaryFilter() {
       try {

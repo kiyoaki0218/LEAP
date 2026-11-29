@@ -559,6 +559,9 @@
       syncDataRangeUi();
       syncModeUi();
       updateUserUI();
+      // 辞典の語源ボタンラベルをゾーンに合わせて切り替え
+      const dictRefLabel = document.getElementById("dict-reference-label");
+      if (dictRefLabel) dictRefLabel.textContent = key === "kobun" ? "古文まとめ" : "語源";
       if (!opts || !opts.silent) {
         showToast(key === "kobun" ? "🌌 裏世界（古文単語）へ移動しました" : "🌤 表の世界（LEAP）へ戻りました");
       }

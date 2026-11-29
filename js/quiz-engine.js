@@ -989,12 +989,13 @@
             jaMark: "",
             source: ex.source || "",
             marked: ex.sentence || "",
-            kobun: true
+            kobun: true,
+            allExamples: pool  // 全クイズ利用可能例文
           };
         }
         const meaning = formatKobunMeaning((w && w.meaning) || "");
         if (!meaning) return null;
-        return { en: meaning, ja: "", prompt: meaning, form: "", reverse: true };
+        return { en: meaning, ja: "", prompt: meaning, form: "", reverse: true, allExamples: [] };
       }
       // 詳細データの例文（括弧マーカー付き）を最優先で使う
       const d = w && w.detail;
@@ -1008,7 +1009,8 @@
             prompt: ex.prompt,
             form: ex.answer || "",
             meaning: ex.ja || "",
-            jaMark: ex.jaMark || ""
+            jaMark: ex.jaMark || "",
+            allExamples: usable  // 全クイズ利用可能例文
           };
         }
       }
@@ -1016,7 +1018,7 @@
       if (!ex) return null;
       const cloze = buildCloze(ex.en, w.word);
       if (!cloze) return null;
-      return { en: ex.en, ja: ex.ja || "", prompt: cloze.prompt, form: cloze.form };
+      return { en: ex.en, ja: ex.ja || "", prompt: cloze.prompt, form: cloze.form, allExamples: [] };
     }
 
     // ===== インテリジェントなダミー選択肢 =====
@@ -1380,6 +1382,7 @@
         question.sentenceJaMark = contextData.jaMark;
         question.sentenceSource = contextData.source || "";
         question.sentenceMarked = contextData.marked || "";
+        question.allExamples = contextData.allExamples || [];
         return question;
       });
 
@@ -1709,23 +1712,85 @@
       });
     }
 
+    // 例文クイズの例文をすべて丸番号付きで描画する（isAnswered で正文/空欄を切替）
+    function renderContextExamples(q, isAnswered) {
+      const container = document.getElementById("quiz-context-examples");
+      const jaWrap = document.getElementById("quiz-context-ja-wrap");
+      // 旧互換: 単一例文用の隠し要素はそのまま隠しておく
+      const jaLegacy = document.getElementById("quiz-context-ja");
+      if (jaLegacy) jaLegacy.classList.add("hidden");
+
+      if (!container) return;
+
+      const examples = Array.isArray(q.allExamples) && q.allExamples.length > 0 ? q.allExamples : null;
+      const isKobun = currentSubject === "kobun";
+      const CIRCLE = ["①","②","③","④","⑤","⑥","⑦","⑧","⑨","⑩"];
+
+      if (examples && examples.length > 1) {
+        // 複数例文: 全件を丸番号付きで表示
+        container.innerHTML = examples.map((ex, i) => {
+          const sentRaw = isAnswered ? (ex.sentence || ex.plain || ex.en || "") : (ex.prompt || "");
+          const sentence = isKobun
+            ? formatKobunMarked(sentRaw)
+            : escapeHtml(sentRaw).replace(/\[\s*_{4}\s*\]/g, '<span class="inline-block bg-indigo-100 text-indigo-700 font-extrabold px-2 rounded">　　　</span>');
+          const badge = examples.length > 1
+            ? `<span class="shrink-0 mt-0.5 w-5 h-5 rounded-md bg-slate-100 border border-slate-200 text-slate-500 text-[10px] font-bold flex items-center justify-center">${CIRCLE[i] || (i+1)}</span>`
+            : "";
+          return `<div class="flex gap-2 items-start">${badge}<p class="flex-1 text-[13px] font-semibold text-slate-800 leading-relaxed break-words">${sentence}</p></div>`;
+        }).join("");
+
+        // 訳は解答前から表示（古文はすべての訳を、LEAPは最初の訳のみ）
+        if (jaWrap) {
+          const jaItems = examples.map((ex, i) => {
+            if (!ex.ja) return "";
+            const jaBadge = examples.length > 1
+              ? `<span class="shrink-0 mt-0.5 w-5 h-5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold flex items-center justify-center">${CIRCLE[i] || (i+1)}</span>`
+              : "";
+            const jaHtml = isKobun
+              ? formatKobunMarked(ex.ja)
+              : (typeof contextJaHtml === "function"
+                  ? contextJaHtml(q.word, ex.ja, ex.jaMark || "")
+                  : escapeHtml(ex.ja));
+            return `<div class="flex gap-2 items-start text-xs text-slate-600 leading-relaxed bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">${jaBadge}<span class="flex-1 break-words">${jaHtml}</span></div>`;
+          }).filter(Boolean).join("");
+          jaWrap.innerHTML = jaItems;
+          jaWrap.classList.toggle("hidden", !jaItems);
+        }
+      } else {
+        // 単一例文（従来と同様の表示）
+        const sentRaw = isAnswered
+          ? (q.sentenceMarked && isKobun ? q.sentenceMarked : q.sentenceEn || q.sentence || "")
+          : (q.sentence || "");
+        const sentence = isKobun
+          ? formatKobunMarked(sentRaw)
+          : escapeHtml(sentRaw).replace(/\[\s*_{4}\s*\]/g, '<span class="inline-block bg-indigo-100 text-indigo-700 font-extrabold px-2 rounded">　　　</span>');
+        container.innerHTML = `<p class="text-lg sm:text-xl font-bold leading-relaxed text-slate-900 w-full text-center">${sentence}</p>`;
+
+        if (jaWrap) {
+          if (q.sentenceJa) {
+            const jaHtml = isKobun
+              ? kobunJaHtml(q)
+              : (typeof contextJaHtml === "function"
+                  ? contextJaHtml(q.word, q.sentenceJa, q.sentenceJaMark)
+                  : escapeHtml(q.sentenceJa));
+            jaWrap.innerHTML = `<p class="w-full text-left text-sm text-slate-600 leading-relaxed bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">${jaHtml}</p>`;
+            jaWrap.classList.remove("hidden");
+          } else {
+            jaWrap.innerHTML = "";
+            jaWrap.classList.add("hidden");
+          }
+        }
+      }
+    }
+
     function revealContextAnswer(q) {
       if (!q || q.type !== "word") return;
       const wordRow = document.getElementById("quiz-word-row");
       if (wordRow) wordRow.classList.remove("hidden");
       const wordEl = document.getElementById("quiz-word");
       if (wordEl) wordEl.textContent = q.word.word;
-      const sentenceEl = document.getElementById("quiz-context-sentence");
-      if (sentenceEl) {
-        if (currentSubject === "kobun" && q.sentenceMarked) sentenceEl.innerHTML = formatKobunMarked(q.sentenceMarked);
-        else sentenceEl.textContent = q.sentenceEn || q.sentence;
-      }
-      const jaEl = document.getElementById("quiz-context-ja");
-      if (jaEl && q.sentenceJa) {
-        jaEl.innerHTML = currentSubject === "kobun" ? kobunJaHtml(q) : contextJaHtml(q.word, q.sentenceJa, q.sentenceJaMark);
-        jaEl.classList.remove("hidden");
-      }
-      // 正解の単語が出たので、例文側の品詞バッジと指示チップは隠す（二重表示を防ぐ）
+      renderContextExamples(q, true);
+      // 正解の単語が出たので、例文側の品詞バッジと指示チップは更新
       const promptEl = document.getElementById("quiz-context-prompt");
       if (promptEl) {
         promptEl.textContent = currentSubject === "kobun" && q.sentenceSource
@@ -1949,19 +2014,7 @@
           if (sLen) sLen.textContent = `${String(q.word.word || "").length}文字`;
         }
         if (isContext) {
-          const sentenceEl = document.getElementById("quiz-context-sentence");
-          if (sentenceEl) sentenceEl.textContent = q.sentence;
-          // 日本語訳は出題時からセットで表示する（訳がないと解けないため）
-          const jaEl = document.getElementById("quiz-context-ja");
-          if (jaEl) {
-            if (q.sentenceJa) {
-              jaEl.innerHTML = currentSubject === "kobun" ? kobunJaHtml(q) : contextJaHtml(q.word, q.sentenceJa, q.sentenceJaMark);
-              jaEl.classList.remove("hidden");
-            } else {
-              jaEl.textContent = "";
-              jaEl.classList.add("hidden");
-            }
-          }
+          renderContextExamples(q, false);
           const promptEl = document.getElementById("quiz-context-prompt");
           if (promptEl) {
             promptEl.textContent = currentSubject === "kobun"

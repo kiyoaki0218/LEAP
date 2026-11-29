@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v64-kobun188";
+      const APP_VER = "leap-v65-multi-example";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -68,6 +68,8 @@
   <script src="./kobun/kobun_words_data.js"></script>
   <!-- 古文単語の詳細（例文・解説・活用など。古文単語データ/ から生成） -->
   <script src="./kobun/kobun_details_data.js"></script>
+  <!-- 古文総まとめ・実戦問題・付録（code_artifact.txt より変換） -->
+  <script src="./kobun/kobun_reference_data.js"></script>
   <!-- Supabase の公開設定（index.html と admin.html で共有。anon key は公開前提） -->
   <script src="./supabase_config.js"></script>
   <!-- Supabase JS クライアント（CDN・ビルド不要。未設定時はローカルモードで動作） -->
@@ -566,7 +568,9 @@
             <span id="quiz-context-pos" class="hidden"></span>
             <button type="button" onclick="speakQuizExample()" title="例文を読み上げ" class="w-7 h-7 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-emerald-600 hover:border-emerald-300 flex items-center justify-center text-sm transition cursor-pointer shrink-0">🔊</button>
           </div>
-          <p id="quiz-context-sentence" class="text-lg sm:text-xl font-bold leading-relaxed text-slate-900"></p>
+          <p id="quiz-context-sentence" class="hidden"></p>
+          <div id="quiz-context-examples" class="w-full space-y-2 text-left"></div>
+          <div id="quiz-context-ja-wrap" class="hidden w-full space-y-1.5"></div>
           <p id="quiz-context-ja" class="hidden w-full text-left text-sm text-slate-600 leading-relaxed bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"></p>
         </div>
 
@@ -826,8 +830,8 @@
           <button type="button" onclick="openDictBook()" class="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[11px] font-bold text-amber-800 flex items-center gap-1 shrink-0 transition cursor-pointer" title="本誌のように2ページで見る・めくる">
             <span>📖</span><span class="hidden sm:inline">本誌</span>
           </button>
-          <button type="button" onclick="openReference()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-600 flex items-center gap-1 shrink-0 transition cursor-pointer" title="語源・接頭辞・接尾辞・発音ルール">
-            <span>📚</span><span>語源</span>
+          <button type="button" onclick="openDictReference()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-600 flex items-center gap-1 shrink-0 transition cursor-pointer" title="語源・接頭辞・接尾辞・発音ルール（LEAP）/ 古文まとめ・付録（古文）">
+            <span>📚</span><span id="dict-reference-label">語源</span>
           </button>
           <button type="button" id="dict-filter-toggle" onclick="toggleDictFilterPanel()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-600 flex items-center gap-1 shrink-0 transition cursor-pointer">
             <span>⚙ 絞り込み</span>
@@ -882,6 +886,20 @@
       </div>
       <div id="reference-tabs" class="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1"></div>
       <div id="reference-content" class="space-y-4"></div>
+    </section>
+
+    <!-- 4.45 古文まとめ・実戦問題・付録（古文ゾーン専用） -->
+    <section id="screen-kobun-reference" class="fade-in hidden space-y-4">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-200 gap-2">
+        <div class="min-w-0">
+          <h2 class="text-xl font-bold text-slate-900">📜 古文まとめ・付録</h2>
+          <p class="text-xs text-slate-400 mt-0.5">古文総まとめ・実戦問題・漢字の読み・文法・文化知識</p>
+        </div>
+        <button type="button" onclick="navigate('screen-dictionary')" class="text-sm text-slate-500 hover:text-slate-800 font-medium shrink-0 whitespace-nowrap">戻る</button>
+      </div>
+      <div id="kobun-reference-content" class="bg-white rounded-2xl border border-slate-200 shadow-sm">
+        <pre id="kobun-reference-pre" class="p-4 text-xs text-slate-700 leading-relaxed whitespace-pre-wrap break-words font-sans overflow-x-auto max-h-[70vh] overflow-y-auto"></pre>
+      </div>
     </section>
 
     <!-- 4.5 接頭辞・接尾辞クイズ（ハブ） -->
@@ -2936,10 +2954,20 @@
     function speakQuizExample() {
       const q = quizState.questions && quizState.questions[quizState.currentIndex];
       if (!q || q.type !== "word") return;
-      const text = quizState.isAnswered ? (q.sentenceEn || q.sentence) : q.sentence;
-      const spoken = String(text || "").replace(/\[\s*_{2,}\s*\]/g, ", ");
+      // 複数例文がある場合は全例文をつないで読む（解答後は正文で、解答前は空欄をポーズ挿入）
+      const examples = Array.isArray(q.allExamples) && q.allExamples.length > 1 ? q.allExamples : null;
+      let text;
+      if (examples) {
+        text = examples.map(ex => {
+          const src = quizState.isAnswered ? (ex.sentence || ex.plain || "") : (ex.prompt || "");
+          return src.replace(/\[\s*_{2,}\s*\]/g, "、");
+        }).join("。");
+      } else {
+        text = quizState.isAnswered ? (q.sentenceEn || q.sentence) : q.sentence;
+        text = String(text || "").replace(/\[\s*_{2,}\s*\]/g, "、");
+      }
       // 古文は例文・現代語訳とも日本語なので ja-JP で読む
-      speakEnglish(spoken, currentSubject === "kobun" ? { lang: "ja-JP", rate: 1.0 } : undefined);
+      speakEnglish(text, currentSubject === "kobun" ? { lang: "ja-JP", rate: 1.0 } : undefined);
     }
 
     // リスニング出題の音声（音声そのものが問題文なので voiceEnabled に関係なく再生する）

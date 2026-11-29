@@ -1,4 +1,4 @@
-const CACHE = "leap-v87";
+const CACHE = "leap-v88";
 const ASSETS = [
   "./",
   "./index.html",
@@ -25,6 +25,7 @@ const ASSETS = [
   "./mock_schools_data.js",
   "./kobun/kobun_words_data.js",
   "./kobun/kobun_details_data.js",
+  "./kobun/kobun_reference_data.js",
   "./icon.svg",
   "./icon-192.png",
   "./icon-512.png",
