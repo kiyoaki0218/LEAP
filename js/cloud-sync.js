@@ -849,6 +849,37 @@
       renderSharedResults();
     }
 
+    function formatRelativeSync(iso) {
+      if (!iso) return "";
+      const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+      if (!isFinite(diff) || diff < 0) return "";
+      if (diff < 300) return "🟢 5分以内に同期";
+      if (diff < 3600) return "🟡 " + Math.floor(diff / 60) + "分前に同期";
+      if (diff < 86400) return "⚪ " + Math.floor(diff / 3600) + "時間前に同期";
+      return "⚪ " + Math.floor(diff / 86400) + "日前に同期";
+    }
+
+    function computeFriendAverage() {
+      const friends = cloudState.friends || [];
+      if (!friends.length) return null;
+      const acc = { level: 0, masterRate: 0, accuracy: 0, streak: 0 };
+      friends.forEach((f) => {
+        const q = friendQuickStats(f);
+        acc.level += cloudNum(q.level);
+        acc.masterRate += cloudNum(q.masterRate);
+        acc.accuracy += cloudNum(q.accuracy);
+        acc.streak += cloudNum(q.streak);
+      });
+      const n = friends.length;
+      return {
+        count: n,
+        level: (acc.level / n).toFixed(1),
+        masterRate: Math.round(acc.masterRate / n),
+        accuracy: Math.round(acc.accuracy / n),
+        streak: (acc.streak / n).toFixed(1),
+      };
+    }
+
     function renderFriendList() {
       const wrap = document.getElementById("social-friend-list");
       if (!wrap) return;
@@ -856,8 +887,27 @@
         wrap.innerHTML = `<div class="bg-white border border-dashed border-slate-300 rounded-2xl p-6 text-center"><p class="text-2xl">👥</p><p class="text-xs font-bold text-slate-600 mt-2">まだフレンドがいません</p><p class="text-[11px] text-slate-400 mt-1">上のコード入力から申請してみましょう。</p></div>`;
         return;
       }
-      wrap.innerHTML = cloudState.friends.map((f) => {
+      const avg = computeFriendAverage();
+      const selfLevel = (typeof getLevelState === "function") ? getLevelState(cloudNum(userData.exp)).level : 1;
+      const selfSummary = computeProgressSummary(userData || {});
+      const summaryCard = avg ? `<div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-2">
+        <p class="text-xs font-extrabold text-slate-700">📊 あなた vs フレンド平均（${avg.count}人）</p>
+        <div class="grid grid-cols-4 gap-2 text-center">
+          ${[
+            ["Lv", selfLevel, avg.level],
+            ["マスター", selfSummary.masterRate + "%", avg.masterRate + "%"],
+            ["正答率", selfSummary.accuracy + "%", avg.accuracy + "%"],
+            ["連続", cloudNum(userData.streak) + "日", avg.streak + "日"],
+          ].map((row) => `<div class="bg-slate-50 rounded-xl px-1 py-2">
+            <p class="text-[9px] font-bold text-slate-400">${row[0]}</p>
+            <p class="text-sm font-extrabold text-sky-700 tabular-nums">${row[1]}</p>
+            <p class="text-[9px] text-slate-400 tabular-nums">平均 ${row[2]}</p>
+          </div>`).join("")}
+        </div>
+      </div>` : "";
+      const cards = cloudState.friends.map((f) => {
         const qs = friendQuickStats(f);
+        const sync = formatRelativeSync(qs.updatedAt);
         return `<button type="button" onclick="openFriendDetail('${f.userId}')" class="w-full text-left bg-white border border-slate-200 rounded-2xl p-3 shadow-sm hover:bg-slate-50 transition cursor-pointer">
           <div class="flex items-center gap-3">
             ${friendAvatarHtml(f.profile)}
@@ -868,11 +918,13 @@
               </div>
               <p class="text-[10px] text-slate-400 truncate mt-0.5">🔥 ${cloudNum(qs.streak)}日連続 ・ 📚 マスター ${cloudNum(qs.masterRate)}%</p>
               <p class="text-[10px] text-slate-400 truncate">🎯 正答率 ${cloudNum(qs.accuracy)}% ・ 🏆 実績 ${cloudNum(qs.achievements)}/${cloudNum(qs.achievementsTotal) || ACHIEVEMENTS.length}</p>
+              ${sync ? `<p class="text-[9px] text-slate-400 truncate mt-0.5">${sync}</p>` : ""}
             </div>
             <span class="text-slate-300 text-sm shrink-0">›</span>
           </div>
         </button>`;
       }).join("");
+      wrap.innerHTML = summaryCard + cards;
     }
 
     function renderRequestLists() {
@@ -1073,6 +1125,142 @@
       return rows.slice(0, 10);
     }
 
+    function last7Dates() {
+      const out = [];
+      const d = new Date();
+      for (let i = 6; i >= 0; i--) {
+        const x = new Date(d);
+        x.setDate(d.getDate() - i);
+        out.push(x.toISOString().slice(0, 10));
+      }
+      return out;
+    }
+
+    function renderFriendComparisonSection(friend, progress, data, p) {
+      const qs = friendQuickStats(friend);
+      const friendTitleStr = friendTitle(p);
+      const friendLog = (progress && data && data.dailyLog) || {};
+      const hasProgress = !!progress;
+
+      // A3: 7日カレンダー
+      let calendarHtml = "";
+      if (hasProgress) {
+        const dates = last7Dates();
+        const selfLog = (userData && userData.dailyLog) || {};
+        const max = Math.max(1, ...dates.map((dt) => Math.max(selfLog[dt] || 0, friendLog[dt] || 0)));
+        const bars = dates.map((dt) => {
+          const s = selfLog[dt] || 0;
+          const f = friendLog[dt] || 0;
+          const sh = Math.round((s / max) * 100);
+          const fh = Math.round((f / max) * 100);
+          return `<div class="flex-1 flex flex-col items-center gap-0.5">
+            <div class="w-full flex items-end gap-0.5 h-16">
+              <div class="flex-1 bg-sky-400 rounded-t" style="height:${sh}%"></div>
+              <div class="flex-1 bg-rose-400 rounded-t" style="height:${fh}%"></div>
+            </div>
+            <span class="text-[9px] text-slate-400">${dt.slice(5)}</span>
+          </div>`;
+        }).join("");
+        const selfTotal = dates.reduce((a, dt) => a + (selfLog[dt] || 0), 0);
+        const friendTotal = dates.reduce((a, dt) => a + (friendLog[dt] || 0), 0);
+        calendarHtml = `<div class="bg-white border border-slate-200 rounded-2xl p-3 space-y-2">
+          <p class="text-[11px] font-bold text-slate-500">📅 直近7日の学習カレンダー</p>
+          <div class="flex items-end gap-1 h-20">${bars}</div>
+          <div class="flex items-center justify-between text-[10px] text-slate-400">
+            <span>■ あなた ${selfTotal}問 / ■ フレンド ${friendTotal}問</span>
+            <span>連続: あなた ${cloudNum(userData.streak)}日 / フレンド ${cloudNum(qs.streak)}日</span>
+          </div>
+        </div>`;
+      } else {
+        calendarHtml = `<div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-500 leading-relaxed">🔒 詳細ログ非公開のため、学習カレンダーは表示できません。</div>`;
+      }
+
+      return `<div class="space-y-2">
+        <p class="text-xs font-extrabold text-slate-700 flex items-center gap-1.5"><span>📊</span>あなた vs ${escapeHtml(friendTitleStr)}</p>
+        <div class="bg-white border border-slate-200 rounded-2xl p-3 space-y-2">
+          <p class="text-[11px] font-bold text-slate-500">レーダーチャート（5軸）</p>
+          <canvas id="friend-radar" width="240" height="240" class="mx-auto"></canvas>
+          <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-500">
+            <div class="bg-slate-50 rounded-xl px-3 py-2">マスター率 <b class="text-slate-900">${cloudNum(qs.masterRate)}%</b> <span class="text-slate-400">vs あなた ${computeProgressSummary(userData || {}).masterRate}%</span></div>
+            <div class="bg-slate-50 rounded-xl px-3 py-2">正答率 <b class="text-slate-900">${cloudNum(qs.accuracy)}%</b> <span class="text-slate-400">vs あなた ${computeProgressSummary(userData || {}).accuracy}%</span></div>
+            <div class="bg-slate-50 rounded-xl px-3 py-2">実績 <b class="text-slate-900">${cloudNum(qs.achievementRate)}%</b> <span class="text-slate-400">vs あなた ${ACHIEVEMENTS.length ? Math.round((unlockedAchievements.length / ACHIEVEMENTS.length) * 100) : 0}%</span></div>
+            <div class="bg-slate-50 rounded-xl px-3 py-2">最大コンボ <b class="text-slate-900">${cloudNum(qs.maxCombo)}</b> <span class="text-slate-400">vs あなた ${cloudNum(userData.maxComboEver)}</span></div>
+          </div>
+        </div>
+        ${calendarHtml}
+      </div>`;
+    }
+
+    function drawFriendRadar(friend) {
+      const canvas = document.getElementById("friend-radar");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+      const cx = W / 2, cy = H / 2, R = 88;
+      const axes = ["正答率", "マスター率", "実績", "コレクション", "最大コンボ"];
+      const n = axes.length;
+      const qs = friendQuickStats(friend);
+      const progress = friend.progress || null;
+      const data = (progress && progress.user_data) || {};
+      const summary = progress ? computeProgressSummary(data) : null;
+      const friendVals = [
+        qs.accuracy || 0,
+        qs.masterRate || 0,
+        qs.achievementRate || 0,
+        qs.itemRate || 0,
+        Math.min(100, Math.round(((qs.maxCombo || 0) / 50) * 100)),
+      ];
+      const selfSummary = computeProgressSummary(userData || {});
+      const selfItemsTotal = (typeof PREFIX_TITLES !== "undefined" ? PREFIX_TITLES.length : 0) + (typeof SUFFIX_TITLES !== "undefined" ? SUFFIX_TITLES.length : 0) + (typeof FRAME_ITEMS !== "undefined" ? FRAME_ITEMS.length : 0) + (typeof AVATAR_ITEMS !== "undefined" ? AVATAR_ITEMS.length : 0);
+      const selfOwned = ((userData.purchasedPrefixes || []).length) + ((userData.purchasedSuffixes || []).length) + ((userData.ownedFrames || []).length) + ((userData.ownedAvatars || []).length);
+      const selfItemRate = selfItemsTotal ? Math.round((selfOwned / selfItemsTotal) * 100) : 0;
+      const selfAchRate = (typeof ACHIEVEMENTS !== "undefined" && ACHIEVEMENTS.length) ? Math.round(((unlockedAchievements || []).length / ACHIEVEMENTS.length) * 100) : 0;
+      const selfVals = [
+        selfSummary.accuracy || 0,
+        selfSummary.masterRate || 0,
+        selfAchRate,
+        selfItemRate,
+        Math.min(100, Math.round(((userData.maxComboEver || 0) / 50) * 100)),
+      ];
+      // grid
+      ctx.strokeStyle = "#e2e8f0";
+      for (let r = 1; r <= 4; r++) {
+        ctx.beginPath();
+        for (let i = 0; i < n; i++) {
+          const a = (Math.PI * 2 * i / n) - Math.PI / 2;
+          const x = cx + Math.cos(a) * R * r / 4;
+          const y = cy + Math.sin(a) * R * r / 4;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath(); ctx.stroke();
+      }
+      for (let i = 0; i < n; i++) {
+        const a = (Math.PI * 2 * i / n) - Math.PI / 2;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); ctx.stroke();
+        ctx.fillStyle = "#64748b"; ctx.font = "10px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText(axes[i], cx + Math.cos(a) * (R + 14), cy + Math.sin(a) * (R + 14));
+      }
+      function drawPoly(vals, color, fill) {
+        ctx.beginPath();
+        for (let i = 0; i < n; i++) {
+          const a = (Math.PI * 2 * i / n) - Math.PI / 2;
+          const r = R * (Math.max(0, Math.min(100, vals[i])) / 100);
+          const x = cx + Math.cos(a) * r;
+          const y = cy + Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = fill; ctx.fill();
+        ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+      }
+      drawPoly(selfVals, "#3b82f6", "rgba(59,130,246,0.15)");
+      if (progress) drawPoly(friendVals, "#f43f5e", "rgba(244,63,94,0.15)");
+      // legend
+      ctx.fillStyle = "#3b82f6"; ctx.fillRect(10, H - 18, 10, 10); ctx.fillStyle = "#0f172a"; ctx.font = "10px sans-serif"; ctx.textAlign = "left"; ctx.fillText("あなた", 24, H - 10);
+      if (progress) { ctx.fillStyle = "#f43f5e"; ctx.fillRect(90, H - 18, 10, 10); ctx.fillStyle = "#0f172a"; ctx.fillText("フレンド", 104, H - 10); }
+    }
+
     function renderFriendDetail(friend) {
       const body = document.getElementById("friend-detail-body");
       if (!body) return;
@@ -1108,6 +1296,9 @@
         <div class="bg-white border border-slate-200 rounded-xl px-3 py-2">アイテム解放 <b class="text-slate-900">${cloudNum(qs.itemRate)}%</b></div>
         <div class="bg-white border border-slate-200 rounded-xl px-3 py-2">実績解放 <b class="text-slate-900">${cloudNum(qs.achievementRate)}%</b></div>
       </div>`);
+
+      // ---- 比較セクション（R5/A1/A3）: 自分自身の表示では省略 ----
+      if (!cloudState.viewingSelf) parts.push(renderFriendComparisonSection(friend, progress, data, p));
 
       if (!progress) {
         parts.push(`<div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-500 leading-relaxed">このフレンドはまだクラウドに学習データを同期していません。同期されると詳細な進捗が表示されます。</div>`);
@@ -1203,6 +1394,10 @@
         parts.push(`<div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-500 leading-relaxed">🔒 このフレンドは詳細ログ（苦手単語・プレイ履歴）を非公開にしています。集計率とバッジのみ表示しています。</div>`);
       }
       body.innerHTML = parts.join("");
+      if (!cloudState.viewingSelf) {
+        const _fd = friend;
+        setTimeout(function () { drawFriendRadar(_fd); }, 0);
+      }
     }
 
     function openFriendDetail(uid) {
