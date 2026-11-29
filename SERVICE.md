@@ -20,7 +20,7 @@
 - **何か**: 大学受験英単語帳「LEAP」の 4択クイズ × ゲーム要素の学習 PWA。加えて「裏世界」ゾーンで古文単語クイズも遊べる。
 - **構成**: ビルド不要の**静的サイト**。`index.html` に HTML（マークアップ）とアプリ本体のインライン JS を持ち、基盤 JS は `js/core.js`、全国一斉模試は `js/mock-exam.js`、クラウド同期・フレンドは `js/cloud-sync.js`、出題エンジン（範囲選択・採点・タイマー・到達度テスト・デイリーチャレンジ）は `js/quiz-engine.js`、辞典・実績・ショップは `js/ui-stats-dict.js`、アプリ固有 CSS は `assets/css/app.css`（いずれも外部ファイル）、データは `*_data.js` の JS 定数。
 - **バックエンドは任意**: 基本は **localStorage** のみでオフライン動作。`supabase_config.js` に URL / anon key を設定すると **Supabase**（Auth / Postgres / RLS）によるクラウド同期・相互フレンド・お知らせ・意見箱が有効になる。未設定なら従来どおりローカルのみで正常動作する（お知らせは非表示、意見箱は文面コピーのみ）。
-- **収録**: 英単語 2,300 語（Part 1〜5）／例文・単語詳細 2,300 語分・例文クイズ 2,000 語分／参考資料 5 章／接辞 32 グループ・132 語根／古文単語 150 語（2 章）・古文詳細 150 語分（例文 354 件）。
+- **収録**: 英単語 2,300 語（Part 1〜5）／例文・単語詳細 2,300 語分・例文クイズ 2,000 語分／参考資料 5 章／接辞 32 グループ・132 語根／古文単語 188 語（3 章まで）・古文詳細 188 語分（例文 448 件）。
 - **主な遊び**: 通常4択・例文穴埋め・リスニング4択・スペル入力・60秒スプリント・サドンデス、到達度テスト（50問・25分・S〜D判定）、**全国一斉模試（日時指定の時間割制・ハイブリッド偏差値・志望校判定）**、デイリーチャレンジ、忘却曲線の苦手復習、学習カレンダー/Part別マスター率の振り返り、コイン/EXP/レベル、称号・フレーム・アバター、実績 115 種（進捗バー・「あと少しで解除」付き）、共有URL（挑戦状）、任意ログインによるクラウド同期・相互フレンドの詳細ステータス閲覧。運営向けに **お知らせ**（ホーム表示）と **意見箱**（匿名可）、管理者用の `admin.html`（模試管理・新規模試作成・過去成績集約・お知らせ CRUD・意見トリアージ）を持つ。
 - **ホスティング**: 静的ホスティング（Vercel 想定。`vercel.json` なし、`.vercel/` は gitignore）。
 - **主要ファイル**: `index.html`（アプリ本体）、`js/core.js`（称号・ゾーン・画面遷移の基盤）、`js/mock-exam.js`（全国一斉模試）、`js/cloud-sync.js`（Supabase 認証・クラウド同期・フレンド）、`js/quiz-engine.js`（出題エンジン・到達度テスト・タイマー）、`js/quiz-resume.js`（つづきからの保存データ）、`js/cloud-merge.js`（苦手単語・克服記録のクラウド統合）、`tests/`（`resume` / `cloud-merge` の単体テスト）、`js/ui-stats-dict.js`（辞典・単語詳細・参考資料・実績・ショップ）、`js/classic-mode.js`（初期版UI＝クラシック表示モード）、`assets/css/app.css`（アプリ固有 CSS）、`admin.html` ＋ `js/admin.js`（管理者ダッシュボード）、`supabase_config.js`（Supabase 公開設定の共有）、`words_data.js`、`examples_data.js`、`reference_data.js`、`affix_data.js`、`mock_schools_data.js`（模試の志望校マスタ）、`difficulty_data.js`（Part別の難易度）、`updates_data.js`（アプリ内の更新履歴）、`kobun/kobun_words_data.js`、`kobun/kobun_details_data.js`、`sw.js`、`manifest.json`、`supabase/schema.sql`（DB/RLS・模試集計RPC・意見箱RPC）、`supabase/admin_roles.sql`（管理者の一覧・付与・解除RPC）、`supabase/migration_mock_public.sql`（模試の公開スケジュールRPC）、`LEAP単語データ/`・`古文単語データ/`（元データ）、`patches/`（データ生成・一括改修スクリプト）。
@@ -52,12 +52,12 @@
 | key | 表示名 | 内容 | Part 定義 |
 |---|---|---|---|
 | `leap` | LEAP 英単語（表の世界） | 英単語 2,300 語 | Part 1〜5（ID 1〜2300） |
-| `kobun` | 🌌 裏世界（古文単語） | 古文単語 150 語（1章・2章） | Part 101〜105（ID 10001〜10330・うち103〜105は枠のみ） |
+| `kobun` | 🌌 裏世界（古文単語） | 古文単語 188 語（1〜3章・4章一部） | Part 101〜105（ID 10001〜10330・うち104後半〜105は枠のみ） |
 
 - ゾーンはホーム画面上部のトグルで切替。選択は `LEAP_SUBJECT_V1` に保存。
 - **進捗データは共通の `userData` に入るが、単語 ID 空間を分けている**（英単語 1〜2300 / 古文 10001〜）ため、学習履歴・苦手・辞典・実績が混ざらない。
 - 古文ゾーンで使える出題スタイルは「通常4択」と「📝 例文（古典の例文の空所補充）」の2つ。読み上げは日本語（`ja-JP`）。
-- 古文の追加構想・設計メモは `docs/古文単語330_追加構想.md`（5章330語構想。現状は2章150語を実装済み）。
+- 古文の追加構想・設計メモは `docs/古文単語330_追加構想.md`（5章330語構想。現状は3章まで188語を実装済み）。
 
 ---
 
@@ -228,7 +228,7 @@ const KOBUN_PARTS = [
 
 - 収録: **150 語**（ID 10001〜10150）。`num` は冊子の通し番号。
 - ID ルール: `id = 10000 + 冊内番号`。Part は章に対応（現状 101=50語、102=100語）。
-- **5章すべてを `KOBUN_PARTS` に定義済み**。データが未投入の 103〜105 章は、出題範囲画面で `isPartAvailable()` が ID 範囲から自動判定し、ロックされたカードに「COMING SOON／今後追加予定」を出す（章の枠だけ先に見せる）。
+- **5章すべてを `KOBUN_PARTS` に定義済み**。データが未投入の 104後半〜105 章は、出題範囲画面で `isPartAvailable()` が ID 範囲から自動判定し、ロックされたカードに「COMING SOON／今後追加予定」を出す（章の枠だけ先に見せる）。
 - 範囲表記は `numStart` / `numEnd`（冊内番号）を使う。未定義でも `id - 10000` で補完する。
 - 目標構成は `docs/古文単語330_追加構想.md` の 5章330語（103=敬語30語、104=入試重要100語、105=入試攻略50語）。
 - **詳細データ**: `kobun/kobun_details_data.js` の `KOBUN_WORD_DETAILS`（`id` キー）。見出し漢字・活用/品詞・重要度（★1〜3）・コアイメージ・語義（`important` 付き）・解説/入試/関連（`notes[{label,text}]`）・例文（原文・現代語訳・出典・補足・`prompt`/`answer`）を持つ。`js/core.js` の読み込み時に各語の `detail` と `pos` へ紐づける。
@@ -472,7 +472,7 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
 - 検索: **英単語・日本語語義・単語番号**に対応（`normalizeSearchText`）。
 - **頭文字ジャンプ**（`#dict-letter-jump`）: 英語は A–Z、古文は あ〜わ の行チップで先頭文字絞り込み（`setDictionaryLetter` / `kanaRow`、状態は `dictionaryFilter.letter` に保存）。古文は読み（`reading`）でも検索できる。
 - フィルタ（複数選択可、AND 結合）:
-  - Part（ゾーンの有効 Part から動的生成。古文は「1章/2章」）
+  - Part（ゾーンの有効 Part から動的生成。古文は「1章/2章/3章/4章一部」）
   - ID 範囲（開始・終了）
   - 学習状況（未学習／苦手／学習中／マスター）
 - フィルタパネルは**sticky＋折りたたみ**。状態は `LEAP_DICTIONARY_FILTER_V1` / `LEAP_DICT_FILTER_OPEN_V1` に保存。
@@ -535,7 +535,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 - カテゴリ: `basic` / `correct` / `level` / `combo` / `accuracy` / `collection` / `words` / `review` / `daily` / `shop` / `exam`（到達度テスト） / `game`（語源ラッシュ・神経衰弱） / `kobun`。実績モーダルのタブもこの並び。
 - **進捗表示**: 数値系の実績は `progress(userData) => [現在値, 目標値]` または `ACHIEVEMENT_PROGRESS`（ID→関数の対応表）を持ち、未達成の項目には進捗バーと「n / m」を表示する。モーダル上部の「🎯 **あと少しで解除**」には未達成のうち達成率が高い上位3件を出す（`achievementProgress()`）。
 - 各実績は `condition(userData)` で判定し、達成時にコイン報酬（`price`）を付与。
-- 2026-11-28 追加分の内訳: 到達度テスト 6（初受験・B/A/S判定・5回受験・満点）／語源ゲーム 5（ラッシュ 500/1500/3000点・神経衰弱クリア・両方クリア）／学習量 10（累計 500/2000/5000問、1日 100/300問、単語 1000/1500語、300語マスター、Part 4・5 制覇）／裏世界 2（150語踏破・30語マスター）／継続 3（60日連続・デイリー30回・復習50回）／累計正解 2000。
+- 2026-11-28 追加分の内訳: 到達度テスト 6（初受験・B/A/S判定・5回受験・満点）／語源ゲーム 5（ラッシュ 500/1500/3000点・神経衰弱クリア・両方クリア）／学習量 10（累計 500/2000/5000問、1日 100/300問、単語 1000/1500語、300語マスター、Part 4・5 制覇）／裏世界 2（188語踏破・30語マスター）／継続 3（60日連続・デイリー30回・復習50回）／累計正解 2000。
 - 達成済み ID は `LEAP_ACHIEVEMENTS_V1` に保存。旧 ID は `sanitizeAchievements()` で掃除。
 - 代表例: 初正解、初勝利、累計正解 10/30/…/1000、Lv 2/5/10/20/30、コンボ 3/5/10/15/20/30、正答率90%・100%、完走 5/10/25/50 回、苦手 1/10/30 語、ストリーク 3/7/14/30 日、デイリー 5/10 回、Part 1〜3 の8割カバー、称号・フレーム・アバター収集、古文 初回/10語/50語/10語マスター/表裏両方 など。
 
@@ -969,7 +969,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 ├── difficulty_data.js         LEAP_DIFFICULTY（Part 別の難易度 b・個別上書き）
 ├── updates_data.js            LEAP_UPDATES（アプリ内「アップデート情報」の履歴）
 ├── kobun/
-│   ├── kobun_words_data.js    KOBUN_WORDS_DATA（150語）+ KOBUN_PARTS
+│   ├── kobun_words_data.js    KOBUN_WORDS_DATA（188語）+ KOBUN_PARTS
 │   ├── kobun_details_data.js  KOBUN_WORD_DETAILS（150語・例文354件。build_kobun_details.js の生成物）
 │   ├── kobun_config.js        未使用の設定足場（enabled=false）
 │   └── kobun_loader.js        未使用の統合ヘルパー（window.KOBUN）
@@ -1081,6 +1081,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-11-30 | 📜 **古文単語 151〜188 追加（3章・最重要敬語30語 + 4章一部8語）**。`kobun/kobun_words_data.js` に ID 10151〜10188 の38語を追加（part 103=3章・part 104=4章）。`kobun/kobun_details_data.js` を再生成（188語・例文448件）。`patches/build_kobun_details.js` の最大語数を動的化。`js/core.js` のサブ説明文を「1〜3章188語」に更新。3章・4章の COMING SOON が自動解除される。`ROADMAP_FEATURE_EXPANSION.md` に `FRIEND_FEATURES_PLAN.md` を統合し後者を削除。`docs/鉄則.md` を追加。`APP_VER=leap-v64-kobun188` / `CACHE=leap-v87`。|
 | 2026-11-29 | 👥 **フレンド機能拡張 Phase 0（比較・平均・学習中ステータス）**。`js/cloud-sync.js` に R5（フレンド平均との比較サマリカード）、S2（学習中ステータス＝最終同期の相対表示）、A1（レーダーチャート比較）、A3（直近7日の学習カレンダー比較）を追加。フレンド一覧に「あなた vs フレンド平均」カード、フレンド詳細モーダルに比較セクション（Canvas レーダー＋7日棒グラフ）を表示。詳細ログ非公開時はロック表示。総合計画書 `FRIEND_FEATURES_PLAN.md` を追加。`APP_VER=leap-v63-friend-compare` / `CACHE=leap-v86`。|
 | 2026-11-29 | 🔊 **クイズ画面に音声読み上げのON/OFFボタンを追加し、開催中の模試に「受験済み」を表示**。①`screen-quiz` の進行バー右側に `#quiz-voice-toggle` を追加（`onclick="toggleVoice()"`）。これまで設定シート専用だった音声トグルの中身を `refreshVoiceButtons()` に共通化し、設定シートの `#voice-toggle-icon` / `#voice-toggle-label` とクイズのボタンを同じ `userData.voiceEnabled` で同時に更新、`aria-pressed` と title も追随。②模試のバッジ判定を `mockExamBadge` に集約し、受験済み判定 `mockHasTaken`（`mockLocalResult` または `LEAP_MOCK_HISTORY_V1` に記録あり）を追加。開催中でも受験済みの回は「受験済み」と表示するようにした（`mockRenderExamList` / `mockRenderStatus`）。`APP_VER=leap-v62-quiz-voice` / `CACHE=leap-v85`。|
 | 2026-11-29 | ✨ **タップ後に残る光りを解消し、ダークモードのお知らせと模試の終了表示を調整**。①タップした要素の hover 色がタッチ端末で残る問題に対して、Tailwind の `future.hoverOnlyWhenSupported` を有効化（`hover:` を `@media (hover: hover) and (pointer: fine)` に限定）、自前 CSS の `:hover`（`.menu-tile` / `.reader-target` / ダーク時の `hover:bg-*`）も同じメディア条件に移動し、`-webkit-tap-highlight-color: transparent` を追加。②`#home-announcements` のダーク配色（暗い面＋琥珀色の文字、`text-amber-700/70` などスラッシュ付きクラスの視認性）を修正し、ホームの各お知らせ行から「模試へ」ボタンを外した（一覧モーダルの導線は維持。`hover:bg-amber-100/60` はダーク上書きが常時当たっていたため `hover:bg-amber-100` に変更）。③連続正解の背景明滅・発光（`feverPulse5` / `feverPulse10` / `feverTextGlow*` と `.fever-*-active`）を削除し、コンボバッジのポップとトーストのみ残した。④模試の終了バッジを「終了済み」、結果が端末にある回は「受験済み」と表示（`mockRenderExamList` / `mockRenderStatus` / カウントダウン）。`APP_VER=leap-v61-ui-polish` / `CACHE=leap-v84`。|

@@ -314,7 +314,7 @@
       kobun: {
         key: "kobun", short: "裏世界", label: "古文単語（裏世界）",
         heading: "古文単語330",
-        sub: "古文単語330の1・2章（150語）を収録。3〜5章は順次追加します",
+        sub: "古文単語330の1〜3章（188語）を収録。4〜5章は順次追加します",
         badge: "ANOTHER WORLD",
         words: KOBUN_SOURCE, parts: KOBUN_PART_DEFS
       }

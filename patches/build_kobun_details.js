@@ -275,12 +275,13 @@ function main() {
     };
   });
 
+  const maxNum = nums.length ? Math.max(...nums) : 0;
   const missing = [];
-  for (let n = 1; n <= 150; n++) if (!byNum.has(n)) missing.push(n);
+  for (let n = 1; n <= maxNum; n++) if (!byNum.has(n)) missing.push(n);
   const noExample = nums.filter((n) => byNum.get(n).examples.length === 0);
   const exampleCount = nums.reduce((sum, n) => sum + byNum.get(n).examples.length, 0);
 
-  const header = `/* 古文単語の詳細データ（自動生成）\n   生成: patches/build_kobun_details.js\n   出典: 古文単語データ/*.txt（No.001〜No.150）\n   収録: ${nums.length}語 / 例文 ${exampleCount}件\n   手編集しない。元データを直してスクリプトを再実行する。\n*/\n`;
+  const header = `/* 古文単語の詳細データ（自動生成）\n   生成: patches/build_kobun_details.js\n   出典: 古文単語データ/*.txt（No.001〜No.${String(maxNum).padStart(3,"0")}）\n   収録: ${nums.length}語 / 例文 ${exampleCount}件\n   手編集しない。元データを直してスクリプトを再実行する。\n*/\n`;
   fs.writeFileSync(OUT, header + "const KOBUN_WORD_DETAILS = " + JSON.stringify(details, null, 1) + ";\n", "utf8");
 
   console.log(`generated ${path.relative(ROOT, OUT)}`);

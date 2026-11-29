@@ -1,457 +1,494 @@
-# LEAP 4択英単語クイズ — 次期機能拡張・改善マスタープラン（12大テーマ）
+# LEAP 4択英単語クイズ — マスター開発計画書
 
-このドキュメントは、LEAP 4択英単語クイズ（PWA）の更なる学習効果向上・ユーザー体験（UX）向上・継続率向上・技術的堅牢化を実現するための**次期開発計画・詳細仕様書**です。
+このドキュメントは、LEAP 4択英単語クイズ（PWA）の次期開発計画と詳細仕様をまとめた**唯一の計画書**です。
+旧 `ROADMAP_FEATURE_EXPANSION.md`（12大テーマ）と `FRIEND_FEATURES_PLAN.md`（フレンド機能拡張総合計画書）を統合しています。
 
 ---
 
 ## 目次
 
-1. [全体アーキテクチャ・開発ロードマップ](#1-全体アーキテクチャ開発ロードマップ)
-2. [テーマ別詳細仕様・設計](#2-テーマ別詳細仕様設計)
-   - [① LEAPの真骨頂「チャンク（頻出フレーズ）」特化クイズ](#-1-leapの真骨頂チャンク頻出フレーズ特化クイズ)
-   - [② 「和→英」4択（Active語彙化）モード](#-2-和英4択active語彙化モード)
-   - [③ 忘却曲線（苦手復習）アルゴリズム強化（SM-2 / Leitner方式）](#-3-忘却曲線苦手復習アルゴリズム強化sm-2--leitner方式)
-   - [④ 音声読み上げの速度調整機能（0.8x / 1.0x / 1.2x）](#-4-音声読み上げの速度調整機能08x--10x--12x)
-   - [⑤ 「間違えた問題だけ再挑戦」の連続ループUX](#-5-間違えた問題だけ再挑戦の連続ループux)
-   - [⑥ 連続学習（ストリーク）救済アイテム「ストリーク・フリーズ」](#-6-連続学習ストリーク救済アイテムストリークフリーズ)
-   - [⑦ デイリー＆ウィークリー・クエスト（ミッション）](#-7-デイリーウィークリークエストミッション)
-   - [⑧ 演出・爽快感の強化（マイクロインタラクション）](#-8-演出爽快感の強化マイクロインタラクション)
-   - [⑨ 単語カード／誤答の「ワンタップ不服・誤字脱字報告」](#-9-単語カード誤答のワンタップ不服誤字脱字報告)
-   - [⑩ フレンド間の「週間EXP / 正解数ランキング」](#-10-フレンド間の週間exp--正解数ランキング)
-   - [⑪ index.html の残存インラインJSのモジュール分割（Phase 2完了）](#-11-indexhtml-の残存インラインjsのモジュール分割phase-2完了)
-   - [⑫ Web Worker による 3PL+EAP（模試採点・偏差値算出）の非同期化](#-12-web-worker-による-3pleap模試採点偏差値算出の非同期化)
-3. [データ構造・スキーマ変更一覧](#3-データ構造スキーマ変更一覧)
-4. [各テーマの関連・波及要素と将来アイデア](#4-各テーマの関連波及要素と将来アイデア)
-5. [リリース手順と品質チェックリスト](#5-リリース手順と品質チェックリスト)
+1. [全体アーキテクチャ・フェーズロードマップ](#1-全体アーキテクチャフェーズロードマップ)
+2. [フェーズ別詳細仕様](#2-フェーズ別詳細仕様)
+   - [Phase 0 — 即効UX & フレンド比較（DB変更なし）](#phase-0--即効ux--フレンド比較db変更なし)
+   - [Phase 1 — 新学習UX & フレンド小規模DB追加](#phase-1--新学習ux--フレンド小規模db追加)
+   - [Phase 2 — 学習モード拡充 & フレンド中規模機能](#phase-2--学習モード拡充--フレンド中規模機能)
+   - [Phase 3 — ソーシャル・ゲーミフィケーション](#phase-3--ソーシャルゲーミフィケーション)
+   - [Phase 4 — アーキテクチャ・非同期化](#phase-4--アーキテクチャ非同期化)
+3. [各機能の詳細仕様](#3-各機能の詳細仕様)
+4. [データ構造・スキーマ変更一覧](#4-データ構造スキーマ変更一覧)
+5. [プライバシー・公平性](#5-プライバシー公平性)
+6. [リリース手順・品質チェック](#6-リリース手順品質チェック)
+7. [未選択機能（将来候補）](#7-未選択機能将来候補)
 
 ---
 
-## 1. 全体アーキテクチャ・開発ロードマップ
+## 1. 全体アーキテクチャ・フェーズロードマップ
 
-各機能の依存関係と実装難易度・ユーザーインパクトを考慮した推奨フェーズ分けです。
+実装コスト（小→大）と教育・UX効果を軸にフェーズを設定しています。
 
-```mermaid
-flowchart TD
-    subgraph Phase1["Phase 1: 高速化・即効性のある学習UX改善"]
-        T4["④ 音声速度調整"]
-        T5["⑤ 誤答の連続ループ復習"]
-        T6["⑥ ストリーク・フリーズ"]
-        T8["⑧ 演出・マイクロインタラクション"]
-    end
-
-    subgraph Phase2["Phase 2: 新学習モード・教育効果の飛躍"]
-        T2["② 和→英 4択モード"]
-        T1["① チャンク特化クイズ"]
-        T3["③ 忘却曲線アルゴリズム刷新"]
-    end
-
-    subgraph Phase3["Phase 3: ソーシャル・コミュニティ・運用"]
-        T9["⑨ ワンタップ誤字報告"]
-        T7["⑦ デイリー&ウィークリークエスト"]
-        T10["⑩ フレンド週間ランキング"]
-    end
-
-    subgraph Phase4["Phase 4: アーキテクチャ・非同期化"]
-        T12["⑫ Web Worker 模試採点"]
-        T11["⑪ index.html 分割 Phase 2"]
-    end
-
-    Phase1 --> Phase2
-    Phase2 --> Phase3
-    Phase1 --> Phase4
-```
-
-| Phase | テーマ | 目的 | 実装難易度 |
+| Phase | 主テーマ | 目的 | 実装難易度 |
 |---|---|---|---|
-| **Phase 1: 即効UX & 継続率** | ④, ⑤, ⑥, ⑧ | 音声・復習テンポ・ストリーク保護で日々の学習離脱を防ぐ | ★☆☆〜★★☆ |
-| **Phase 2: 出題モード拡充** | ①, ②, ③ | 「和→英」「チャンク」「忘却アルゴリズム」でLEAPの学習効果を極大化 | ★★☆〜★★★ |
-| **Phase 3: ゲーミフィケーション** | ⑦, ⑨, ⑩ | クエスト・誤字報告・フレンド週間ランキングで自律学習を後押し | ★★☆〜★★★ |
-| **Phase 4: 堅牢化・コード整理** | ⑪, ⑫ | 非同期ワーカー・残存インラインJSのモジュール分割で保守性・描画速度を向上 | ★★☆〜★★★ |
+| **Phase 0** | 即効UX改善・フレンド比較（DB変更なし） | 音声速度・誤答ループ・ストリーク保護・フレンド比較を即時提供 | ★☆☆〜★★☆ |
+| **Phase 1** | 新学習UX・フレンド小規模DB | 忘却アルゴリズム刷新・週間ランキング・非同期対戦 | ★★☆ |
+| **Phase 2** | 学習モード拡充・フレンド中規模 | 和→英4択・チャンク・全ユーザーランキング・週間リーグ | ★★☆〜★★★ |
+| **Phase 3** | ソーシャル・ゲーミフィケーション | クエスト・誤字報告・シーズン制・リアルタイム対戦 | ★★☆〜★★★ |
+| **Phase 4** | アーキテクチャ・非同期化 | Web Worker模試採点・インラインJS分割 | ★★☆〜★★★ |
 
 ---
 
-## 2. テーマ別詳細仕様・設計
+## 2. フェーズ別詳細仕様
+
+### Phase 0 — 即効UX & フレンド比較（DB変更なし）
+
+以下はすでに実装済み（`leap-v79`）または実装済みに近い項目：
+
+| ID | 機能名 | 状態 |
+|---|---|---|
+| ④ | 音声読み上げ速度調整（0.8x/1.0x/1.2x/1.5x） | ✅ 実装済み |
+| ⑤ | 間違えた問題だけ再挑戦の連続ループ | ✅ 実装済み |
+| ⑥ | ストリーク・フリーズ（身代わりチケット） | ✅ 実装済み |
+| R5 | フレンド平均との比較 | ✅ 実装済み |
+| S2 | 学習中ステータス（最終同期の相対表示） | ✅ 実装済み |
+| A1 | レーダーチャート比較 | ✅ 実装済み |
+| A3 | 学習カレンダー比較 | ✅ 実装済み |
+
+未実装・着手待ち：
+
+| ID | 機能名 | 備考 |
+|---|---|---|
+| ⑧ | 演出・マイクロインタラクション強化 | 紙吹雪・コンボサウンド |
+| 0 | フレンドタブのハブ化 | `screen-social` 分割 |
 
 ---
 
-### ① LEAPの真骨頂「チャンク（頻出フレーズ）」特化クイズ
+### Phase 1 — 新学習UX & フレンド小規模DB追加
 
-#### 背景・狙い
-LEAPの指導理念は「単語を単体で暗記せず、相性の良い前置詞や動詞・目的語との**連語（チャンク）**で覚える」ことです。
-既存の `examples_data.js` 内の `notes`（「頻出：〜」コラム）および `examples` からコロケーションを抽出し、入試頻出の語法・前置詞選択に特化したクイズを新設します。
+| ID | 機能名 | 備考 |
+|---|---|---|
+| ③ | 忘却曲線アルゴリズム刷新（SM-2） | `sm2Data` を `userData` に追加 |
+| R1 | フレンド内週間ランキング（EXP/正解数） | `user_progress` に `weekly_exp` 等を追加 |
+| R6 | 月間MVP・称賛 | R5の延長・月次集計 |
+| S3 | 相互目標（共同クエスト） | `friend_goals` テーブル |
+| B1 | 非同期1対1対戦 | `friend_battles` テーブル |
+| B4 | 通算戦績・因縁表示 | B1の集計ビュー |
+| B5 | 挑戦状の拡張（結果返送付き） | 既存 `sharedResults` を格上げ |
 
-#### 仕様・出題形式
+---
+
+### Phase 2 — 学習モード拡充 & フレンド中規模機能
+
+| ID | 機能名 | 備考 |
+|---|---|---|
+| ② | 和→英4択（Active語彙化）モード | `ja_to_en` スタイル追加 |
+| ① | チャンク特化クイズ | `chunks_data.js` 生成・`chunk` スタイル追加 |
+| R2 | 全ユーザーランキング | `get_leaderboard` RPC |
+| R3 | 学科・Part別ランキング | R2の `scope` 拡張 |
+| B3 | 週間対戦リーグ | B1の週次集計 |
+| ⑦ | デイリー＆ウィークリークエスト | `userData.quests` 追加 |
+
+---
+
+### Phase 3 — ソーシャル・ゲーミフィケーション
+
+| ID | 機能名 | 備考 |
+|---|---|---|
+| ⑨ | ワンタップ誤字脱字報告 | Supabase `submit_feedback()` 活用 |
+| ⑩ | フレンド週間ランキング（全体） | R2 RPC と統合 |
+| R4 | シーズン制・階級 | `rank_seasons` テーブル |
+| B2 | リアルタイム対戦 | Supabase Realtime |
+| B8 | チーム対抗戦 | 工数大 |
+
+---
+
+### Phase 4 — アーキテクチャ・非同期化
+
+| ID | 機能名 | 備考 |
+|---|---|---|
+| ⑫ | Web Worker による模試採点の非同期化 | `js/mock-worker.js` |
+| ⑪ | index.html の残存インラインJS分割（Phase 2完了） | 4ファイル新規 |
+
+---
+
+## 3. 各機能の詳細仕様
+
+---
+
+### ① チャンク特化クイズ
+
+LEAPの「頻出：〜」コラムと例文からコロケーション（前置詞・語法）を抽出した穴埋めクイズ。
+
 - **出題スタイル**: `chunk`（🧩 チャンク穴埋め）
 - **問題パターン**:
-  1. **前置詞・助詞の穴埋め**: `agree [ with ] the opinion`（選択肢: with / to / at / for）
-  2. **動詞・名詞の組み合わせ**: `[ make ] an effort to ...`（選択肢: make / do / take / have）
-  3. **語法パターン**: `prevent A [ from ] doing`（選択肢: from / to / of / with）
-- **データ抽出**:
-  - `build_chunk_data.js` スクリプトを作成し、`examples_data.js` の `notes`（`頻出：` の正規表現抽出）および `examples` の空所文からチャンク用データ（約 1,200 パターン）を生成。
-  - 静的定数 `chunks_data.js`（`LEAP_CHUNKS_DATA`）として提供。
-- **UI表示**:
-  - 問題文の中央に太字でフレーズを表示し、穴埋め箇所を `[ ___ ]` でハイライト。
-  - 解答後はチャンク全体の日本語訳と、LEAP本誌の解説メモを即時表示。
+  1. 前置詞の穴埋め: `agree [ with ] the opinion`
+  2. 動詞・名詞の組み合わせ: `[ make ] an effort to ...`
+  3. 語法パターン: `prevent A [ from ] doing`
+- **データ**: `build_chunk_data.js` スクリプトで `chunks_data.js`（約1,200パターン）を生成
+- **UI**: 問題文中央に太字、穴埋め箇所を `[ ___ ]` でハイライト。解答後にチャンク全体の日本語訳を即時表示
 
 ---
 
-### ② 「和→英」4択（Active語彙化）モード
+### ② 和→英4択（Active語彙化）モード
 
-#### 背景・狙い
-現状のクイズは「英単語を見て日本語を選ぶ（受動語彙／Passive）」が中心です。
-しかし、LEAPのPart 1〜2（Active Vocabulary 1,000語）は「英語を話す・書く」ための基幹語彙であり、日本語から英語を瞬時に想起する「能動語彙化トレーニング」が必須です。
-
-#### 仕様・画面設計
 - **出題スタイル**: `ja_to_en`（🇯🇵→🇺🇸 和英4択）
-- **出題形式**:
-  - 問題部: 日本語語義（例: `〜に同意する、賛成する`）＋品詞バッジ（`[動]`）
-  - 選択肢: 英単語4つ（例: `agree`, `admit`, `approve`, `accept`）
-- **誤答ダミーの生成ロジック**:
-  - 同じPart・同じ品詞の単語を優先して抽出。
-  - 紛らわしい類似語義（類義語）や綴りが似ている単語を優先的に配置し、曖昧な記憶を排除。
-- **学習記録の連携**:
-  - `userData.wordStats[id]` の `jaToEnStats` として別枠記録（または総合正答率に合算）。
-  - 「和英マスター率」を学習記録画面（`screen-stats`）に新設。
+- **出題形式**: 日本語語義＋品詞バッジ → 英単語4択
+- **誤答ダミー**: 同じPart・同じ品詞の単語、類義語・紛らわしい綴りを優先配置
+- **学習記録**: `userData.wordStats[id].jaToEnStats` として別枠記録
 
 ---
 
-### ③ 忘却曲線（苦手復習）アルゴリズム強化（SM-2 / Leitner方式）
+### ③ 忘却曲線アルゴリズム刷新（SM-2）
 
-#### 背景・狙い
-現行の忘却曲線は「1日後 → 3日後 → 7日後 → 14日後 → 30日後」の固定ステージ制です。
-「ギリギリ思い出した単語」と「0.5秒で即答できた単語」が同じ間隔で復習に回るため、復習量の無駄や定着漏れが生じていました。
+現行の固定ステージ制（1→3→7→14→30日）を SuperMemo-2 改良アルゴリズムに置き換え。
 
-#### 仕様・アルゴリズム
-- **SuperMemo-2 (SM-2) 改良アルゴリズムの採用**:
-  - 各単語に `easeFactor`（初期値 `2.5`、下限 `1.3`）と `interval`（復習間隔日数）を保持。
-  - **回答時間による自動確信度判定**:
-    - 1.5秒未満で正解: `Quality = 5`（完璧・即答）
-    - 3.0秒未満で正解: `Quality = 4`（良好）
-    - 3.0秒以上迷って正解: `Quality = 3`（ギリギリ正解）
-    - 不正解: `Quality = 0`（再学習・intervalを1日にリセット）
-  - 計算式:
-    $$EF' = EF + (0.1 - (5 - q) \times (0.08 + (5 - q) \times 0.02))$$
-    $$I_1 = 1,\quad I_2 = 3,\quad I_n = I_{n-1} \times EF'$$
-- **手動フィードバック（任意オプション）**:
-  - 苦手復習モードでは、解答後に「⚡即答」「🤔あやふや」「❌忘れた」のクイックタップで評価を微調整可能。
-- **クラウド同期対応**:
-  - `js/cloud-merge.js` のマージロジックを更新し、`interval` と `easeFactor` を整合性高くマージ。
+- **パラメータ**: `easeFactor`（初期 2.5、下限 1.3）・`interval`（復習間隔日数）
+- **確信度の自動判定**（回答時間から）:
+  - 1.5秒未満で正解: Quality = 5
+  - 3.0秒未満で正解: Quality = 4
+  - 3.0秒以上で正解: Quality = 3
+  - 不正解: Quality = 0（interval を 1 日にリセット）
+- **計算式**:
+  - `EF' = EF + (0.1 − (5−q) × (0.08 + (5−q) × 0.02))`
+  - `I₁=1, I₂=3, Iₙ=Iₙ₋₁ × EF'`
+- **保存先**: `userData.sm2Data["<id>"]` に `{ ef, interval, lastReviewed, repetitions }`
 
 ---
 
-### ④ 音声読み上げの速度調整機能（0.8x / 1.0x / 1.2x）
+### ④ 音声読み上げ速度調整 ✅ 実装済み
 
-#### 背景・狙い
-Web Speech API による英語音声再生において、初心者から「速くて聞き取れない」、上級者・周回勢から「テンポよく1.2倍速や1.5倍速で回したい」という要望があります。
-
-#### 仕様・UI
-- **保存キー**: `localStorage.LEAP_TTS_SPEED_V1`（デフォルト `1.0`）
-- **選択肢**: `0.8x`（ゆっくり）/ `1.0x`（標準）/ `1.2x`（やや速い）/ `1.5x`（高速）
-- **UI配置**:
-  1. 「⚙️ 設定」モーダルの音声設定セクションにピル型ボタングループを配置。
-  2. リスニング4択クイズの画面右上（または音声ボタン横）に現在の速度バッジを表示し、タップでトグル切り替え可能にする。
-- **実装詳細**:
-  - `playSpeech(text)` 内の `SpeechSynthesisUtterance.rate` に設定値を適用。
-  - 古文ゾーン（日本語読み上げ）でも同倍率を適用。
+- **保存キー**: `LEAP_TTS_SPEED_V1`（デフォルト `1.0`）
+- **選択肢**: `0.8x` / `1.0x` / `1.2x` / `1.5x`
+- **UI**: 設定モーダルのピル型ボタン＋クイズ右上の速度バッジ（タップでトグル）
 
 ---
 
-### ⑤ 「間違えた問題だけ再挑戦」の連続ループUX
+### ⑤ 間違えた問題だけ再挑戦の連続ループ ✅ 実装済み
 
-#### 背景・狙い
-間違えた問題を結果画面から「1回だけ復習」して終わるのではなく、「全問正解するまで繰り返す」ことで、その学習セッション内で完全記憶を達成します。
-
-#### 画面遷移・フロー
-```mermaid
-sequenceDiagram
-    participant User as ユーザー
-    participant Quiz as クイズ画面
-    participant Result as 結果画面
-
-    User->>Quiz: 20問クイズに解答（3問ミス）
-    Quiz->>Result: 結果表示（スコア 17/20）
-    User->>Result: 「🔥 間違えた3問だけ復習」をタップ
-    Result->>Quiz: 3問の特訓クイズ開始（1問ミス）
-    Quiz->>Result: 特訓結果表示（スコア 2/3）
-    Note over Result: ボタンが「🔥 残り1問をさらに復習」に変化
-    User->>Result: タップして再挑戦
-    Result->>Quiz: 1問の特訓クイズ開始（全問正解！）
-    Quiz->>Result: 特訓結果表示（1/1 完全正解）
-    Note over Result: 「🎉 ミス単語を完全制覇！」演出を表示
-```
-
-- **セッション状態管理**:
-  - 特訓ループ中は `currentSessionMistakes` 配列を追跡。
-  - ループ内で正解した単語は、その場で忘却曲線の克服カウンタを進め、セッション完了時に「本日克服した単語」として集計。
+全問正解するまでミスした問題をループ復習。ループ内正解は忘却曲線の克服カウンタを進める。
 
 ---
 
-### ⑥ 連続学習（ストリーク）救済アイテム「ストリーク・フリーズ」
+### ⑥ ストリーク・フリーズ ✅ 実装済み
 
-#### 背景・狙い
-体調不良、修学旅行、定期試験などで1日アクセスが途切れると、連続記録がゼロにリセットされ、強い喪失感からアプリを離脱してしまう（Duolingo等の学習アプリで実証されている最大の離脱要因）。
-これを防ぐ「ストリーク・フリーズ（身代わりチケット）」を導入します。
-
-#### 仕様
-- **保存データ**: `userData.streakFreezeCount`（初期値 `0`、最大保持数 `2`）
-- **入手方法**:
-  - ショップ（`screen-shop`）で 500 コインで販売。
-  - レベルアップ（10レベルごと）や特別実績の報酬として配布。
-- **自動発動ロジック**:
-  - 日付変更後の初回起動時（`checkStreak()`）に前日未学習を検知した場合:
-    - `streakFreezeCount > 0` の場合:
-      - フリーズを1個消費（`streakFreezeCount--`）。
-      - ストリーク日数はそのまま維持。
-      - ホーム画面にモーダル/トースト表示:
-        > ❄️ **ストリーク・フリーズが発動しました！**  
-        > 昨日は学習できませんでしたが、フリーズのおかげで連続記録（{streak}日）は守られました。ショップで補充しておきましょう。
-    - `streakFreezeCount === 0` の場合:
-      - 従来どおりストリークは 1 にリセット。
+- **保存データ**: `userData.streakFreezeCount`（最大2個）
+- **入手**: ショップで500コイン / 10レベルごと・特別実績報酬
+- **自動発動**: 前日未学習を検知時にフリーズを1個消費してストリーク維持
 
 ---
 
-### ⑦ デイリー＆ウィークリー・クエスト（ミッション）
+### ⑦ デイリー＆ウィークリークエスト
 
-#### 背景・狙い
-現在の「今日の目標20問」に加えて、日替わり・週替わりの目標を提示することで、飽きを防ぎ、普段遊ばないモード（リスニング・スペル・語源など）への誘導を図ります。
-
-#### 仕様
-- **データ構造**: `userData.quests`
-  ```js
-  {
-    daily: [
-      { id: "d_part2_15", desc: "Part 2の単語を15問解く", target: 15, current: 0, rewardCoins: 50, rewardExp: 100, claimed: false },
-      { id: "d_listen_5", desc: "リスニングモードで5問正解", target: 5, current: 0, rewardCoins: 50, rewardExp: 100, claimed: false },
-      { id: "d_weak_3", desc: "苦手単語を3問復習", target: 3, current: 0, rewardCoins: 80, rewardExp: 150, claimed: false }
-    ],
-    dailyDate: "2026-11-29",
-    weekly: [
-      { id: "w_total_100", desc: "累計100問正解する", target: 100, current: 0, rewardCoins: 300, rewardExp: 500, claimed: false },
-      { id: "w_exam_1", desc: "到達度テストまたは模試を1回受ける", target: 1, current: 0, rewardCoins: 200, rewardExp: 400, claimed: false },
-      { id: "w_affix_rush", desc: "語源ラッシュでスコア15以上を達成", target: 1, current: 0, rewardCoins: 200, rewardExp: 300, claimed: false }
-    ],
-    weeklyStart: "2026-11-23" // 毎週月曜更新
-  }
-  ```
-- **ホーム画面のUI**:
-  - ホームの目標リングの下に「🎯 今日のクエスト（1/3）」カードを配置。
-  - タップで展開し、進捗バーと「受け取る」ボタンを表示。
-  - デイリー全達成で「🎁 コンプリート宝箱（ボーナス100コイン）」が開く。
+- **保存データ**: `userData.quests`（`daily[]`・`dailyDate`・`weekly[]`・`weeklyStart`）
+- **UI**: ホームの目標リング下に「🎯 今日のクエスト」カード。全達成で宝箱演出
 
 ---
 
-### ⑧ 演出・爽快感の強化（マイクロインタラクション）
+### ⑧ 演出・マイクロインタラクション強化
 
-#### 背景・狙い
-「SIMPLE & SPEEDY」を損なわずに、解答のテンポ・達成時の喜びを最大化する視覚・聴覚演出を強化します。
-
-#### 導入演出一覧
-1. **紙吹雪エフェクト（`canvas-confetti`）**:
-   - 全問正解時、到達度テスト S判定獲得時、新実績解除時、クエスト全達成時に軽量な紙吹雪を舞わせる。
-2. **コンボ加速アニメーション**:
-   - 5コンボ、10コンボ、20コンボ達成時にコンボ文字が弾む（bounce）アニメーション。
-   - 10コンボ以上で背景カードの枠線が淡くゴールドに発光。
-3. **Web Audio API によるダイナミック効果音**:
-   - 現在の固定SEに加え、正解を続けるとピッチが半音ずつ上がっていく「快感コンボサウンド」。
-4. **省電力・アクセシビリティ配慮**:
-   - 設定シートに「💫 演出アニメーション（ON/OFF）」およびOSの `prefers-reduced-motion` 連動を装備。
+1. **紙吹雪**（`canvas-confetti`）: 全問正解・S判定・新実績・クエスト全達成
+2. **コンボ加速アニメ**: 5/10/20コンボで文字バウンス、10コンボ以上で枠線ゴールド発光
+3. **コンボサウンド**: Web Audio API で正解を続けるとピッチが半音ずつ上昇
+4. **省電力配慮**: 設定に「💫 演出アニメーション」ON/OFF・`prefers-reduced-motion` 連動
 
 ---
 
-### ⑨ 単語カード／誤答の「ワンタップ不服・誤字脱字報告」
+### ⑨ ワンタップ誤字脱字報告
 
-#### 背景・狙い
-2,300語の膨大なデータ（発音記号、訳語、例文、古文のOCR崩れなど）について、ユーザーが学習中に気付いた誤字や不整合をワンタップで運営に報告できるようにし、品質向上サイクルを高速化します。
-
-#### 画面設計・フロー
-- **配置場所**:
-  - 単語詳細シート（辞典／クイズ中）の右上
-  - 本誌ビューのエントリカード内
-  - 結果画面の間違い一覧の各行
-- **操作フロー**:
-  1. 「🚩 誤りを報告」アイコンをタップ。
-  2. 軽量なダイアログが表示される:
-     - 単語名（例: `ID 615: obey [oubéi]`）が自動表示。
-     - 報告種別を選択（ラジオボタン: `訳の誤字・不自然` / `発音記号の誤り` / `例文・出典の誤り` / `その他`）。
-     - コメント欄（任意入力・プレースホルダ: 「〇〇の訳が抜けているようです」）。
-  3. 「送信」をタップ。
-- **バックエンド通信**:
-  - 既存の Supabase RPC `submit_feedback()` を活用。
-  - カテゴリを `content_bug` とし、本文冒頭に `[単語報告 ID:615 / obey]` を自動付与。
-  - 管理画面（`admin.html`）の意見箱タブで単語報告をフィルタリングして即座に修正可能。
+- **配置**: 単語詳細シート右上、本誌ビューのエントリカード内、結果画面の誤答一覧
+- **フロー**: 🚩タップ → 軽量ダイアログ（種別ラジオ＋コメント欄）→ 送信
+- **バックエンド**: Supabase RPC `submit_feedback()`、カテゴリ `content_bug`
 
 ---
 
-### ⑩ フレンド間の「週間EXP / 正解数ランキング」
+### ⑩ フレンド週間EXP/正解数ランキング（全体）
 
-#### 背景・狙い
-現在のフレンド機能は「相手の現在のレベル・称号・総単語数を見る」という静的な状態にとどまっています。
-毎週リセットされるランキングを導入することで、「今週アイツに負けているからあと20問解こう」という健全な競争環境を作ります。
-
-#### 仕様
-- **集計サイクル**: 毎週月曜 04:00（JST）リセット。
-- **指標**: 週間獲得EXP（`weekly_exp`）および週間正解数（`weekly_correct`）。
-- **データ設計（Supabase）**:
-  - `user_progress` テーブルに `weekly_exp`, `weekly_correct`, `week_key`（例: `"2026-W48"`）を追加。
-  - クラウド同期時に今週の累積値を自動集計して更新。
-- **UI表示**:
-  - `screen-social`（☁️ アカウント・同期）に「🏆 週間ランキング」タブを追加。
-  - 相互フレンド＋自分をEXP順に並べ、1位〜3位に金・銀・銅の王冠アイコンを付与。
-  - 「👏 ナイス！」ボタンでフレンドにスタンプ（称賛）を送る軽量リアクション機能。
+→ **R1（フレンド内）** と **R2（全ユーザー）** に統合済み。下記参照。
 
 ---
 
-### ⑪ index.html の残存インラインJSのモジュール分割（Phase 2完了）
+### 0. フレンドタブのハブ化
 
-#### 背景・狙い
-`docs/ファイル分割計画.md` に基づき、過去に `core.js`, `mock-exam.js`, `cloud-sync.js`, `quiz-engine.js`, `ui-stats-dict.js` の分離が行われました。
-しかし現在も `index.html` には約 3,250 行のインラインスクリプトが残っており、可読性・レビュー性の課題となっています。これを完全に外部ファイル化して `index.html` を純粋なマークアップにします。
-
-#### 分割計画（新規4ファイル）
-1. **`js/user-state.js`**（約 900 行）:
-   - `userData` の定義・初期化・マイグレーション
-   - `loadUserData()` / `saveUserData()`
-   - レベル・EXP計算、称号・フレームの反映、ストリーク判定
-   - 進捗の JSON エクスポート／インポート
-2. **`js/games-affix.js`**（約 650 行）:
-   - 語源ラッシュ（`startAffixRush` / タイマー / 採点）
-   - 接辞神経衰弱（`startAffixMemory` / カードめくり / ペア判定）
-   - 参考資料クイズ（第5部）のハンドラ
-3. **`js/home-view.js`**（約 1,000 行）:
-   - ホーム画面の描画（`updateHomeUI`、目標リング、次回模試バナー、つづきからバナー）
-   - 各種モーダル制御（設定シート、ガイド、お知らせ、意見箱、更新履歴）
-   - システム診断（`renderSystemDiagnostics`）
-4. **`js/app-init.js`**（約 700 行）:
-   - 音声TTS処理（`playSpeech`、アンロック処理）
-   - ダークモード切り替え、PWA更新監視（Service Workerイベントリスナー）
-   - 挑戦状URL解析（`checkIncomingChallenge`）
-   - `DOMContentLoaded` / グローバルイベントリスナーの登録
-
-#### 分割後の読み込み順序
-```html
-<script src="./js/core.js"></script>
-<script src="./js/user-state.js"></script>     <!-- 新規 -->
-<script src="./js/mock-score.js"></script>
-<script src="./js/mock-exam.js"></script>
-<script src="./js/cloud-merge.js"></script>
-<script src="./js/cloud-sync.js"></script>
-<script src="./js/quiz-resume.js"></script>
-<script src="./js/quiz-engine.js"></script>
-<script src="./js/roadmap.js"></script>
-<script src="./js/dict-book.js"></script>
-<script src="./js/notification.js"></script>
-<script src="./js/ui-stats-dict.js"></script>
-<script src="./js/games-affix.js"></script>    <!-- 新規 -->
-<script src="./js/home-view.js"></script>      <!-- 新規 -->
-<script src="./js/app-init.js"></script>       <!-- 新規（最終起動） -->
-```
+- 新画面 `screen-friends` を追加。`screen-social` は「アカウント・同期・公開範囲」に役割を絞る
+- ハブ構成: 自分のアバター/称号/Lv/フレンドコード＋招待ボタン、通知バッジ集約（申請・共有・対戦・スタンプ）、クイック入口（👥フレンド / 📨申請 / 🏆ランキング / ⚔対戦 / 📥共有）
+- 未ログイン時: ログイン導線＋ローカルプレビュー（自分のみ表示）
 
 ---
 
-### ⑫ Web Worker による 3PL+EAP（模試採点・偏差値算出）の非同期化
+### R1. フレンド内週間ランキング
 
-#### 背景・狙い
-全国一斉模試で導入された「3PL（3パラメータ・ロジスティックモデル）＋ EAP（期待事後確率推定法）」は、難易度（Part 1〜5）や当て推量 $c=0.25$ を加味した本格的な項目応答理論（IRT）です。
-しかし、能力値 $\theta \in [-4.0, +4.0]$ を刻み幅 $0.1$ で数値積分するループ計算をメインスレッドで行うと、低スペック端末やスマホで結果画面への遷移時にフレームドロップ（カクつき）が生じる可能性があります。
+- **集計サイクル**: 毎週月曜 04:00 JST リセット。`week_key`（例 `2026-W48`）で判定
+- **指標**: 週間獲得EXP（`weekly_exp`）・週間正解数（`weekly_correct`）
+- **データ設計**: `userData` に `weekly: { weekKey, exp, correct }` を追加。クイズ完走時に加算、週変わりでリセット。クラウド同期時に `user_progress` へ保存
+- **UI**: フレンドタブに「🏆 週間ランキング」タブ、1〜3位に金銀銅アイコン
 
-#### 設計・アーキテクチャ
+---
+
+### R2. 全ユーザーランキング
+
+- `security definer` RPC `get_leaderboard(p_period, p_scope, p_limit)` を追加
+- `period`: `weekly` / `alltime` / `monthly`
+- `scope`: `global` / `leap` / `kobun` / `part1..5`
+- 返却: 順位・表示名・称号・アバター・指標値（メール・UID は返さない）
+- **プライバシー**: オプトイン（`profiles.leaderboard_opt_in` デフォルト `false`）
+
+---
+
+### R3. 学科・Part別ランキング
+
+R2 の `scope` パラメータで実現。UI はタブ切替。
+
+---
+
+### R4. シーズン制・階級
+
+- シーズン期間（四半期 or 月）を `rank_seasons` テーブルで管理
+- 階級: ブロンズ/シルバー/ゴールド/プラチナ/マスター（週間EXP上位%で決定）
+- シーズン終了時に上位者へ限定称号を配布（`userData.purchasedPrefixes` へ追加）
+
+---
+
+### R5. フレンド平均との比較 ✅ 実装済み
+
+フレンドの `quick_stats` から平均 level / masterRate / accuracy / streak を算出してフレンド一覧上部に表示。フレンド詳細モーダルにも「このフレンド vs あなた」の比較行を追加。
+
+---
+
+### R6. 月間MVP・称賛
+
+- 月末にフレンド内の週間EXP最上位をMVPとして記録（`friend_mvp_history`）
+- フレンド詳細・ホームに「今月のMVP」バッジ表示
+
+---
+
+### S2. 学習中ステータス ✅ 実装済み
+
+`quick_stats.updatedAt` を利用し、フレンドカードに「🟢 5分以内」「🟡 1時間以内」「⚪ X日前」を表示。
+
+---
+
+### S3. 相互目標（共同クエスト）
+
+- `friend_goals` テーブル: `creator_id`, `partner_id`, `target_type`（questions/correct/streak）, `target_value`, `progress_creator`, `progress_partner`, `status`, `expires_at`
+- フレンドタブに「🎯 共同目標」カード。達成で双方にコイン付与
+
+---
+
+### A1. レーダーチャート比較 ✅ 実装済み
+
+フレンド詳細モーダルに Canvas でレーダーを描画（5軸: 正答率/マスター率/実績解放率/コレクション率/最大コンボ）。自分とフレンドを2色で重ねる。
+
+---
+
+### A3. 学習カレンダー比較 ✅ 実装済み
+
+直近7日の `dailyLog` を自分とフレンドで並べた棒グラフ（2色）。合計・最大日の表示。
+
+---
+
+### B1. 非同期1対1対戦
+
+- 新テーブル `friend_battles`:
+  - `id`, `challenger_id`, `opponent_id`, `question_ids int[]`, `subject`, `range_label`, `status`（pending/accepted/completed/expired/declined）, `challenger_score`, `challenger_elapsed`, `opponent_score`, `opponent_elapsed`, `winner_id`, `created_at`, `expires_at`（7日）
+- フロー: 挑戦者が出題範囲を選択 → 10問セット生成 → 保存 → 相手に通知 → 相手が挑戦 → 結果比較 → 勝敗表示
+- リベンジ導線: 敗者が「リベンジ」で同じ範囲で再戦
+
+---
+
+### B2. リアルタイム対戦
+
+- Supabase Realtime チャンネル `battle:<room_id>` を使用
+- ルーム作成 → 招待 → 同時出題 → 回答送信 → 結果集計
+- 工数大。B1 完成後に着手
+
+---
+
+### B3. 週間対戦リーグ
+
+B1 の週次集計。フレンド間の勝ち点（勝=3/引分=1/負=0）で週間順位。
+
+---
+
+### B4. 通算戦績・因縁表示
+
+`friend_battles` から `user_id` ペアごとに勝敗・勝率・連勝を集計。フレンド詳細モーダルに「対戦戦績: 3勝2敗（勝率60%）」を表示。
+
+---
+
+### B5. 挑戦状の拡張（結果返送付き）
+
+既存の共有URL（一方向）を「フレンド限定・結果返送付き」に格上げ。送信時に `friend_battles` を作成し、受信側が同じ問題で挑戦 → 結果が送信者に返る。非ログイン時は従来のURL共有にフォールバック。
+
+---
+
+### B8. チーム対抗戦
+
+- `friend_teams` + `friend_team_members` テーブル
+- 3人1組の合計スコアで競う
+- 工数大
+
+---
+
+### ⑪ index.html の残存インラインJS分割（Phase 2完了）
+
+分割予定の4ファイル:
+
+1. **`js/user-state.js`**（約900行）: `userData` 定義・初期化・マイグレーション、レベル・EXP計算、ストリーク判定
+2. **`js/games-affix.js`**（約650行）: 語源ラッシュ・接辞神経衰弱・参考資料クイズ
+3. **`js/home-view.js`**（約1,000行）: ホーム画面描画・各種モーダル制御
+4. **`js/app-init.js`**（約700行）: TTS処理・ダークモード切替・PWA更新監視・DOMContentLoaded
+
+---
+
+### ⑫ Web Worker による模試採点の非同期化
+
 - **Workerファイル**: `js/mock-worker.js`
-- **メッセージ通信**:
+- **メッセージ**:
   ```js
-  // メインスレッド -> Worker
-  worker.postMessage({
-    type: "CALCULATE_ABILITY",
-    answers: quizState.answers,           // [{ id, correct, sec }]
-    questionLevels: exam.question_levels, // [1, 2, 2, 3, ...]
-    userGrade: userData.roadmap?.grade
-  });
-
-  // Worker -> メインスレッド
-  worker.onmessage = function (e) {
-    const { theta, posteriorSd, deviation, tierJudgments } = e.data;
-    renderMockResult(deviation, posteriorSd, tierJudgments);
-  };
+  // メイン → Worker
+  worker.postMessage({ type: "CALCULATE_ABILITY", answers, questionLevels, userGrade });
+  // Worker → メイン
+  worker.onmessage = e => { const { theta, posteriorSd, deviation, tierJudgments } = e.data; };
   ```
-- **UX改善**:
-  - 計算中（約 50〜200ms）に「📊 能力値を多次元解析中...」の洗練されたスケルトンUIを表示。
-- **フォールバック**:
-  - Web Worker 非対応環境やエラー時は、既存の同期版 `LeapMockScore.estimateAbility` をフォールバック実行。
+- **UX**: 計算中に「📊 能力値を多次元解析中...」スケルトンUI
+- **フォールバック**: Worker非対応・エラー時は同期版 `LeapMockScore.estimateAbility` を使用
 
 ---
 
-## 3. データ構造・スキーマ変更一覧
+## 4. データ構造・スキーマ変更一覧
 
-### 3.1 localStorage キー拡張
+### 4.1 localStorage キー拡張
+
 | キー | 型 | 用途 |
 |---|---|---|
-| `LEAP_QUIZ_STYLE_V1` | string | 既存値に `ja_to_en`（和英4択）, `chunk`（チャンク穴埋め）を追加 |
-| `LEAP_TTS_SPEED_V1` | number | 音声再生速度（`0.8` / `1.0` / `1.2` / `1.5`） |
+| `LEAP_TTS_SPEED_V1` | number | 音声再生速度（0.8/1.0/1.2/1.5） ✅ 実装済み |
+| `LEAP_QUIZ_STYLE_V1` | string | `ja_to_en`・`chunk` を追加（Phase 2） |
 | `LEAP_QUIZ_USER_DATA_V3` | object | `userData` の内部拡張（下記） |
 
-### 3.2 `userData` オブジェクトの拡張フィールド
+### 4.2 `userData` オブジェクト拡張フィールド
+
 ```js
 {
-  // 既存フィールド...
-  streakFreezeCount: 1, // ⑥ ストリーク・フリーズ所持数（最大2）
-  quests: {             // ⑦ クエスト進捗
+  streakFreezeCount: 1,         // ⑥ ストリーク・フリーズ（最大2） ✅
+  quests: {                      // ⑦ クエスト進捗
     daily: [ ... ],
     dailyDate: "2026-11-29",
     weekly: [ ... ],
     weeklyStart: "2026-11-24"
   },
-  sm2Data: {            // ③ SM-2アルゴリズム用パラメータ
-    "1": { ef: 2.5, interval: 3, lastReviewed: "2026-11-28", repetitions: 2 }
+  weekly: {                      // R1 週間ランキング用
+    weekKey: "2026-W48",
+    exp: 0,
+    correct: 0
   },
-  bookmarkedWords: [ 12, 45, 102 ] // 辞典でのブックマーク
+  sm2Data: {                     // ③ SM-2アルゴリズム用
+    "1": { ef: 2.5, interval: 3, lastReviewed: "2026-11-28", repetitions: 2 }
+  }
 }
 ```
 
-### 3.3 Supabase スキーマ拡張（任意機能）
+### 4.3 Supabase スキーマ拡張（Phase 1〜3）
+
 ```sql
--- ⑩ フレンド週間ランキング用の列追加（user_progress）
-alter table user_progress
-  add column if not exists weekly_exp integer default 0,
-  add column if not exists weekly_correct integer default 0,
+-- Phase 1: 週間集計（R1）
+alter table public.user_progress
+  add column if not exists weekly_exp int not null default 0,
+  add column if not exists weekly_correct int not null default 0,
   add column if not exists week_key text;
 
--- 週間統計の更新用インデックス
-create index if not exists idx_user_progress_weekly
-  on user_progress (week_key, weekly_exp desc);
+-- Phase 1: 対戦（B1/B4/B5）
+create table if not exists public.friend_battles (
+  id uuid primary key default gen_random_uuid(),
+  challenger_id uuid not null references public.profiles(id) on delete cascade,
+  opponent_id uuid not null references public.profiles(id) on delete cascade,
+  subject text not null default 'leap',
+  range_label text,
+  question_ids int[] not null,
+  status text not null default 'pending'
+    check (status in ('pending','accepted','completed','expired','declined')),
+  challenger_score int, challenger_elapsed int, challenger_at timestamptz,
+  opponent_score int, opponent_elapsed int, opponent_at timestamptz,
+  winner_id uuid references public.profiles(id),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default (now() + interval '7 days')
+);
+-- RLS: 当事者のみ SELECT/UPDATE。INSERT は challenger 本人。
+
+-- Phase 1: 共同目標（S3）
+create table if not exists public.friend_goals (
+  id uuid primary key default gen_random_uuid(),
+  creator_id uuid not null references public.profiles(id) on delete cascade,
+  partner_id uuid not null references public.profiles(id) on delete cascade,
+  target_type text not null check (target_type in ('questions','correct','streak')),
+  target_value int not null,
+  progress_creator int not null default 0,
+  progress_partner int not null default 0,
+  status text not null default 'active'
+    check (status in ('active','completed','expired','cancelled')),
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default (now() + interval '7 days')
+);
+
+-- Phase 2: リーダーボード RPC（R2/R3）
+-- create or replace function public.get_leaderboard(p_period text, p_scope text, p_limit int) ...
+
+-- Phase 3: シーズン（R4）
+create table if not exists public.rank_seasons (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  start_at timestamptz not null,
+  end_at timestamptz not null,
+  created_at timestamptz not null default now()
+);
 ```
 
 ---
 
-## 4. 各テーマの関連・波及要素と将来アイデア
+## 5. プライバシー・公平性
 
-本計画の12テーマを導入することで、さらに以下のような派生機能・発展的シナリオが開かれます。
-
-1. **チャンク特化 × スピーキング練習（Web Speech Recognition）**:
-   - チャンククイズで「声に出して空所を答える」音声入力モードへの発展。
-2. **和英4択 × 英作文アシスト**:
-   - 参考資料第5部（英作文20問）と連動し、和英4択で鍛えた単語を使ったコロケーション作文ドリル。
-3. **ストリーク・フリーズ × ギルド/グループ機能**:
-   - クラスメイトや友達とチームを組み、「チーム全員が連続学習を達成するとボーナス」「誰かのフリーズをみんなで補填する」などのソーシャル継続システム。
-4. **模試過去問アーカイブ × Web Worker**:
-   - 過去に開催された全模試を「過去問ライブラリ」として常設化し、いつでもWorkerで瞬時に偏差値・志望校判定を算出できる実力テスト基地化。
-5. **誤字脱字報告 × コントリビューター実績**:
-   - 誤字・不整合を報告し採用されたユーザーに「校正マスター」の限定称号・フレームを付与。
+- 詳細ログ非公開（`share_detailed_logs = false`）時は苦手単語・履歴・カレンダーをロック表示。集計率・バッジ・順位のみ公開
+- 全体ランキング（R2）はオプトイン or フレンドコード公開ユーザーのみ。メール・UID は返さない
+- 週間値は端末側の自己申告。厳密な公平性より「ゆるい競争」として割り切り、不正が疑われる場合は管理者が `user_progress` を確認
+- 対戦の問題セットは挑戦者側で生成し、サーバーに保存。相手は同じ `question_ids` で挑戦
 
 ---
 
-## 5. リリース手順と品質チェックリスト
+## 6. リリース手順・品質チェック
 
-改修を実施する際は、リポジトリの運用ルール（`AGENTS.md` / `SERVICE.md`）を厳格に遵守します。
+### 鉄則（詳細は `docs/鉄則.md`）
 
-### 作業ステップ
-1. **コード実装**:
-   - クラシックスクリプト形式を維持（`type="module"` にしない）。
-   - トップレベル宣言の重複をチェック（`^ {4}(function|const|let|var)`）。
-2. **バージョン更新**:
-   - `sw.js` の `CACHE` 名をインクリメント（例: `leap-v78` → `leap-v79`）。
-   - `sw.js` の `ASSETS` に新規分割ファイル（`js/user-state.js` 等）を追加。
-   - `index.html` 冒頭の `APP_VER` を更新。
-3. **ドキュメント同期**:
-   - `SERVICE.md` の該当セクション（機能概要、保存キー、画面一覧、更新履歴）を同一コミット内で更新。
-4. **自動テスト・検証**:
-   - `node tests/*.test.js` を実行し、全件パスを確認。
-   - 新規機能に対応する単体テスト（例: `tests/sm2.test.js`, `tests/freeze.test.js`）を追加。
+1. **ファイル編集後は必ず `SERVICE.md` と `updates_data.js` に追記**（利用者向け変更の場合）
+2. **数値・保存キーを変えたら `SERVICE.md` 本文も直す**
+3. **配信ファイルを触ったら `APP_VER` と `CACHE` を両方上げる**
+4. **新規ファイルは `sw.js` の `ASSETS` に追加**
+5. **JS 変更後は `node --check` を実行**、テストが対応していれば `node tests/*.test.js` も
+
+### 完了チェック（毎回）
+
+- [ ] `SERVICE.md` §更新履歴 に日付と変更内容を追記
+- [ ] `SERVICE.md` 本文の数値・保存キー・画面一覧を最新に
+- [ ] 配信ファイルを触ったなら `APP_VER` と `CACHE` を両方上げた
+- [ ] 新規ファイルを `sw.js` の `ASSETS` に追加した
+- [ ] `node --check` / 該当テストを実行し結果を確認
+
+---
+
+## 7. 未選択機能（将来候補）
+
+以下は選定外だが、必要になったら本計画書のフェーズに追記して組み込む。
+
+- S1 スタンプ
+- S4 ギフト
+- S5 招待キャンペーン
+- S6 メッセージ
+- S7 達成通知
+- A2 苦手単語対策セット
+- B6 ハンデ戦
+- B7 苦手単語ぶつけ合い
+
+---
+
+## 更新履歴
+
+| 日付 | 内容 |
+|---|---|
+| 2026-11-29 | `FRIEND_FEATURES_PLAN.md`（フレンド機能拡張総合計画書）を本書に統合。Phase 0〜3 の実装済み状態（⑤⑥音声速度・フリーズ・フレンド比較3機能）を反映 |
+| 2026-11-28 | 旧 `ROADMAP_FEATURE_EXPANSION.md` として作成（12大テーマ計画書） |
