@@ -468,6 +468,27 @@
     function mockGroupDef(gid) { return (MOCK_UNIV_GROUPS || {})[gid] || null; }
     function mockTierLabel(tier) { return (MOCK_TIER_LABELS || {})[Number(tier)] || ""; }
 
+    // その回を受験済みか（端末内の結果、または成績履歴に記録があれば受験済み）
+    function mockHasTaken(examId) {
+      if (!examId) return false;
+      return !!mockLocalResult(examId) || mockLoadHistory().some(h => h.examId === examId);
+    }
+
+    // 開催状況のバッジ。開催中でも受験済みなら「受験済み」を出す
+    function mockExamBadge(exam) {
+      const phase = mockPhase(exam);
+      const taken = mockHasTaken(exam && exam.id);
+      if (phase === "open") {
+        return taken
+          ? ["受験済み", "text-emerald-800 bg-emerald-50 border-emerald-300"]
+          : ["受験受付中", "text-rose-800 bg-rose-50 border-rose-300"];
+      }
+      if (phase === "before") return ["開催前", "text-amber-800 bg-amber-50 border-amber-300"];
+      return taken
+        ? ["受験済み", "text-slate-600 bg-slate-100 border-slate-300"]
+        : ["終了済み", "text-slate-600 bg-slate-100 border-slate-300"];
+    }
+
     function mockPhase(exam) {
       if (!exam) return "closed";
       const now = Date.now();
@@ -1307,12 +1328,7 @@
       const past = others.filter(e => Date.parse(e.end_at) < now)
         .sort((a, b) => Date.parse(b.start_at) - Date.parse(a.start_at));
       wrap.innerHTML = note + practiceHtml + upcoming.concat(past).slice(0, 7).map(e => {
-        const phase = mockPhase(e);
-        const badge = phase === "open"
-          ? ["受験受付中", "text-rose-800 bg-rose-50 border-rose-300"]
-          : phase === "before"
-            ? ["開催前", "text-amber-800 bg-amber-50 border-amber-300"]
-            : [mockLocalResult(e.id) ? "受験済み" : "終了済み", "text-slate-600 bg-slate-100 border-slate-300"];
+        const badge = mockExamBadge(e);
         const on = e.id === mockSelectedExamId;
         return `<button type="button" onclick="selectMockExam('${e.id}')" class="w-full text-left border rounded-xl px-3 py-2.5 transition cursor-pointer ${on ? "border-indigo-400 bg-indigo-50" : "border-slate-200 bg-slate-50 hover:bg-white"}">
           <span class="flex items-center justify-between gap-2">
@@ -1328,12 +1344,7 @@
     function mockRenderStatus(exam) {
       const status = document.getElementById("mock-exam-status");
       if (!status) return;
-      const phase = mockPhase(exam);
-      const badge = phase === "open"
-        ? ["受験受付中", "text-rose-800 bg-rose-50 border-rose-300"]
-        : phase === "before"
-          ? ["開催前", "text-amber-800 bg-amber-50 border-amber-300"]
-          : [mockLocalResult(exam.id) ? "受験済み" : "終了済み", "text-slate-600 bg-slate-100 border-slate-300"];
+      const badge = mockExamBadge(exam);
       const minutes = Math.round((Number(exam.duration_sec) || 1500) / 60);
       status.innerHTML = `<div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2">
         <div class="flex items-start justify-between gap-2">

@@ -399,7 +399,7 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
 
 日時を揃えた「時間割制」の模試。**受験はログイン不要**で、未ログインでも受験・採点・復習・端末保存ができる。全国集計（偏差値・順位・志望校判定）への提出と `get_mock_exam_report` は Supabase ＋ ログイン時のみ。Supabase 未設定／通信不可のときは、端末内の単語から作る「いつでも実力診断模試」（Part 1〜5 を均等に混ぜた30問・20分・何度でも受験可）を一覧の先頭に表示する。診断模試も難易度つき採点で偏差値・志望校判定の目安を出す。
 
-- **スケジュール**: `mock_exams` を新しい順に取得し、開催中／開催前を先、終了済みを後に並べる。`start_at` / `end_at` で次の3状態を判定（`mockPhase`）。終了後はバッジを「終了済み」（その回の結果が端末にあれば「受験済み」）と表示する。
+- **スケジュール**: `mock_exams` を新しい順に取得し、開催中／開催前を先、終了済みを後に並べる。`start_at` / `end_at` で次の3状態を判定（`mockPhase`）。バッジは `mockExamBadge` が決め、開催中は「受験受付中」、開催前は「開催前」、終了後は「終了済み」を出す。その回を受験済み（`mockHasTaken`: 端末内の結果 `LEAP_MOCK_LOCAL_RESULTS_V1` または成績履歴 `LEAP_MOCK_HISTORY_V1` に記録あり）なら、開催中でも終了後でも「受験済み」と表示する（詳細カード `mockRenderStatus` も同じ）。
   - 開催前（`now < start_at`）: 開始までのカウントダウンと志望校登録。
   - 受験時間枠内（`start_at <= now <= end_at`）: 「模試を開始する」。制限時間は開催回の `duration_sec`（既定 1500 秒 = 25 分）。
   - 終了後（`now > end_at`）: 成績表（確定 or 暫定）と志望校判定を表示。
@@ -607,7 +607,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 
 - **ダークモード**: ヘッダーの月/太陽ボタン。`LEAP_DARK_MODE_V1`。Tailwind クラスを CSS で上書きする方式（`html.dark [class~="bg-white"]` など）。コントラスト確保のため独自調整あり。古文ゾーンは紫系テーマ（`body.kobun-mode`）。
 - **PWA**: `manifest.json`（standalone）。ホームにインストールバナー（iOS Safari は手順文言を変更、`LEAP_PWA_BANNER_DISMISSED_V1` で非表示）。
-- **音声読み上げ**: `voiceEnabled`（初期 ON）。クイズの単語、例文、辞典の詳細、リーダー本文を読み上げ。ゾーンで言語を切替。
+- **音声読み上げ**: `voiceEnabled`（初期 ON）。クイズの単語、例文、辞典の詳細、リーダー本文を読み上げ。ゾーンで言語を切替。ON/OFF は設定シートのボタンと、クイズ画面（`screen-quiz`）右上の 🔊 ボタン（`#quiz-voice-toggle`）のどちらからでも切り替えられる（同じ `voiceEnabled` を更新し、`refreshVoiceButtons()` が両方の表示をそろえる）。
 - **読み上げ速度調整**: `LEAP_TTS_SPEED_V1`（`0.8` / `1.0` / `1.2` / `1.5`、初期値 `1.0`）。設定シートの選択ピルまたはリスニング画面の速度ボタン（タップでサイクル切替）から変更可能。`speakEnglish` の `utter.rate` に適用。
 - **自動再生制限対策（iOS/iPadOS）**: 最初のユーザー操作（`pointerdown` / `touchstart` / `touchend` / `click` / `keydown`、capture）で `unlockSpeech()` を呼び、**空文字の発話を同期実行**して音声エンジンをアンロックする。iPadOS は `pointerdown` だけでは不十分なことがあるため `click` / `touchend` でも再試行し、アンロック用の発話は直後の `cancel()` で消さない。
 - **発話の同期実行**: 操作から 1 秒以内の `speakEnglish()` はユーザー操作内とみなして `speak()` を**同期的に**呼ぶ（iOS/iPadOS は `setTimeout` 経由の初回発話を無視する）。それ以外は `cancel()` 後に短い遅延を置いて発話する。
@@ -1081,6 +1081,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-11-29 | 🔊 **クイズ画面に音声読み上げのON/OFFボタンを追加し、開催中の模試に「受験済み」を表示**。①`screen-quiz` の進行バー右側に `#quiz-voice-toggle` を追加（`onclick="toggleVoice()"`）。これまで設定シート専用だった音声トグルの中身を `refreshVoiceButtons()` に共通化し、設定シートの `#voice-toggle-icon` / `#voice-toggle-label` とクイズのボタンを同じ `userData.voiceEnabled` で同時に更新、`aria-pressed` と title も追随。②模試のバッジ判定を `mockExamBadge` に集約し、受験済み判定 `mockHasTaken`（`mockLocalResult` または `LEAP_MOCK_HISTORY_V1` に記録あり）を追加。開催中でも受験済みの回は「受験済み」と表示するようにした（`mockRenderExamList` / `mockRenderStatus`）。`APP_VER=leap-v62-quiz-voice` / `CACHE=leap-v85`。|
 | 2026-11-29 | ✨ **タップ後に残る光りを解消し、ダークモードのお知らせと模試の終了表示を調整**。①タップした要素の hover 色がタッチ端末で残る問題に対して、Tailwind の `future.hoverOnlyWhenSupported` を有効化（`hover:` を `@media (hover: hover) and (pointer: fine)` に限定）、自前 CSS の `:hover`（`.menu-tile` / `.reader-target` / ダーク時の `hover:bg-*`）も同じメディア条件に移動し、`-webkit-tap-highlight-color: transparent` を追加。②`#home-announcements` のダーク配色（暗い面＋琥珀色の文字、`text-amber-700/70` などスラッシュ付きクラスの視認性）を修正し、ホームの各お知らせ行から「模試へ」ボタンを外した（一覧モーダルの導線は維持。`hover:bg-amber-100/60` はダーク上書きが常時当たっていたため `hover:bg-amber-100` に変更）。③連続正解の背景明滅・発光（`feverPulse5` / `feverPulse10` / `feverTextGlow*` と `.fever-*-active`）を削除し、コンボバッジのポップとトーストのみ残した。④模試の終了バッジを「終了済み」、結果が端末にある回は「受験済み」と表示（`mockRenderExamList` / `mockRenderStatus` / カウントダウン）。`APP_VER=leap-v61-ui-polish` / `CACHE=leap-v84`。|
 | 2026-11-29 | 🧩 **全問出題でクイズを開始できない不具合を修正**（`js/quiz-engine.js` `pickDistractorWords`）。原因は「出題セット内の正解はダミーに使わない」`blocked` が、出題数「全問」＝セットがプール全体のときにプールの全語義を塞ぎ、ダミー候補が0件→ `options.length < 4` で全問除外されていたこと（現在UI・クラシックUIの共通経路。例文・リスニング・スペルも同じ生成を通る）。4択に足りないときは `blocked` を外してプール→ `ALL_WORDS` の順に補充する最終パスを追加（同一語・同一語義は除外、ID 空間はまたがない）。回帰テスト `tests/distractor-options.test.js`（6ケース）を追加。`APP_VER=leap-v60-distractor-fallback` / `CACHE=leap-v83`。|
 | 2026-11-29 | 📜 **開発の鉄則を `docs/鉄則.md` に明文化**。「ファイルを編集したら必ず更新情報（`SERVICE.md` §16／利用者向けは `updates_data.js`）に追記する」を筆頭に、数値・保存キーの本文反映、`APP_VER` と `CACHE` の同時更新、`sw.js` の `ASSETS` 追加、`<head>` インライン3ブロックの外部化禁止、`patches/` 再実行禁止、`LEAP_` 接頭辞、秘密情報・`noindex`、検証手順、完了チェックを一覧化。`AGENTS.md` と `SERVICE.md` 冒頭の更新ルールから参照。コード変更なし（`APP_VER=leap-v59-classic-ui-shared` / `CACHE=leap-v82` 据え置き）。|

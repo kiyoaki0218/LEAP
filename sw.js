@@ -1,4 +1,4 @@
-const CACHE = "leap-v84";
+const CACHE = "leap-v85";
 const ASSETS = [
   "./",
   "./index.html",

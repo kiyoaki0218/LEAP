@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v61-ui-polish";
+      const APP_VER = "leap-v62-quiz-voice";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -533,6 +533,7 @@
               🔥 0 COMBO
             </span>
             <span id="quiz-range-info" class="text-slate-400">Part 1</span>
+            <button type="button" id="quiz-voice-toggle" onclick="toggleVoice()" title="音声読み上げのON/OFF" aria-label="音声読み上げのON/OFF" aria-pressed="true" class="w-7 h-7 shrink-0 rounded-full bg-white border border-slate-200 text-sm leading-none flex items-center justify-center transition cursor-pointer">🔊</button>
           </div>
         </div>
         <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
@@ -2543,6 +2544,21 @@
       try { window.location.reload(); } catch (e) {}
     }
 
+    // 設定シートとクイズ画面の音声トグルを同じ状態にそろえる
+    function refreshVoiceButtons() {
+      const on = !!userData.voiceEnabled;
+      const icon = document.getElementById("voice-toggle-icon");
+      const label = document.getElementById("voice-toggle-label");
+      if (icon) icon.textContent = on ? "🔊" : "🔇";
+      if (label) label.textContent = on ? "音声読み上げ ON" : "音声読み上げ OFF";
+      const quizBtn = document.getElementById("quiz-voice-toggle");
+      if (quizBtn) {
+        quizBtn.textContent = on ? "🔊" : "🔇";
+        quizBtn.setAttribute("aria-pressed", on ? "true" : "false");
+        quizBtn.title = on ? "音声読み上げ ON（タップでOFF）" : "音声読み上げ OFF（タップでON）";
+      }
+    }
+
     function updateUserUI() {
       const full = getFullTitle();
       const hCoins = document.getElementById("header-coins");
@@ -2638,12 +2654,7 @@
       }
 
       // 音声ボタンの状態更新
-      const voiceIcon = document.getElementById("voice-toggle-icon");
-      const voiceLabel = document.getElementById("voice-toggle-label");
-      if (voiceIcon && voiceLabel) {
-        voiceIcon.textContent = userData.voiceEnabled ? "🔊" : "🔇";
-        voiceLabel.textContent = userData.voiceEnabled ? "音声読み上げ ON" : "音声読み上げ OFF";
-      }
+      refreshVoiceButtons();
 
       // スコア履歴セクション更新
       updateScoreHistoryUI();
@@ -3036,10 +3047,7 @@
     function toggleVoice() {
       userData.voiceEnabled = !userData.voiceEnabled;
       saveUserData();
-      const icon = document.getElementById("voice-toggle-icon");
-      const label = document.getElementById("voice-toggle-label");
-      if (icon) icon.textContent = userData.voiceEnabled ? "🔊" : "🔇";
-      if (label) label.textContent = userData.voiceEnabled ? "音声読み上げ ON" : "音声読み上げ OFF";
+      refreshVoiceButtons();
       showToast(userData.voiceEnabled ? "🔊 音声読み上げをONにしました" : "🔇 音声読み上げをOFFにしました");
     }
 
