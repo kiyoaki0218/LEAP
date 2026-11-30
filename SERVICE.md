@@ -99,7 +99,7 @@
 | `screen-social` | ☁️ アカウント・同期 | Google ログイン、フレンドコード、申請一覧、公開範囲設定、手動同期 |
 | `screen-dictionary` | 単語辞典 | 検索・Part/ID範囲/学習状況フィルタ・ページ送り・単語詳細・本誌ビュー（見開き） |
 | `screen-reference` | 参考資料 | 語源・接頭辞・接尾辞・発音・英作文の解説と確認クイズ |
-| `screen-kobun-reference` | 📜 古文まとめ・付録 | 古文ゾーンの辞典から開く古文総まとめ・実戦問題・付録（`KOBUN_REFERENCE_TEXT`） |
+| `screen-kobun-reference` | 📜 古文まとめ・付録 | 古文ゾーンの辞典から開く古文総まとめ・実戦問題・付録（`KOBUN_REFERENCE_TEXT`）。本文を章タブ（17章）・節カード・問題カードに自動整形して表示（`parseKobunReferenceText` / `renderKobunReference`） |
 | `screen-affix` | 語源ラッシュ ハブ | ラッシュ／神経衰弱への入口、ベスト記録 |
 | `screen-affix-rush` | 語源ラッシュ | 60秒・接辞の4択ラッシュ |
 | `screen-affix-memory` | 接辞神経衰弱 | カードめくりで語根と意味を一致させる |
@@ -1082,6 +1082,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-11-30 | 🎨 **古文まとめ・付録をLEAPの参考資料タブと同じ構成に整形**。`js/ui-stats-dict.js`: `KOBUN_REFERENCE_TEXT` の生テキスト表示をやめ、`parseKobunReferenceText`（`------`/`【章見出し】`区切りで章に分割）、`kobunRefChapterHtml`（`■`＝節カード、`★`＝注釈、`【】`＝小見出し）、`kobunRefQuestionHtml`（`□N` の設問・選択肢・解答・訳を1枚のカードに集約）、`kobunRefTermHtml`（`1. [語]（読み）：訳` を見出し＋読みバッジの行に）、`kobunRefInline`（`[ ]` の赤字をピンク強調）を追加。`renderKobunReference` / `setKobunReferenceTab` で章タブ（17章）を描画。`index.html`: `kobun-reference-pre` を `kobun-reference-tabs` ＋ `kobun-reference-content` に置換。データ（`kobun/kobun_reference_data.js`）は変更なし。`APP_VER=leap-v67-kobun-reference-layout` / `CACHE=leap-v90`。|
 | 2026-11-30 | 🐛 **古文辞典の「古文まとめ」ボタンで画面が真っ白になる不具合を修正**。`js/core.js` の `SCREENS` に `screen-kobun-reference` が入っておらず、`navigate()` が全画面を `hidden` にしたまま対象を表示できていなかった。`SCREENS` に追加。`index.html` の `COMMUNITY_SCREEN_LABELS` に「古文まとめ」を追加（意見箱の送信元ラベル）。`APP_VER=leap-v66-kobun-reference-fix` / `CACHE=leap-v89`。|
 | 2026-11-30 | 📝 **例文クイズの複数例文表示・古文まとめ画面追加**。`js/quiz-engine.js`: `getContextData` に `allExamples` を追加、`renderContextExamples` 関数を新設し複数例文を丸番号付きで描画（LEAP・古文共通）。`revealContextAnswer`/`renderQuestion` を `renderContextExamples` 利用に統一。`index.html`: `quiz-context-sentence` を `quiz-context-examples`＋`quiz-context-ja-wrap` に変更、`screen-kobun-reference` 追加、辞典の語源ボタンを `openDictReference()` に変更。`js/ui-stats-dict.js`: `openDictReference`/`openKobunReference` を追加。`js/core.js`: `applySubject` でボタンラベル切り替え。`kobun/kobun_reference_data.js` 新規追加（古文まとめ・付録テキスト）。`APP_VER=leap-v65-multi-example` / `CACHE=leap-v88`。|
 | 2026-11-30 | 📜 **古文単語 151〜188 追加（3章・最重要敬語30語 + 4章一部8語）**。`kobun/kobun_words_data.js` に ID 10151〜10188 の38語を追加（part 103=3章・part 104=4章）。`kobun/kobun_details_data.js` を再生成（188語・例文448件）。`patches/build_kobun_details.js` の最大語数を動的化。`js/core.js` のサブ説明文を「1〜3章188語」に更新。3章・4章の COMING SOON が自動解除される。`ROADMAP_FEATURE_EXPANSION.md` に `FRIEND_FEATURES_PLAN.md` を統合し後者を削除。`docs/鉄則.md` を追加。`APP_VER=leap-v64-kobun188` / `CACHE=leap-v87`。|
