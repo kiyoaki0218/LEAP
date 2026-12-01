@@ -115,5 +115,40 @@
     return { weakWords, graduatedWords };
   }
 
-  root.LeapCloudMerge = { mergeWeakWord, mergeWeak };
+  // SM-2（忘却曲線）の状態を単語ごとにマージする
+  // 後から復習した方 → 連続正解が多い方 → 間隔が長い方 の順で採用する
+  function normalizeSM2(raw) {
+    const s = (raw && typeof raw === "object") ? raw : {};
+    const ef = Number(s.ef);
+    const interval = Math.floor(Number(s.interval));
+    const repetitions = Math.floor(Number(s.repetitions));
+    return {
+      ef: (Number.isFinite(ef) && ef > 0) ? ef : 2.5,
+      interval: (Number.isFinite(interval) && interval > 0) ? interval : 0,
+      repetitions: (Number.isFinite(repetitions) && repetitions > 0) ? repetitions : 0,
+      lastReviewed: String(s.lastReviewed || "")
+    };
+  }
+
+  function mergeSM2(localMap, cloudMap) {
+    const lm = (localMap && typeof localMap === "object") ? localMap : {};
+    const cm = (cloudMap && typeof cloudMap === "object") ? cloudMap : {};
+    const out = {};
+    new Set([...Object.keys(lm), ...Object.keys(cm)]).forEach((id) => {
+      const a = normalizeSM2(lm[id]);
+      const b = normalizeSM2(cm[id]);
+      let winner = a;
+      if (a.lastReviewed !== b.lastReviewed) {
+        winner = a.lastReviewed > b.lastReviewed ? a : b;
+      } else if (a.repetitions !== b.repetitions) {
+        winner = a.repetitions > b.repetitions ? a : b;
+      } else if (a.interval !== b.interval) {
+        winner = a.interval > b.interval ? a : b;
+      }
+      out[String(id)] = winner;
+    });
+    return out;
+  }
+
+  root.LeapCloudMerge = { mergeWeakWord, mergeWeak, mergeSM2 };
 })(typeof window !== "undefined" ? window : globalThis);

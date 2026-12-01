@@ -292,6 +292,8 @@
       const weakMerged = LeapCloudMerge.mergeWeak(a, b);
       merged.weakWords = weakMerged.weakWords;
       merged.graduatedWords = weakMerged.graduatedWords;
+      // SM-2（忘却曲線）の状態も単語ごとに「後から復習した方」を正とする
+      merged.sm2Data = LeapCloudMerge.mergeSM2(a.sm2Data, b.sm2Data);
 
       const al = a.dailyLog || {}, bl = b.dailyLog || {};
       const dailyLog = {};

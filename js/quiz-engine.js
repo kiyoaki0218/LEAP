@@ -548,13 +548,24 @@
       userData.lastPlayDate = today;
     }
 
-    // エビングハウス忘却曲線のインターバル（ステージ1: +1日、ステージ2: +3日、ステージ3: +7日、ステージ4: +14日）
-    const FORGETTING_STAGES = {
-      1: { days: 1, label: "ステージ 1 (+1日後)" },
-      2: { days: 3, label: "ステージ 2 (+3日後)" },
-      3: { days: 7, label: "ステージ 3 (+7日後)" },
-      4: { days: 14, label: "ステージ 4 (+14日後)" }
-    };
+    // 忘却曲線（SM-2 / js/sm2.js）: 回答の質から次回の復習間隔を決める。
+    // 状態は userData.sm2Data["<id>"] = { ef, interval, repetitions, lastReviewed } に保存する。
+    function applySM2Review(wordId, quality, today) {
+      if (typeof LeapSM2 === "undefined") return null;
+      if (!userData.sm2Data || typeof userData.sm2Data !== "object") userData.sm2Data = {};
+      const key = String(wordId);
+      const weak = (userData.weakWords && userData.weakWords[wordId]) || null;
+      // 旧データ（stage のみ）は stage から初期化して引き継ぐ
+      const prev = userData.sm2Data[key] || LeapSM2.fromStage((weak && weak.stage) || 1);
+      const next = LeapSM2.review(prev, quality);
+      userData.sm2Data[key] = {
+        ef: next.ef,
+        interval: next.interval,
+        repetitions: next.repetitions,
+        lastReviewed: today
+      };
+      return userData.sm2Data[key];
+    }
 
     // 苦手単語を記録した場所（どのモードで間違えたか）
     const WEAK_SOURCE_LABELS = { quiz: "クイズ", mock: "模試", exam: "到達度テスト", review: "苦手復習", daily: "デイリー", classic: "🕰️クラシック" };
@@ -2100,10 +2111,11 @@
       if (!userData.wordStats[word.id]) userData.wordStats[word.id] = { correct: 0, total: 0 };
       userData.wordStats[word.id].total = (userData.wordStats[word.id].total || 0) + 1;
 
-      // 忘却曲線システム: 不正解時はステージ1（翌日復習）に登録/リセット
+      // 忘却曲線（SM-2）: 不正解は Quality 0（間隔を1日に戻し、EF を下げる）
       if (!userData.weakWords) userData.weakWords = {};
       const today = getTodayString();
-      const nextDate = addDaysToDate(today, 1);
+      const sm2 = applySM2Review(word.id, 0, today);
+      const nextDate = addDaysToDate(today, (sm2 && sm2.interval) || 1);
       const weakSource = source || "quiz"; // 直近の誤答元
       const existing = userData.weakWords[word.id];
       if (!existing) {
@@ -2113,6 +2125,8 @@
           meaning: word.meaning,
           count: 1,
           stage: 1,
+          interval: (sm2 && sm2.interval) || 1,
+          ef: (sm2 && sm2.ef) || 2.5,
           nextReview: nextDate,
           lastReviewed: today,
           source: weakSource
@@ -2120,6 +2134,8 @@
       } else {
         existing.count = (existing.count || 1) + 1;
         existing.stage = 1;
+        existing.interval = (sm2 && sm2.interval) || 1;
+        existing.ef = (sm2 && sm2.ef) || 2.5;
         existing.nextReview = nextDate;
         existing.lastReviewed = today;
         existing.source = weakSource;
@@ -2215,24 +2231,26 @@
         // 実績チェック
         checkAchievements();
 
-        // 忘却曲線復習システム: 正解時はステージアップ（ステージ4クリアで克服卒業）
+        // 忘却曲線（SM-2）: 正答までの時間から想起の質を決め、次回の復習日を伸ばす
         if (isWeakMode && userData.weakWords && userData.weakWords[q.word.id]) {
           const item = userData.weakWords[q.word.id];
-          const currStage = item.stage || 1;
           const today = getTodayString();
+          const elapsedMs = Math.max(0, Date.now() - (quizState.questionShownAt || Date.now()));
+          const sm2 = applySM2Review(q.word.id, LeapSM2.qualityFromAnswer(true, elapsedMs), today);
           item.lastReviewed = today;
-
-          if (currStage >= 4) {
-            // ステージ4完了 = 完全に定着したため克服マスターとしてリストから卒業！
+          if (sm2) {
+            item.interval = sm2.interval;
+            item.ef = sm2.ef;
+            // 旧UI・実績のステージ表示はそのまま使えるように段数を合わせる（最大4）
+            item.stage = Math.min(4, (sm2.repetitions || 0) + 1);
+            item.nextReview = addDaysToDate(today, Math.max(1, sm2.interval || 1));
+          }
+          if (LeapSM2.isGraduated(sm2)) {
+            // 次回間隔が十分に伸びた = 定着したため克服マスターとしてリストから卒業！
             // 卒業した事実を残しておかないと、クラウド統合で他端末の古いデータから復活してしまう
             delete userData.weakWords[q.word.id];
             if (!userData.graduatedWords) userData.graduatedWords = {};
             userData.graduatedWords[q.word.id] = today;
-          } else {
-            // 次のステージへ進め、忘却曲線に応じた次回期日を設定
-            item.stage = currStage + 1;
-            const daysToAdd = FORGETTING_STAGES[item.stage] ? FORGETTING_STAGES[item.stage].days : 7;
-            item.nextReview = addDaysToDate(today, daysToAdd);
           }
         }
         saveUserData();

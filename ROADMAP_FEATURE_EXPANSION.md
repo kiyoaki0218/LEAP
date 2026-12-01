@@ -65,7 +65,7 @@ Phase 0 の残り（現在はすべて実装済み。次は Phase 1）：
 
 | ID | 機能名 | 備考 |
 |---|---|---|
-| ③ | 忘却曲線アルゴリズム刷新（SM-2） | `sm2Data` を `userData` に追加 |
+| ③ | 忘却曲線アルゴリズム刷新（SM-2） | ✅ 実装済み（`js/sm2.js`・`userData.sm2Data`・`leap-v71-sm2`） |
 | R1 | フレンド内週間ランキング（EXP/正解数） | `user_progress` に `weekly_exp` 等を追加 |
 | R6 | 月間MVP・称賛 | R5の延長・月次集計 |
 | S3 | 相互目標（共同クエスト） | `friend_goals` テーブル |
@@ -136,9 +136,11 @@ LEAPの「頻出：〜」コラムと例文からコロケーション（前置�
 
 ---
 
-### ③ 忘却曲線アルゴリズム刷新（SM-2）
+### ③ 忘却曲線アルゴリズム刷新（SM-2）✅ 実装済み（`js/sm2.js` / `leap-v71-sm2`）
 
 現行の固定ステージ制（1→3→7→14→30日）を SuperMemo-2 改良アルゴリズムに置き換え。
+
+- **実装メモ**: 純粋ロジックを `js/sm2.js`（`LeapSM2`）に切り出し、`userData.sm2Data` に語ごとの状態を保存。旧 `weakWords` の `stage` だけのデータは `fromStage()` で移行。卒業条件は「次回間隔20日以上」（旧ステージ4クリアと同じ回数目安）。クラウド統合は `LeapCloudMerge.mergeSM2`。
 
 - **パラメータ**: `easeFactor`（初期 2.5、下限 1.3）・`interval`（復習間隔日数）
 - **確信度の自動判定**（回答時間から）:
@@ -490,6 +492,7 @@ create table if not exists public.rank_seasons (
 
 | 日付 | 内容 |
 |---|---|
+| 2026-12-01 | Phase 1 の ③（SM-2）を実装済みに更新（`js/sm2.js`・`userData.sm2Data`・`LeapCloudMerge.mergeSM2`・`leap-v71-sm2`）。卒業条件は「次回間隔20日以上」で旧ステージ4クリア相当。クエスト（⑦）や週間ランキング（R1）は未着手 |
 | 2026-12-01 | Phase 0 の 0（フレンドタブのハブ化）を実装済みに更新（`screen-friends`・`openFriends()`・`leap-v70-friends-hub`）。🏆順位／⚔️対戦タブは準備中表示で器だけ用意（R1/B1 で実装） |
 | 2026-12-01 | Phase 0 の ⑧（紙吹雪・コンボ音程・演出 ON/OFF）を実装済みに更新（`js/effects.js`・`LEAP_MOTION_V1`・`leap-v69-motion-fx`）。クエスト全達成の紙吹雪は ⑦ 実装後に回す |
 | 2026-11-29 | `FRIEND_FEATURES_PLAN.md`（フレンド機能拡張総合計画書）を本書に統合。Phase 0〜3 の実装済み状態（⑤⑥音声速度・フリーズ・フレンド比較3機能）を反映 |

@@ -96,6 +96,40 @@ test("mergeWeak: stage / count の異常値を丸める", () => {
   assert.strictEqual(merged.weakWords["1"].count, 1);
 });
 
+// ===== SM-2（忘却曲線）の状態マージ =====
+function sm2(overrides) {
+  return Object.assign({ ef: 2.5, interval: 3, repetitions: 2, lastReviewed: "2026-11-28" }, overrides);
+}
+
+test("mergeSM2: 後から復習した端末の状態を採用する", () => {
+  const merged = M.mergeSM2(
+    { "1": sm2({ interval: 3, repetitions: 2, lastReviewed: "2026-11-28" }) },
+    { "1": sm2({ interval: 8, repetitions: 3, lastReviewed: "2026-12-01" }) }
+  );
+  assert.strictEqual(merged["1"].interval, 8);
+  assert.strictEqual(merged["1"].repetitions, 3);
+  assert.strictEqual(merged["1"].lastReviewed, "2026-12-01");
+});
+
+test("mergeSM2: 同じ日なら連続正解が多い方 → 間隔が長い方", () => {
+  const a = { "1": sm2({ interval: 3, repetitions: 2 }) };
+  const b = { "1": sm2({ interval: 8, repetitions: 3 }) };
+  assert.strictEqual(M.mergeSM2(a, b)["1"].repetitions, 3);
+  assert.strictEqual(M.mergeSM2(b, a)["1"].repetitions, 3);
+  const c = { "1": sm2({ interval: 8, repetitions: 3 }) };
+  const d = { "1": sm2({ interval: 20, repetitions: 3 }) };
+  assert.strictEqual(M.mergeSM2(c, d)["1"].interval, 20);
+});
+
+test("mergeSM2: 片方にしかない単語は残し、壊れた入力でも落ちない", () => {
+  const merged = M.mergeSM2({ "1": sm2({}) }, { "2": sm2({}) });
+  assert.deepStrictEqual(Object.keys(merged).sort(), ["1", "2"]);
+  assert.deepStrictEqual(M.mergeSM2(null, undefined), {});
+  assert.deepStrictEqual(M.mergeSM2({ "1": null }, "x"), {
+    "1": { ef: 2.5, interval: 0, repetitions: 0, lastReviewed: "" }
+  });
+});
+
 for (const t of tests) {
   try {
     t.fn();

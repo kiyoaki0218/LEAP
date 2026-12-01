@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v70-friends-hub";
+      const APP_VER = "leap-v71-sm2";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -2330,6 +2330,8 @@
   <script src="./js/cloud-merge.js"></script>
   <script src="./js/cloud-sync.js"></script>
   <script src="./js/quiz-resume.js"></script>
+  <!-- 忘却曲線（SM-2）の純粋ロジック -->
+  <script src="./js/sm2.js"></script>
   <script src="./js/quiz-engine.js"></script>
   <script src="./js/roadmap.js"></script>
   <script src="./js/dict-book.js"></script>
@@ -2484,6 +2486,22 @@
           if (!item.stage) item.stage = 1;
           if (!item.nextReview) item.nextReview = todayStr;
           if (!item.source) item.source = "quiz";
+        });
+      }
+      // SM-2（忘却曲線）の保存領域。旧データ（stage だけ）は stage から初期化する
+      if (!userData.sm2Data || typeof userData.sm2Data !== "object") userData.sm2Data = {};
+      if (userData.weakWords && typeof userData.weakWords === "object") {
+        Object.values(userData.weakWords).forEach(item => {
+          const key = String(item.id);
+          if (!userData.sm2Data[key] && typeof LeapSM2 !== "undefined") {
+            const init = LeapSM2.fromStage(item.stage || 1);
+            userData.sm2Data[key] = {
+              ef: init.ef,
+              interval: init.interval,
+              repetitions: init.repetitions,
+              lastReviewed: item.lastReviewed || ""
+            };
+          }
         });
       }
       userData.level = getLevelState(userData.exp).level;
@@ -3289,7 +3307,6 @@
         listContainer.innerHTML = `<div class="text-center py-8 text-slate-400 text-xs">${currentSubject === "kobun" ? "裏世界（古文単語）で記録された苦手単語はまだありません！" : "現在記録されている苦手単語はありません！"}</div>`;
       } else {
         items.forEach(item => {
-          const stageInfo = FORGETTING_STAGES[item.stage || 1] || FORGETTING_STAGES[1];
           const isDue = !item.nextReview || item.nextReview <= getTodayString();
           const row = document.createElement("div");
           row.className = `p-3 rounded-xl border flex items-center justify-between text-xs ${
@@ -3301,6 +3318,7 @@
                 <span>${item.word}</span>
                 <span class="text-[10px] bg-rose-100 text-rose-700 font-extrabold px-1.5 py-0.2 rounded-full">ミス ${item.count || 1}回</span>
                 <span class="text-[10px] bg-amber-100 text-amber-800 font-bold px-1.5 py-0.2 rounded">ステージ ${item.stage || 1}</span>
+                ${item.interval ? `<span class="text-[10px] bg-sky-100 text-sky-800 font-bold px-1.5 py-0.2 rounded">間隔 ${item.interval}日</span>` : ""}
                 <span class="text-[10px] bg-slate-100 text-slate-600 font-bold px-1.5 py-0.2 rounded">${weakSourceLabel(item.source)}</span>
                 ${isDue ? '<span class="text-[10px] bg-rose-600 text-white font-bold px-1.5 py-0.2 rounded">本日復習</span>' : `<span class="text-[10px] text-slate-400">次回: ${item.nextReview}</span>`}
               </div>

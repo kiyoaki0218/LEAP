@@ -362,9 +362,10 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
 ### 4.7 苦手・忘却曲線復習
 
 - 不正解時（`registerWrongAnswer`）: `weakWords[id]` に登録 or リセット。`stage=1`、`nextReview=翌日`。あわせて `source` に直近の誤答元（`quiz` / `mock` / `exam` / `review` / `daily`）を記録し、苦手単語データ帳に「クイズ」「模試」「到達度テスト」などのバッジで表示する（`weakSourceLabel`）。
-- 正解して復習を進めると（`stage` アップ）次回間隔: **1日 → 3日 → 7日 → 14日**（`FORGETTING_STAGES`、最大ステージ4）。
+- 復習の間隔は **SM-2（`js/sm2.js` の `LeapSM2`）** で決める。正答までの時間から想起の質を出し（1.5秒未満=5 / 3秒未満=4 / それ以上=3、誤答=0）、`EF' = EF + (0.1 − (5−q)(0.08 + (5−q)×0.02))`（初期2.5・下限1.3）と `I1=1日 / I2=3日 / In=round(I(n-1)×EF')` で次回間隔を伸ばす。状態は `userData.sm2Data["<id>"] = { ef, interval, repetitions, lastReviewed }` に保存する。
+- 旧データ（`stage` だけの `weakWords`）は読み込み時に `LeapSM2.fromStage()` で SM-2 状態へ移行する（stage1=間隔1日・reps0 〜 stage4=間隔14日・reps3）。ステージ表示（1〜4）は `repetitions + 1` から作るので、既存のバッジ・実績はそのまま動く。
 - 「本日復習」対象 = `nextReview <= 今日` の苦手単語。
-- **克服（ステージ4クリア）** すると `weakWords[id]` を削除し、`graduatedWords[id] = 今日` を記録する。この記録がないと、クラウド統合で他端末の古い `weakWords` から復活してしまう。間違え直すと `graduatedWords[id]` は削除される。
+- **克服（次回間隔が20日以上＝定着）** すると `weakWords[id]` を削除し、`graduatedWords[id] = 今日` を記録する（旧「ステージ4クリア」と同じ回数目安）。この記録がないと、クラウド統合で他端末の古い `weakWords` から復活してしまう。間違え直すと `graduatedWords[id]` は削除される。
 - ホームの苦手バナーから「特訓する」（`startWeakWordsQuiz`）または「一覧」（モーダルで個別削除・ゾーン単位リセット）。
 - 復習は**通常モード・通常4択固定**。完了で `reviewClears` 加算。
 - **復習の出題プールは `ALL_WORDS` の単語オブジェクトに置き換える**。`weakWords` の保存レコードは `id / word / meaning / 復習状態` だけを持ち、`detail.ipa` や品詞を持たない。以前はこのレコードをそのまま出題していたため、**復習クイズだけ発音記号が出なかった**（`startWeakWordsQuiz` の `canonical()`）。
@@ -695,7 +696,8 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
   prefix, suffix, purchasedPrefixes[], purchasedSuffixes[],
   ownedFrames[], equippedFrame, ownedAvatars[], equippedAvatar,
   wordStats: { [wordId]: { correct, total } },      // 単語別の正解/出題回数
-  weakWords: { [wordId]: { id, word, meaning, count, stage, nextReview, lastReviewed, source } }, // source: quiz / mock / exam / review / daily
+  weakWords: { [wordId]: { id, word, meaning, count, stage, nextReview, lastReviewed, source, interval, ef } }, // source: quiz / mock / exam / review / daily
+  sm2Data: { [wordId]: { ef, interval, repetitions, lastReviewed } }, // 忘却曲線SM-2（ef=難易度・interval=次回間隔日数）
   scoreHistory: [ { score, correct, total, accuracy, combo, coins, range, date, isDaily } ], // 最大5件
   sharedResults: [ { id, at, to[], subject, range{start,end,label}, correct, total, accuracy, combo, score, title } ], // フレンド共有 最大20件
   examHistory: [ { id, date, subject, range, correct, total, accuracy, grade, seconds } ], // 到達度テスト 最大20件
@@ -752,6 +754,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 | `wordStats` | 単語ごとに「出題回数が多い方」、同数なら正解数が多い方 |
 | `weakWords` | 和集合。同じ単語は **`lastReviewed` が新しい方**を正とし、同日なら `stage` が高い方 → `nextReview` が遅い方。ミス回数（`count`）は多い方を残す（`LeapCloudMerge.mergeWeakWord`）。※以前は `nextReview` が早い方を採用していたため、復習を進めた端末の結果が他端末の古いデータで巻き戻っていた |
 | `graduatedWords` | 単語ごとに克服日の**遅い方**（max）を採用。克服日 ≥ `lastReviewed` の単語は `weakWords` に復活させない（克服後に間違え直していれば苦手に戻す） |
+| `sm2Data` | 単語ごとに **`lastReviewed` が新しい方 → `repetitions` が多い方 → `interval` が長い方** を採用（`LeapCloudMerge.mergeSM2`）。EF は採用した側の値をそのまま使う |
 | `scoreHistory` | 結合して重複除去し、先頭 5 件 |
 | `examHistory` | 結合して（subject・範囲・日付・正解数・出題数）で重複除去し、先頭 20 件 |
 | `dailyLog` | 日付ごとに大きい方（max）を採用 |
@@ -1091,6 +1094,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-01 | 🧠 **忘却曲線をSM-2に刷新（計画書 Phase 1 の ③）**。`js/sm2.js` を新規追加（`qualityFromAnswer` / `efAfter` / `review` / `isGraduated` / `fromStage`）。固定ステージ（1→3→7→14日）をやめ、正答までの時間（1.5秒未満=5 / 3秒未満=4 / それ以上=3、誤答=0）から EF（初期2.5・下限1.3）と次回間隔（`I1=1`・`I2=3`・`In=round(I(n-1)×EF')`）を計算する。`userData.sm2Data` に語ごとの状態を保存し、旧 `stage` だけのデータは `fromStage()` で移行。卒業条件は「次回間隔20日以上」（旧ステージ4クリアと同じ回数目安）。`js/cloud-sync.js` のクラウド統合に `LeapCloudMerge.mergeSM2` を追加し、苦手一覧に「間隔 n日」バッジを追加。テスト `tests/sm2.test.js`（9グループ）＋ `tests/cloud-merge.test.js` に3ケース追加。`APP_VER=leap-v71-sm2` / `CACHE=leap-v94`。|
 | 2026-12-01 | 👥 **フレンドタブのハブ化（計画書 Phase 0 の 0）**。新画面 `screen-friends` を追加し、`screen-social` は「アカウント・同期・公開範囲」専用に縮小（設定パネルは常時表示）。ハブは自分のカード（フレーム・アバター・称号・Lv・連続学習・フレンドコード＋コピー／招待／更新）、通知バッジ（申請＋未読共有）、5タブ（👥フレンド／📨申請／📥共有／🏆順位・⚔️対戦は準備中表示）。未ログイン時はローカルプレビュー（称号・Lv・連続日数・コイン）とログイン導線を表示。`js/cloud-sync.js` に `openFriends()` / `renderFriendsHub()` / `FRIENDS_TABS` を追加、`renderSocial()` を2画面対応に、`switchSocialTab()` をフレンド用タブ（friends/requests/shares/ranking/battles）に限定。招待リンク（`?friend=`）・共有導線はフレンド画面へ直接遷移。`js/core.js` の `SCREENS` とホームのメニュータイルに「👥 フレンド」を追加。`APP_VER=leap-v70-friends-hub` / `CACHE=leap-v93`。|
 | 2026-12-01 | 💫 **演出・マイクロインタラクション強化（計画書 Phase 0 の ⑧）**。`js/effects.js` を新規追加し、①**紙吹雪**（`launchConfetti()`、外部ライブラリなしの canvas 実装。全問正解・到達度テストS判定・実績解除で発火。演出OFF・タブ非表示・canvas非対応時はスキップ）、②**コンボ音程**（`comboFeedbackFrequency()`、正解音が半音ずつ上昇・12コンボで頭打ち。`playAnswerFeedback(isCorrect, combo)` にコンボ数を渡すよう変更）、③**演出 ON/OFF**（設定シートの「💫 演出アニメーション」、`LEAP_MOTION_V1`。未設定は OS の `prefers-reduced-motion` に連動し、OFF 時は `html.leap-motion-off` で CSS アニメーションも停止）を実装。`assets/css/app.css` に motion-off / reduced-motion の停止ルール、`sw.js` の `ASSETS` に `js/effects.js` を追加。単体テスト `tests/effects.test.js`（7グループ）を追加。計画書の ⑧ を実装済みに更新。旧版で削除済みのコンボ背景明滅・発光は再導入していない。`APP_VER=leap-v69-motion-fx` / `CACHE=leap-v92`。|
 | 2026-12-01 | 📜 **古文単語 189〜293 追加（4章の残り100語 + 5章13語）**。`kobun/kobun_words_data.js` に ID 10189〜10293 の105語を追加（part 104=4章 No.189〜280・part 105=5章 No.281〜293）。`kobun/kobun_details_data.js` を再生成（293語・例文639件、うち例文クイズ対象607件。No.254 は原本のページ欠損で例文なし）。`js/core.js` のサブ説明文を「1〜5章293語」に更新。4章が完成し、5章も一部が COMING SOON から解放される。`APP_VER=leap-v68-kobun293` / `CACHE=leap-v91`。|
