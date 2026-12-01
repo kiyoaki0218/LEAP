@@ -665,7 +665,7 @@
     }
 
     // 画面遷移
-    const SCREENS = ["screen-home", "screen-select", "screen-quiz", "screen-shop", "screen-social", "screen-dictionary", "screen-reference", "screen-kobun-reference", "screen-affix", "screen-affix-rush", "screen-affix-memory", "screen-reader", "screen-exam", "screen-stats", "screen-mock-exam", "screen-roadmap", "screen-result", "screen-classic-home", "screen-classic-select", "screen-classic-quiz", "screen-classic-shop", "screen-classic-result"];
+    const SCREENS = ["screen-home", "screen-select", "screen-quiz", "screen-shop", "screen-friends", "screen-social", "screen-dictionary", "screen-reference", "screen-kobun-reference", "screen-affix", "screen-affix-rush", "screen-affix-memory", "screen-reader", "screen-exam", "screen-stats", "screen-mock-exam", "screen-roadmap", "screen-result", "screen-classic-home", "screen-classic-select", "screen-classic-quiz", "screen-classic-shop", "screen-classic-result"];
     function currentScreenId() {
       const found = SCREENS.find(id => {
         const el = document.getElementById(id);

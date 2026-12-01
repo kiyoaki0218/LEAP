@@ -501,7 +501,7 @@
           if (input && !input.value) input.value = cloudState.pendingInvite;
           cloudState.pendingInvite = "";
           clearPendingInvite();
-          openAccount();
+          openFriends("friends");
         }
       } catch (e) {
         console.warn("[cloud] bootstrap", e);
@@ -656,7 +656,7 @@
         cloudState.pendingInvite = String(code).toUpperCase();
         const input = document.getElementById("friend-code-input");
         if (input) input.value = cloudState.pendingInvite;
-        if (cloudState.user) openAccount();
+        if (cloudState.user) openFriends("friends");
         else showToast("☁️ フレンド招待を開きました。ログインすると申請できます");
       } catch (e) {}
     }
@@ -791,10 +791,9 @@
     }
 
     function switchSocialTab(tab) {
-      cloudState.socialTab = ["friends", "requests", "shares", "settings"].indexOf(tab) >= 0 ? tab : "friends";
+      cloudState.socialTab = FRIENDS_TABS.indexOf(tab) >= 0 ? tab : "friends";
       renderSocial();
     }
-
     function friendQuickStats(friend) {
       const qs = (friend && friend.profile && friend.profile.quick_stats) || {};
       if (qs && Object.keys(qs).length) return qs;
@@ -814,17 +813,79 @@
       return `<div class="${sizeClass || "w-12 h-12"} rounded-2xl flex items-center justify-center text-2xl shrink-0 ${frame.box}">${emoji}</div>`;
     }
 
+    // ===== フレンド画面（ハブ） =====
+    const FRIENDS_TABS = ["friends", "requests", "shares", "ranking", "battles"];
+
+    // フレンド画面を開く。tab を省略したときは最後に見ていたタブ（不正なら friends）
+    function openFriends(tab) {
+      if (tab && FRIENDS_TABS.indexOf(tab) >= 0) cloudState.socialTab = tab;
+      else if (FRIENDS_TABS.indexOf(cloudState.socialTab) < 0) cloudState.socialTab = "friends";
+      navigate("screen-friends");
+      renderSocial();
+      if (supabaseClient && cloudState.user) {
+        loadSocialData().then(() => { renderCloudAccount(); renderSocial(); }).catch(() => {});
+      }
+    }
+
+    // ハブの自分のカード／未ログイン時のローカルプレビューを描く
+    function renderFriendsHub() {
+      const signedIn = !!cloudState.user;
+      const out = document.getElementById("friends-signed-out");
+      const hub = document.getElementById("friends-hub");
+      if (out) out.classList.toggle("hidden", signedIn);
+      if (hub) hub.classList.toggle("hidden", !signedIn);
+      // userData は index.html のインライン JS 側で定義されるため、未定義でも落ちないようにする
+      const ud = (typeof userData !== "undefined" && userData) ? userData : {};
+      const level = (typeof getLevelState === "function") ? getLevelState(cloudNum(ud.exp)).level : 1;
+      const title = (typeof getFullTitle === "function") ? getFullTitle() : "学習者";
+      const localTitle = document.getElementById("friends-local-title");
+      if (localTitle) localTitle.textContent = title;
+      const localStats = document.getElementById("friends-local-stats");
+      if (localStats) localStats.textContent = `Lv.${level} ・ 🔥 ${cloudNum(ud.streak)}日 ・ 🪙 ${cloudNum(ud.coins)}`;
+      if (!signedIn) return;
+      const avatarEl = document.getElementById("friends-self-avatar");
+      if (avatarEl) {
+        const frame = getFrameItem(ud.equippedFrame);
+        const avatar = AVATAR_ITEMS.find(a => a.id === ud.equippedAvatar);
+        avatarEl.textContent = (avatar && avatar.emoji) || frame.emoji || "🦉";
+        avatarEl.className = "w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 " + frame.box;
+      }
+      const titleEl = document.getElementById("friends-self-title");
+      if (titleEl) titleEl.textContent = title;
+      const levelEl = document.getElementById("friends-self-level");
+      if (levelEl) levelEl.textContent = `Lv.${level}`;
+      const statsEl = document.getElementById("friends-self-stats");
+      if (statsEl) statsEl.textContent = `🔥 ${cloudNum(ud.streak)}日 ・ 👥 ${cloudState.friends.length}人`;
+      const codeEl = document.getElementById("friends-self-code");
+      if (codeEl) codeEl.textContent = (cloudState.profile && cloudState.profile.friend_code) || "----";
+    }
+
+    // アカウント画面（同期・公開範囲）とフレンド画面（申請・共有・ランキング・対戦）の描画
     function renderSocial() {
       const signedIn = !!cloudState.user;
-      const tabs = { friends: "social-tab-friends", requests: "social-tab-requests", shares: "social-tab-shares", settings: "social-tab-settings" };
-      const panels = { friends: "social-panel-friends", requests: "social-panel-requests", shares: "social-panel-shares", settings: "social-panel-settings" };
-      const activeCls = "flex-1 py-2 text-xs font-bold rounded-lg bg-white shadow-sm text-slate-900 transition cursor-pointer";
-      const idleCls = "flex-1 py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition cursor-pointer";
-      Object.keys(tabs).forEach((k) => {
-        const el = document.getElementById(tabs[k]);
-        if (el) el.className = k === cloudState.socialTab ? activeCls : idleCls;
-        const panel = document.getElementById(panels[k]);
-        if (panel) panel.classList.toggle("hidden", k !== cloudState.socialTab);
+      renderFriendsHub();
+      const tabIds = {
+        friends: "social-tab-friends",
+        requests: "social-tab-requests",
+        shares: "social-tab-shares",
+        ranking: "social-tab-ranking",
+        battles: "social-tab-battles"
+      };
+      const panelIds = {
+        friends: "social-panel-friends",
+        requests: "social-panel-requests",
+        shares: "social-panel-shares",
+        ranking: "social-panel-ranking",
+        battles: "social-panel-battles"
+      };
+      const activeTab = FRIENDS_TABS.indexOf(cloudState.socialTab) >= 0 ? cloudState.socialTab : "friends";
+      const activeCls = "flex-1 py-2 text-[11px] font-bold rounded-lg bg-white shadow-sm text-slate-900 transition cursor-pointer whitespace-nowrap";
+      const idleCls = "flex-1 py-2 text-[11px] font-bold rounded-lg text-slate-500 hover:text-slate-800 transition cursor-pointer whitespace-nowrap";
+      Object.keys(tabIds).forEach((k) => {
+        const el = document.getElementById(tabIds[k]);
+        if (el) el.className = k === activeTab ? activeCls : idleCls;
+        const panel = document.getElementById(panelIds[k]);
+        if (panel) panel.classList.toggle("hidden", k !== activeTab);
       });
       const badge = document.getElementById("social-request-badge");
       if (badge) {
@@ -833,7 +894,7 @@
       }
       const shareRows = signedIn ? collectFriendShares() : [];
       // 「共有」タブを開いている間は既読扱いにする
-      if (signedIn && cloudState.socialTab === "shares") {
+      if (signedIn && activeTab === "shares") {
         markSharesSeen(shareRows.map(r => r.entry.id));
       }
       const seenShareIds = new Set(getSeenShareIds());
@@ -843,12 +904,18 @@
         shareBadge.textContent = String(unseenShares);
         shareBadge.classList.toggle("hidden", unseenShares === 0);
       }
+      // ハブの通知バッジ（申請＋未読の共有）
+      const hubBadge = document.getElementById("friends-hub-badge");
+      if (hubBadge) {
+        const total = cloudState.incoming.length + unseenShares;
+        hubBadge.textContent = String(total);
+        hubBadge.classList.toggle("hidden", !signedIn || total === 0);
+      }
       if (!signedIn) return;
       renderFriendList();
       renderRequestLists();
       renderSharedResults();
     }
-
     function formatRelativeSync(iso) {
       if (!iso) return "";
       const diff = (Date.now() - new Date(iso).getTime()) / 1000;

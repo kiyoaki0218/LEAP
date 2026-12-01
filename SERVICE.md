@@ -91,12 +91,13 @@
 
 | id | 画面 | 役割 |
 |---|---|---|
-| `screen-home` | ホーム | ゾーン切替、お知らせ（模試のお知らせは模試ページへの直リンク付き）、次回模試バナー（開催中は残り時間）、はじめてガイド（学習履歴ゼロの人だけ）、クイズ／デイリーの主導線、プレイヤーカード、連続学習、苦手バナー、**常時表示の準メニュー**（3列のコンパクトタイル＝到達度テスト・模試・学習記録・語源ラッシュ・ショップ・実績、3列のツール＝辞典・ご意見・設定、その下にアップデート情報）、今日の目標リング（`DAILY_GOAL_COUNT`=20問／日、`dailyLog` で進捗、達成でトースト）、つづきからバナー（`LEAP_QUIZ_RESUME_V1`）、前回の到達度テストカード（`examHistory`）、最近の学習履歴 |
+| `screen-home` | ホーム | ゾーン切替、お知らせ（模試のお知らせは模試ページへの直リンク付き）、次回模試バナー（開催中は残り時間）、はじめてガイド（学習履歴ゼロの人だけ）、クイズ／デイリーの主導線、プレイヤーカード、連続学習、苦手バナー、**常時表示の準メニュー**（3列のコンパクトタイル＝到達度テスト・模試・学習記録・語源ラッシュ・ショップ・フレンド・実績、3列のツール＝辞典・ご意見・設定、その下にアップデート情報）、今日の目標リング（`DAILY_GOAL_COUNT`=20問／日、`dailyLog` で進捗、達成でトースト）、つづきからバナー（`LEAP_QUIZ_RESUME_V1`）、前回の到達度テストカード（`examHistory`）、最近の学習履歴 |
 | `screen-select` | 出題範囲＆設定 | スタイル／ゲームモード／Part・カスタム範囲／出題数／学習状況フィルタ |
 | `screen-quiz` | クイズ | 問題カード、4択、タイマー、コンボ、次へ |
 | `screen-result` | 結果 | スコア、正答率、間違い一覧、共有・画像保存・再挑戦 |
 | `screen-shop` | ショップ | 前称号／後称号／フレーム／アバターの購入・装着 |
-| `screen-social` | ☁️ アカウント・同期 | Google ログイン、フレンドコード、申請一覧、公開範囲設定、手動同期 |
+| `screen-friends` | 👥 フレンド（ハブ） | 自分のカード（フレーム・アバター・称号・Lv・連続学習・フレンドコード＋コピー／招待／更新）、通知バッジ（申請＋未読共有）、5タブ（👥フレンド／📨申請／📥共有／🏆順位＝準備中／⚔️対戦＝準備中）。未ログイン時はローカルプレビュー（この端末の称号・Lv・連続日数・コイン）＋ログイン導線 |
+| `screen-social` | ☁️ アカウント・同期 | Google ログイン、フレンドコード、公開範囲設定、表示名、手動同期（フレンドの申請・共有は `screen-friends` へ分離） |
 | `screen-dictionary` | 単語辞典 | 検索・Part/ID範囲/学習状況フィルタ・ページ送り・単語詳細・本誌ビュー（見開き） |
 | `screen-reference` | 参考資料 | 語源・接頭辞・接尾辞・発音・英作文の解説と確認クイズ |
 | `screen-kobun-reference` | 📜 古文まとめ・付録 | 古文ゾーンの辞典から開く古文総まとめ・実戦問題・付録（`KOBUN_REFERENCE_TEXT`）。本文を章タブ（17章）・節カード・問題カードに自動整形して表示（`parseKobunReferenceText` / `renderKobunReference`） |
@@ -115,7 +116,7 @@
 
 ホームの副次的な入口（実績・ショップ・アカウント／同期・自分の詳細・音声ON/OFF・追加JSON読込）は「⚙️ 設定」シートに集約している（`openSettingsModal` / `closeSettingsModal`）。各ボタンは既存IDを保つため、バッジやラベルの自動更新はそのまま動作する。
 
-ホームの導線は「主導線を上・副次機能を下」の順に並べる。学習ツール（到達度テスト・模試・学習記録・語源・ショップ・実績）とツール（辞典・ご意見・設定）は **`#home-more-menu` として常時表示**する（以前は「📚 ほかのメニュー」の `<details>` に折りたたんでいたが、ショップなどの準メイン機能が設定経由でしか開けず見つけにくかったため廃止）。ヘッダーのコイン表示（`#header-coins-btn`）もタップでショップへ遷移する。ヘッダーの「?」ボタンと設定シートの「使い方ガイド」から `guide-modal`（3ステップ＋学習状況の見かた＋使える機能＋データ保存の説明）を開ける。`home-onboarding` は `totalQuizzes === 0` かつ `scoreHistory` と `wordStats` が空のときだけ表示し、閉じると `LEAP_ONBOARDING_DISMISSED_V1` に記録して以後は出さない。ガイドの「10問でためす」は先頭100語から10問を学習状況フィルタなしで開始する（`startBeginnerQuiz`）。
+ホームの導線は「主導線を上・副次機能を下」の順に並べる。学習ツール（到達度テスト・模試・学習記録・語源・ショップ・フレンド・実績）とツール（辞典・ご意見・設定）は **`#home-more-menu` として常時表示**する（以前は「📚 ほかのメニュー」の `<details>` に折りたたんでいたが、ショップなどの準メイン機能が設定経由でしか開けず見つけにくかったため廃止）。ヘッダーのコイン表示（`#header-coins-btn`）もタップでショップへ遷移する。ヘッダーの「?」ボタンと設定シートの「使い方ガイド」から `guide-modal`（3ステップ＋学習状況の見かた＋使える機能＋データ保存の説明）を開ける。`home-onboarding` は `totalQuizzes === 0` かつ `scoreHistory` と `wordStats` が空のときだけ表示し、閉じると `LEAP_ONBOARDING_DISMISSED_V1` に記録して以後は出さない。ガイドの「10問でためす」は先頭100語から10問を学習状況フィルタなしで開始する（`startBeginnerQuiz`）。
 
 模試の共有リンク `?mock=<examId>` で開くと、Supabase クライアントの初期化だけを待ってから該当模試を開く（`checkMockExamLink` → `scheduleLinkedMockExam` → `openLinkedMockExam`）。**ログインは不要**。お知らせの本文かタイトルに「模試」を含む場合、お知らせ一覧モーダルに「模試ページを開く」ボタンが出る（`announcementAction`。ホームの2件表示には付けない）。
 
@@ -1090,6 +1091,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-01 | 👥 **フレンドタブのハブ化（計画書 Phase 0 の 0）**。新画面 `screen-friends` を追加し、`screen-social` は「アカウント・同期・公開範囲」専用に縮小（設定パネルは常時表示）。ハブは自分のカード（フレーム・アバター・称号・Lv・連続学習・フレンドコード＋コピー／招待／更新）、通知バッジ（申請＋未読共有）、5タブ（👥フレンド／📨申請／📥共有／🏆順位・⚔️対戦は準備中表示）。未ログイン時はローカルプレビュー（称号・Lv・連続日数・コイン）とログイン導線を表示。`js/cloud-sync.js` に `openFriends()` / `renderFriendsHub()` / `FRIENDS_TABS` を追加、`renderSocial()` を2画面対応に、`switchSocialTab()` をフレンド用タブ（friends/requests/shares/ranking/battles）に限定。招待リンク（`?friend=`）・共有導線はフレンド画面へ直接遷移。`js/core.js` の `SCREENS` とホームのメニュータイルに「👥 フレンド」を追加。`APP_VER=leap-v70-friends-hub` / `CACHE=leap-v93`。|
 | 2026-12-01 | 💫 **演出・マイクロインタラクション強化（計画書 Phase 0 の ⑧）**。`js/effects.js` を新規追加し、①**紙吹雪**（`launchConfetti()`、外部ライブラリなしの canvas 実装。全問正解・到達度テストS判定・実績解除で発火。演出OFF・タブ非表示・canvas非対応時はスキップ）、②**コンボ音程**（`comboFeedbackFrequency()`、正解音が半音ずつ上昇・12コンボで頭打ち。`playAnswerFeedback(isCorrect, combo)` にコンボ数を渡すよう変更）、③**演出 ON/OFF**（設定シートの「💫 演出アニメーション」、`LEAP_MOTION_V1`。未設定は OS の `prefers-reduced-motion` に連動し、OFF 時は `html.leap-motion-off` で CSS アニメーションも停止）を実装。`assets/css/app.css` に motion-off / reduced-motion の停止ルール、`sw.js` の `ASSETS` に `js/effects.js` を追加。単体テスト `tests/effects.test.js`（7グループ）を追加。計画書の ⑧ を実装済みに更新。旧版で削除済みのコンボ背景明滅・発光は再導入していない。`APP_VER=leap-v69-motion-fx` / `CACHE=leap-v92`。|
 | 2026-12-01 | 📜 **古文単語 189〜293 追加（4章の残り100語 + 5章13語）**。`kobun/kobun_words_data.js` に ID 10189〜10293 の105語を追加（part 104=4章 No.189〜280・part 105=5章 No.281〜293）。`kobun/kobun_details_data.js` を再生成（293語・例文639件、うち例文クイズ対象607件。No.254 は原本のページ欠損で例文なし）。`js/core.js` のサブ説明文を「1〜5章293語」に更新。4章が完成し、5章も一部が COMING SOON から解放される。`APP_VER=leap-v68-kobun293` / `CACHE=leap-v91`。|
 | 2026-11-30 | 🎨 **古文まとめ・付録をLEAPの参考資料タブと同じ構成に整形**。`js/ui-stats-dict.js`: `KOBUN_REFERENCE_TEXT` の生テキスト表示をやめ、`parseKobunReferenceText`（`------`/`【章見出し】`区切りで章に分割）、`kobunRefChapterHtml`（`■`＝節カード、`★`＝注釈、`【】`＝小見出し）、`kobunRefQuestionHtml`（`□N` の設問・選択肢・解答・訳を1枚のカードに集約）、`kobunRefTermHtml`（`1. [語]（読み）：訳` を見出し＋読みバッジの行に）、`kobunRefInline`（`[ ]` の赤字をピンク強調）を追加。`renderKobunReference` / `setKobunReferenceTab` で章タブ（17章）を描画。`index.html`: `kobun-reference-pre` を `kobun-reference-tabs` ＋ `kobun-reference-content` に置換。データ（`kobun/kobun_reference_data.js`）は変更なし。`APP_VER=leap-v67-kobun-reference-layout` / `CACHE=leap-v90`。|
