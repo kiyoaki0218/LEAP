@@ -2168,7 +2168,8 @@
 
       // 学習カレンダー用に日別の解答数を記録
       bumpDailyLog();
-      if (typeof playAnswerFeedback === "function") playAnswerFeedback(!!selectedOption.isCorrect);
+      // コンボ数を渡して、連続正解ほど効果音の音程を上げる（演出⑧）
+      if (typeof playAnswerFeedback === "function") playAnswerFeedback(!!selectedOption.isCorrect, quizState.combo || 0);
 
       // 単語ごとの学習履歴データ (userData.wordStats) を蓄積
       if (!userData.wordStats) userData.wordStats = {};
@@ -2702,6 +2703,21 @@
       }
 
       navigate("screen-result");
+
+      // 演出（⑧）: 全問正解・到達度テストS判定を紙吹雪で祝う（中断時は出さない）
+      if (!isAborted && totalQ > 0 && typeof launchConfetti === "function") {
+        const isPerfect = quizState.correctCount === totalQ;
+        const isGradeS = !!(examSummary && examSummary.grade && examSummary.grade.grade === "S");
+        if (isPerfect || isGradeS) {
+          launchConfetti({
+            count: isPerfect ? 120 : 90,
+            duration: 1800,
+            colors: isGradeS
+              ? ["#fbbf24", "#f59e0b", "#fde68a", "#38bdf8", "#a78bfa"]
+              : undefined
+          });
+        }
+      }
     }
 
     // ===== 中断したクイズの再開（LEAP_QUIZ_RESUME_V1） =====

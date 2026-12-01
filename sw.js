@@ -1,9 +1,10 @@
-const CACHE = "leap-v91";
+const CACHE = "leap-v92";
 const ASSETS = [
   "./",
   "./index.html",
   "./assets/css/app.css",
   "./js/core.js",
+  "./js/effects.js",
   "./js/mock-score.js",
   "./js/mock-exam.js",
   "./js/roadmap.js",

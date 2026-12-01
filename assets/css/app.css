@@ -32,6 +32,15 @@ html.dark .shop-tabs-fade-right, html[data-theme="dark"] .shop-tabs-fade-right {
   100% { transform: scale(1); }
 }
 .combo-pop-anim  { animation: comboPop 0.35s cubic-bezier(.36,.07,.19,.97); }
+/* 設定で「演出アニメーション OFF」のとき（html.leap-motion-off）は動きを止める */
+html.leap-motion-off .combo-pop-anim,
+html.leap-motion-off .option-reveal,
+html.leap-motion-off .fade-in,
+html.leap-motion-off .brain-mask .brain-emoji { animation: none !important; }
+/* OS の「視差効果を減らす」設定にも連動する */
+@media (prefers-reduced-motion: reduce) {
+  .combo-pop-anim, .brain-mask .brain-emoji { animation: none; }
+}
 
 /* ===== 自力想起（ブレイン・ファースト）＆選択肢スライドイン ===== */
 @keyframes brainMaskPulse {

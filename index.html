@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v68-kobun293";
+      const APP_VER = "leap-v69-motion-fx";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -1777,6 +1777,10 @@
             <span id="feedback-toggle-icon">🔔</span>
             <span id="feedback-toggle-label">効果音・バイブ ON</span>
           </button>
+          <button type="button" id="btn-motion-toggle" onclick="toggleMotionEffects()" aria-pressed="true" class="w-full py-3 px-4 bg-white hover:bg-slate-50 active:scale-[0.99] border border-slate-200 text-slate-600 text-sm font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer">
+            <span id="motion-toggle-icon">💫</span>
+            <span id="motion-toggle-label">演出アニメーション</span>
+          </button>
           <button type="button" id="btn-voice-toggle" onclick="toggleVoice()" class="w-full py-3 px-4 bg-white hover:bg-slate-50 active:scale-[0.99] border border-slate-200 text-slate-600 text-sm font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer">
             <span id="voice-toggle-icon">🔊</span>
             <span id="voice-toggle-label">音声読み上げ ON</span>
@@ -2245,6 +2249,8 @@
 
   <!-- アプリ基盤（称号・アイテムのマスタ、ゾーン、画面遷移）。インライン JS より先に読み込む -->
   <script src="./js/core.js"></script>
+  <!-- 演出（紙吹雪・演出アニメーションON/OFF・コンボ効果音の音程） -->
+  <script src="./js/effects.js"></script>
   <script src="./js/mock-score.js"></script>
   <script src="./js/mock-exam.js"></script>
   <script src="./js/cloud-merge.js"></script>
@@ -2470,7 +2476,7 @@
       if (isFeedbackEnabled()) playAnswerFeedback(true);
     }
     // 正解は短い高音、不正解は低めの音。バイブは対応端末のみ。
-    function playAnswerFeedback(isCorrect) {
+    function playAnswerFeedback(isCorrect, combo) {
       if (!isFeedbackEnabled()) return;
       try { if (navigator.vibrate) navigator.vibrate(isCorrect ? 10 : [18, 40, 18]); } catch (e) {}
       try {
@@ -2482,7 +2488,11 @@
         const osc = feedbackAudioCtx.createOscillator();
         const gain = feedbackAudioCtx.createGain();
         osc.type = "sine";
-        osc.frequency.setValueAtTime(isCorrect ? 880 : 220, t);
+        // 連続正解（コンボ）で半音ずつ音程を上げる。不正解は低音のまま。
+        const freq = (typeof comboFeedbackFrequency === "function")
+          ? comboFeedbackFrequency(isCorrect ? (combo || 0) : 0, isCorrect ? 880 : 220)
+          : (isCorrect ? 880 : 220);
+        osc.frequency.setValueAtTime(freq, t);
         gain.gain.setValueAtTime(0.0001, t);
         gain.gain.exponentialRampToValueAtTime(isCorrect ? 0.05 : 0.07, t + 0.01);
         gain.gain.exponentialRampToValueAtTime(0.0001, t + (isCorrect ? 0.09 : 0.16));

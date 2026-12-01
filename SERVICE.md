@@ -23,7 +23,7 @@
 - **収録**: 英単語 2,300 語（Part 1〜5）／例文・単語詳細 2,300 語分・例文クイズ 2,000 語分／参考資料 5 章／接辞 32 グループ・132 語根／古文単語 293 語（5 章・5 章は一部）・古文詳細 293 語分（例文 639 件）。
 - **主な遊び**: 通常4択・例文穴埋め・リスニング4択・スペル入力・60秒スプリント・サドンデス、到達度テスト（50問・25分・S〜D判定）、**全国一斉模試（日時指定の時間割制・ハイブリッド偏差値・志望校判定）**、デイリーチャレンジ、忘却曲線の苦手復習、学習カレンダー/Part別マスター率の振り返り、コイン/EXP/レベル、称号・フレーム・アバター、実績 115 種（進捗バー・「あと少しで解除」付き）、共有URL（挑戦状）、任意ログインによるクラウド同期・相互フレンドの詳細ステータス閲覧。運営向けに **お知らせ**（ホーム表示）と **意見箱**（匿名可）、管理者用の `admin.html`（模試管理・新規模試作成・過去成績集約・お知らせ CRUD・意見トリアージ）を持つ。
 - **ホスティング**: 静的ホスティング（Vercel 想定。`vercel.json` なし、`.vercel/` は gitignore）。
-- **主要ファイル**: `index.html`（アプリ本体）、`js/core.js`（称号・ゾーン・画面遷移の基盤）、`js/mock-exam.js`（全国一斉模試）、`js/cloud-sync.js`（Supabase 認証・クラウド同期・フレンド）、`js/quiz-engine.js`（出題エンジン・到達度テスト・タイマー）、`js/quiz-resume.js`（つづきからの保存データ）、`js/cloud-merge.js`（苦手単語・克服記録のクラウド統合）、`tests/`（`resume` / `cloud-merge` の単体テスト）、`js/ui-stats-dict.js`（辞典・単語詳細・参考資料・実績・ショップ）、`js/classic-mode.js`（初期版UI＝クラシック表示モード）、`assets/css/app.css`（アプリ固有 CSS）、`admin.html` ＋ `js/admin.js`（管理者ダッシュボード）、`supabase_config.js`（Supabase 公開設定の共有）、`words_data.js`、`examples_data.js`、`reference_data.js`、`affix_data.js`、`mock_schools_data.js`（模試の志望校マスタ）、`difficulty_data.js`（Part別の難易度）、`updates_data.js`（アプリ内の更新履歴）、`kobun/kobun_words_data.js`、`kobun/kobun_details_data.js`、`sw.js`、`manifest.json`、`supabase/schema.sql`（DB/RLS・模試集計RPC・意見箱RPC）、`supabase/admin_roles.sql`（管理者の一覧・付与・解除RPC）、`supabase/migration_mock_public.sql`（模試の公開スケジュールRPC）、`LEAP単語データ/`・`古文単語データ/`（元データ）、`patches/`（データ生成・一括改修スクリプト）。
+- **主要ファイル**: `index.html`（アプリ本体）、`js/core.js`（称号・ゾーン・画面遷移の基盤）、`js/mock-exam.js`（全国一斉模試）、`js/cloud-sync.js`（Supabase 認証・クラウド同期・フレンド）、`js/quiz-engine.js`（出題エンジン・到達度テスト・タイマー）、`js/quiz-resume.js`（つづきからの保存データ）、`js/cloud-merge.js`（苦手単語・克服記録のクラウド統合）、`js/effects.js`（紙吹雪・演出 ON/OFF・コンボ効果音の音程）、`tests/`（`resume` / `cloud-merge` / `effects` などの単体テスト）、`js/ui-stats-dict.js`（辞典・単語詳細・参考資料・実績・ショップ）、`js/classic-mode.js`（初期版UI＝クラシック表示モード）、`assets/css/app.css`（アプリ固有 CSS）、`admin.html` ＋ `js/admin.js`（管理者ダッシュボード）、`supabase_config.js`（Supabase 公開設定の共有）、`words_data.js`、`examples_data.js`、`reference_data.js`、`affix_data.js`、`mock_schools_data.js`（模試の志望校マスタ）、`difficulty_data.js`（Part別の難易度）、`updates_data.js`（アプリ内の更新履歴）、`kobun/kobun_words_data.js`、`kobun/kobun_details_data.js`、`sw.js`、`manifest.json`、`supabase/schema.sql`（DB/RLS・模試集計RPC・意見箱RPC）、`supabase/admin_roles.sql`（管理者の一覧・付与・解除RPC）、`supabase/migration_mock_public.sql`（模試の公開スケジュールRPC）、`LEAP単語データ/`・`古文単語データ/`（元データ）、`patches/`（データ生成・一括改修スクリプト）。
 
 ---
 
@@ -439,8 +439,15 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
 
 ### 4.12 正誤の効果音・バイブ
 
-- `handleAnswer()` が `playAnswerFeedback(isCorrect)` を呼ぶ。`navigator.vibrate`（正解 10ms / 不正解 18-40-18ms）と WebAudio の短いビープ（正解 880Hz / 不正解 220Hz）。
+- `handleAnswer()` が `playAnswerFeedback(isCorrect, combo)` を呼ぶ。`navigator.vibrate`（正解 10ms / 不正解 18-40-18ms）と WebAudio の短いビープ（正解 880Hz / 不正解 220Hz）。
+- 正解音はコンボ数で**半音ずつ上がる**（`comboFeedbackFrequency(combo, base)`。12コンボで頭打ち、不正解は 220Hz のまま）。
 - 設定シートの「🔔 効果音・バイブ ON/OFF」（`LEAP_FEEDBACK_V1`）で切り替え。初期値は ON。
+
+### 4.12.1 演出（紙吹雪・演出アニメーション ON/OFF）
+
+- `js/effects.js` が担当（`launchConfetti()` / `isMotionEnabled()` / `toggleMotionEffects()` / `comboFeedbackFrequency()`）。
+- **紙吹雪**: 全問正解（結果画面）、到達度テストの **S判定**、**新しい実績の解除**（`checkAchievements()` で `newly.length > 0` のとき）に、全画面固定の `<canvas>`（`pointer-events:none`、`z-index:40`）で粒子を描く。DOM は描画後に自動削除し、演出 OFF・タブ非表示（`document.hidden`）・canvas 非対応時は何もしない。外部ライブラリは使わない。
+- **ON/OFF**: 設定シートの「💫 演出アニメーション ON/OFF」（`LEAP_MOTION_V1`、`"1"` / `"0"`）。未設定時は OS の `prefers-reduced-motion: reduce` に従う（reduce なら OFF）。OFF のときは `html.leap-motion-off` を付けて `.combo-pop-anim` / `.option-reveal` / `.fade-in` / ブレインマスクの CSS アニメーションも止める。
 
 ### 4.13 今日の目標
 
@@ -650,6 +657,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 | `LEAP_QUIZ_STYLE_V1` | `"normal"` / `"context"` / `"listening"` / `"spelling"` |
 | `LEAP_QUIZ_RESUME_V1` | 中断したクイズの再開情報（`{ v, subject, ids[], index, style, label, correctCount, combo, maxCombo, earnedCoins, earnedExp, score, mistakeIds[], isDaily, isWeak, savedAt }`） |
 | `LEAP_FEEDBACK_V1` | 正誤の効果音・バイブ（`"0"` でOFF。未設定はON） |
+| `LEAP_MOTION_V1` | 演出アニメーション・紙吹雪（`"1"` / `"0"`。未設定は OS の `prefers-reduced-motion` に連動） |
 | `LEAP_TTS_SPEED_V1` | 音声読み上げの速度倍率（`"0.8"` / `"1.0"` / `"1.2"` / `"1.5"`。未設定は `"1.0"`） |
 | `LEAP_DAILY_GOAL_SEEN_V1` | 今日の目標達成トーストを出した日（`YYYY-MM-DD`） |
 | `LEAP_GAME_MODE_V1` | `"normal"` / `"sprint"` / `"sudden"` |
@@ -1082,6 +1090,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-01 | 💫 **演出・マイクロインタラクション強化（計画書 Phase 0 の ⑧）**。`js/effects.js` を新規追加し、①**紙吹雪**（`launchConfetti()`、外部ライブラリなしの canvas 実装。全問正解・到達度テストS判定・実績解除で発火。演出OFF・タブ非表示・canvas非対応時はスキップ）、②**コンボ音程**（`comboFeedbackFrequency()`、正解音が半音ずつ上昇・12コンボで頭打ち。`playAnswerFeedback(isCorrect, combo)` にコンボ数を渡すよう変更）、③**演出 ON/OFF**（設定シートの「💫 演出アニメーション」、`LEAP_MOTION_V1`。未設定は OS の `prefers-reduced-motion` に連動し、OFF 時は `html.leap-motion-off` で CSS アニメーションも停止）を実装。`assets/css/app.css` に motion-off / reduced-motion の停止ルール、`sw.js` の `ASSETS` に `js/effects.js` を追加。単体テスト `tests/effects.test.js`（7グループ）を追加。計画書の ⑧ を実装済みに更新。旧版で削除済みのコンボ背景明滅・発光は再導入していない。`APP_VER=leap-v69-motion-fx` / `CACHE=leap-v92`。|
 | 2026-12-01 | 📜 **古文単語 189〜293 追加（4章の残り100語 + 5章13語）**。`kobun/kobun_words_data.js` に ID 10189〜10293 の105語を追加（part 104=4章 No.189〜280・part 105=5章 No.281〜293）。`kobun/kobun_details_data.js` を再生成（293語・例文639件、うち例文クイズ対象607件。No.254 は原本のページ欠損で例文なし）。`js/core.js` のサブ説明文を「1〜5章293語」に更新。4章が完成し、5章も一部が COMING SOON から解放される。`APP_VER=leap-v68-kobun293` / `CACHE=leap-v91`。|
 | 2026-11-30 | 🎨 **古文まとめ・付録をLEAPの参考資料タブと同じ構成に整形**。`js/ui-stats-dict.js`: `KOBUN_REFERENCE_TEXT` の生テキスト表示をやめ、`parseKobunReferenceText`（`------`/`【章見出し】`区切りで章に分割）、`kobunRefChapterHtml`（`■`＝節カード、`★`＝注釈、`【】`＝小見出し）、`kobunRefQuestionHtml`（`□N` の設問・選択肢・解答・訳を1枚のカードに集約）、`kobunRefTermHtml`（`1. [語]（読み）：訳` を見出し＋読みバッジの行に）、`kobunRefInline`（`[ ]` の赤字をピンク強調）を追加。`renderKobunReference` / `setKobunReferenceTab` で章タブ（17章）を描画。`index.html`: `kobun-reference-pre` を `kobun-reference-tabs` ＋ `kobun-reference-content` に置換。データ（`kobun/kobun_reference_data.js`）は変更なし。`APP_VER=leap-v67-kobun-reference-layout` / `CACHE=leap-v90`。|
 | 2026-11-30 | 🐛 **古文辞典の「古文まとめ」ボタンで画面が真っ白になる不具合を修正**。`js/core.js` の `SCREENS` に `screen-kobun-reference` が入っておらず、`navigate()` が全画面を `hidden` にしたまま対象を表示できていなかった。`SCREENS` に追加。`index.html` の `COMMUNITY_SCREEN_LABELS` に「古文まとめ」を追加（意見箱の送信元ラベル）。`APP_VER=leap-v66-kobun-reference-fix` / `CACHE=leap-v89`。|| 2026-11-30 | 📝 **例文クイズの複数例文表示・古文まとめ画面追加**。`js/quiz-engine.js`: `getContextData` に `allExamples` を追加、`renderContextExamples` 関数を新設し複数例文を丸番号付きで描画（LEAP・古文共通）。`revealContextAnswer`/`renderQuestion` を `renderContextExamples` 利用に統一。`index.html`: `quiz-context-sentence` を `quiz-context-examples`＋`quiz-context-ja-wrap` に変更、`screen-kobun-reference` 追加、辞典の語源ボタンを `openDictReference()` に変更。`js/ui-stats-dict.js`: `openDictReference`/`openKobunReference` を追加。`js/core.js`: `applySubject` でボタンラベル切り替え。`kobun/kobun_reference_data.js` 新規追加（古文まとめ・付録テキスト）。`APP_VER=leap-v65-multi-example` / `CACHE=leap-v88`。|

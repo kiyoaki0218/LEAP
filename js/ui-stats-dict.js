@@ -496,6 +496,8 @@
         saveUserData();
       }
       if (newly.length) notifyAchievements(newly);
+      // 演出（⑧）: 新しい実績を解除したときだけ紙吹雪で祝う
+      if (newly.length && typeof launchConfetti === "function") launchConfetti({ count: 60, duration: 1400 });
       newTitles.forEach(t => showToast(`🏷️ 実績称号「${composeTitle(userData.prefix, t.name)}」を獲得！`));
       newAvatars.forEach(a => showToast(`🎭 アバター「${a.name}」を解放！`));
     }
