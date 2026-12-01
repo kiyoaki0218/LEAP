@@ -20,7 +20,7 @@
 - **何か**: 大学受験英単語帳「LEAP」の 4択クイズ × ゲーム要素の学習 PWA。加えて「裏世界」ゾーンで古文単語クイズも遊べる。
 - **構成**: ビルド不要の**静的サイト**。`index.html` に HTML（マークアップ）とアプリ本体のインライン JS を持ち、基盤 JS は `js/core.js`、全国一斉模試は `js/mock-exam.js`、クラウド同期・フレンドは `js/cloud-sync.js`、出題エンジン（範囲選択・採点・タイマー・到達度テスト・デイリーチャレンジ）は `js/quiz-engine.js`、辞典・実績・ショップは `js/ui-stats-dict.js`、アプリ固有 CSS は `assets/css/app.css`（いずれも外部ファイル）、データは `*_data.js` の JS 定数。
 - **バックエンドは任意**: 基本は **localStorage** のみでオフライン動作。`supabase_config.js` に URL / anon key を設定すると **Supabase**（Auth / Postgres / RLS）によるクラウド同期・相互フレンド・お知らせ・意見箱が有効になる。未設定なら従来どおりローカルのみで正常動作する（お知らせは非表示、意見箱は文面コピーのみ）。
-- **収録**: 英単語 2,300 語（Part 1〜5）／例文・単語詳細 2,300 語分・例文クイズ 2,000 語分／参考資料 5 章／接辞 32 グループ・132 語根／古文単語 188 語（3 章まで）・古文詳細 188 語分（例文 448 件）。
+- **収録**: 英単語 2,300 語（Part 1〜5）／例文・単語詳細 2,300 語分・例文クイズ 2,000 語分／参考資料 5 章／接辞 32 グループ・132 語根／古文単語 293 語（5 章・5 章は一部）・古文詳細 293 語分（例文 639 件）。
 - **主な遊び**: 通常4択・例文穴埋め・リスニング4択・スペル入力・60秒スプリント・サドンデス、到達度テスト（50問・25分・S〜D判定）、**全国一斉模試（日時指定の時間割制・ハイブリッド偏差値・志望校判定）**、デイリーチャレンジ、忘却曲線の苦手復習、学習カレンダー/Part別マスター率の振り返り、コイン/EXP/レベル、称号・フレーム・アバター、実績 115 種（進捗バー・「あと少しで解除」付き）、共有URL（挑戦状）、任意ログインによるクラウド同期・相互フレンドの詳細ステータス閲覧。運営向けに **お知らせ**（ホーム表示）と **意見箱**（匿名可）、管理者用の `admin.html`（模試管理・新規模試作成・過去成績集約・お知らせ CRUD・意見トリアージ）を持つ。
 - **ホスティング**: 静的ホスティング（Vercel 想定。`vercel.json` なし、`.vercel/` は gitignore）。
 - **主要ファイル**: `index.html`（アプリ本体）、`js/core.js`（称号・ゾーン・画面遷移の基盤）、`js/mock-exam.js`（全国一斉模試）、`js/cloud-sync.js`（Supabase 認証・クラウド同期・フレンド）、`js/quiz-engine.js`（出題エンジン・到達度テスト・タイマー）、`js/quiz-resume.js`（つづきからの保存データ）、`js/cloud-merge.js`（苦手単語・克服記録のクラウド統合）、`tests/`（`resume` / `cloud-merge` の単体テスト）、`js/ui-stats-dict.js`（辞典・単語詳細・参考資料・実績・ショップ）、`js/classic-mode.js`（初期版UI＝クラシック表示モード）、`assets/css/app.css`（アプリ固有 CSS）、`admin.html` ＋ `js/admin.js`（管理者ダッシュボード）、`supabase_config.js`（Supabase 公開設定の共有）、`words_data.js`、`examples_data.js`、`reference_data.js`、`affix_data.js`、`mock_schools_data.js`（模試の志望校マスタ）、`difficulty_data.js`（Part別の難易度）、`updates_data.js`（アプリ内の更新履歴）、`kobun/kobun_words_data.js`、`kobun/kobun_details_data.js`、`sw.js`、`manifest.json`、`supabase/schema.sql`（DB/RLS・模試集計RPC・意見箱RPC）、`supabase/admin_roles.sql`（管理者の一覧・付与・解除RPC）、`supabase/migration_mock_public.sql`（模試の公開スケジュールRPC）、`LEAP単語データ/`・`古文単語データ/`（元データ）、`patches/`（データ生成・一括改修スクリプト）。
@@ -52,12 +52,12 @@
 | key | 表示名 | 内容 | Part 定義 |
 |---|---|---|---|
 | `leap` | LEAP 英単語（表の世界） | 英単語 2,300 語 | Part 1〜5（ID 1〜2300） |
-| `kobun` | 🌌 裏世界（古文単語） | 古文単語 188 語（1〜3章・4章一部） | Part 101〜105（ID 10001〜10330・うち104後半〜105は枠のみ） |
+| `kobun` | 🌌 裏世界（古文単語） | 古文単語 293 語（1〜5章・5章は No.281〜293 のみ） | Part 101〜105（ID 10001〜10330・うち No.294〜330 は枠のみ） |
 
 - ゾーンはホーム画面上部のトグルで切替。選択は `LEAP_SUBJECT_V1` に保存。
 - **進捗データは共通の `userData` に入るが、単語 ID 空間を分けている**（英単語 1〜2300 / 古文 10001〜）ため、学習履歴・苦手・辞典・実績が混ざらない。
 - 古文ゾーンで使える出題スタイルは「通常4択」と「📝 例文（古典の例文の空所補充）」の2つ。読み上げは日本語（`ja-JP`）。
-- 古文の追加構想・設計メモは `docs/古文単語330_追加構想.md`（5章330語構想。現状は3章まで188語を実装済み）。
+- 古文の追加構想・設計メモは `docs/古文単語330_追加構想.md`（5章330語構想。現状は No.1〜293 の293語を実装済み）。
 
 ---
 
@@ -226,13 +226,13 @@ const KOBUN_PARTS = [
 ];
 ```
 
-- 収録: **150 語**（ID 10001〜10150）。`num` は冊子の通し番号。
-- ID ルール: `id = 10000 + 冊内番号`。Part は章に対応（現状 101=50語、102=100語）。
-- **5章すべてを `KOBUN_PARTS` に定義済み**。データが未投入の 104後半〜105 章は、出題範囲画面で `isPartAvailable()` が ID 範囲から自動判定し、ロックされたカードに「COMING SOON／今後追加予定」を出す（章の枠だけ先に見せる）。
+- 収録: **293 語**（ID 10001〜10293）。`num` は冊子の通し番号。
+- ID ルール: `id = 10000 + 冊内番号`。Part は章に対応（101=50語、102=100語、103=30語、104=100語、105=13語）。
+- **5章すべてを `KOBUN_PARTS` に定義済み**。データが未投入の 105章の残り（No.294〜330）は、出題範囲画面で `isPartAvailable()` が ID 範囲から自動判定し、ロックされたカードに「COMING SOON／今後追加予定」を出す（章の枠だけ先に見せる）。
 - 範囲表記は `numStart` / `numEnd`（冊内番号）を使う。未定義でも `id - 10000` で補完する。
 - 目標構成は `docs/古文単語330_追加構想.md` の 5章330語（103=敬語30語、104=入試重要100語、105=入試攻略50語）。
 - **詳細データ**: `kobun/kobun_details_data.js` の `KOBUN_WORD_DETAILS`（`id` キー）。見出し漢字・活用/品詞・重要度（★1〜3）・コアイメージ・語義（`important` 付き）・解説/入試/関連（`notes[{label,text}]`）・例文（原文・現代語訳・出典・補足・`prompt`/`answer`）を持つ。`js/core.js` の読み込み時に各語の `detail` と `pos` へ紐づける。
-- 例文は 150 語すべてに計 354 件。うち見出し語の訳に対応し空所を作れる 326 件を例文クイズに使い、関連語の例文や `【…】` の無い例文は辞典表示のみ（かたち等の 149 語が出題対象）。原文の `【…】` が空所・強調の対象。
+- 例文は 293 語中 292 語に計 639 件（No.254 は原本のページ欠損で例文なし）。うち見出し語の訳に対応し空所を作れる 607 件を例文クイズに使い、関連語の例文や `【…】` の無い例文は辞典表示のみ（291 語が出題対象）。原文の `【…】` が空所・強調の対象。
 - 元データは `古文単語データ/*.txt`（Drive の「古文単語データ」9ファイル）。`node patches/build_kobun_details.js` で再生成する（生成物は手編集しない）。
 - `kobun/kobun_config.js` と `kobun/kobun_loader.js` は**未使用の足場**（`KOBUN_CONFIG.enabled = false`、`index.html` から読み込んでいない）。実装済みの統合は `index.html` 内の `SUBJECTS` / `applySubject()` 側。
 
@@ -969,8 +969,8 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 ├── difficulty_data.js         LEAP_DIFFICULTY（Part 別の難易度 b・個別上書き）
 ├── updates_data.js            LEAP_UPDATES（アプリ内「アップデート情報」の履歴）
 ├── kobun/
-│   ├── kobun_words_data.js    KOBUN_WORDS_DATA（188語）+ KOBUN_PARTS
-│   ├── kobun_details_data.js  KOBUN_WORD_DETAILS（150語・例文354件。build_kobun_details.js の生成物）
+│   ├── kobun_words_data.js    KOBUN_WORDS_DATA（293語）+ KOBUN_PARTS
+│   ├── kobun_details_data.js  KOBUN_WORD_DETAILS（293語・例文639件。build_kobun_details.js の生成物）
 │   ├── kobun_config.js        未使用の設定足場（enabled=false）
 │   └── kobun_loader.js        未使用の統合ヘルパー（window.KOBUN）
 ├── tests/
@@ -983,7 +983,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 ├── LEAP単語データ/
 │   ├── 001_101.txt … 2001_2300.txt   元テキスト（語義・IPA・コラム）
 ├── 古文単語データ/
-│   ├── 001_015.txt … 126_150.txt     元テキスト（見出し・訳語・解説・入試・関連・例文）
+│   ├── 001_015.txt … 261_293.txt     元テキスト（見出し・訳語・解説・入試・関連・例文）
 │   ├── code_artifact.txt             参考資料の元テキスト
 │   └── words.json                    英単語 JSON
 ├── supabase/
@@ -1054,7 +1054,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 - 設定シート（`settings-modal`）の「データ」欄に **JSON エクスポート／インポート**を追加。`LEAP_` で始まる保存キーだけを `{ app: "LEAP_QUIZ_BACKUP", appVer, exportedAt, keys }` 形式で書き出し、復元は `showConfirm` の確認後に同じキーだけを上書きして再読み込みする（Supabase の認証トークンは対象外）。
 - 設定シートの「🔧 詳細・診断情報」（`details#system-diag`）は、アプリ版、localStorage のキー数と使用量、クラウド接続・同期状態、対象ゾーンの収録語数、Part 別語数、SW キャッシュ名を表示する（`renderSystemDiagnostics`、開いたときに再計算）。
 - **例文クイズは ID 1〜2000 のみ**（2001〜2300 は語義4択のみ）。
-- **古文は 150 語（2章）まで**。330 語構想の 3〜5 章はデータ未投入で、出題範囲に「COMING SOON／今後追加予定」の枠のみ表示（選択不可）。
+- **古文は 293 語（1〜5章、No.294〜330 は未投入）**。330 語構想の残りはデータ未投入で、出題範囲に「COMING SOON／今後追加予定」の枠のみ表示（選択不可）。
 - **古文の例文は元テキスト由来**で、OCR 崩れに由来する欠損・表記ゆれが一部残る（各ファイル冒頭の「OCR判読不能・要確認ログ」に一覧あり）。例文の空所は原文の `【…】` に依存するため、`【】` が無い例文は `answer` が空になりクイズ対象外になる（該当語は語義→古語の出題にフォールバック）。
 - `kobun/kobun_config.js` / `kobun_loader.js` は未使用。設定を変えても現行 `index.html` には影響しない。
 - **リーダー（`screen-reader`）は UI 入口なし**。コードは残存。
@@ -1081,6 +1081,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-01 | 📜 **古文単語 189〜293 追加（4章の残り100語 + 5章13語）**。`kobun/kobun_words_data.js` に ID 10189〜10293 の105語を追加（part 104=4章 No.189〜280・part 105=5章 No.281〜293）。`kobun/kobun_details_data.js` を再生成（293語・例文639件、うち例文クイズ対象607件。No.254 は原本のページ欠損で例文なし）。`js/core.js` のサブ説明文を「1〜5章293語」に更新。4章が完成し、5章も一部が COMING SOON から解放される。`APP_VER=leap-v66-kobun293` / `CACHE=leap-v89`。|
 | 2026-11-30 | 📝 **例文クイズの複数例文表示・古文まとめ画面追加**。`js/quiz-engine.js`: `getContextData` に `allExamples` を追加、`renderContextExamples` 関数を新設し複数例文を丸番号付きで描画（LEAP・古文共通）。`revealContextAnswer`/`renderQuestion` を `renderContextExamples` 利用に統一。`index.html`: `quiz-context-sentence` を `quiz-context-examples`＋`quiz-context-ja-wrap` に変更、`screen-kobun-reference` 追加、辞典の語源ボタンを `openDictReference()` に変更。`js/ui-stats-dict.js`: `openDictReference`/`openKobunReference` を追加。`js/core.js`: `applySubject` でボタンラベル切り替え。`kobun/kobun_reference_data.js` 新規追加（古文まとめ・付録テキスト）。`APP_VER=leap-v65-multi-example` / `CACHE=leap-v88`。|
 | 2026-11-30 | 📜 **古文単語 151〜188 追加（3章・最重要敬語30語 + 4章一部8語）**。`kobun/kobun_words_data.js` に ID 10151〜10188 の38語を追加（part 103=3章・part 104=4章）。`kobun/kobun_details_data.js` を再生成（188語・例文448件）。`patches/build_kobun_details.js` の最大語数を動的化。`js/core.js` のサブ説明文を「1〜3章188語」に更新。3章・4章の COMING SOON が自動解除される。`ROADMAP_FEATURE_EXPANSION.md` に `FRIEND_FEATURES_PLAN.md` を統合し後者を削除。`docs/鉄則.md` を追加。`APP_VER=leap-v64-kobun188` / `CACHE=leap-v87`。|
 | 2026-11-29 | 👥 **フレンド機能拡張 Phase 0（比較・平均・学習中ステータス）**。`js/cloud-sync.js` に R5（フレンド平均との比較サマリカード）、S2（学習中ステータス＝最終同期の相対表示）、A1（レーダーチャート比較）、A3（直近7日の学習カレンダー比較）を追加。フレンド一覧に「あなた vs フレンド平均」カード、フレンド詳細モーダルに比較セクション（Canvas レーダー＋7日棒グラフ）を表示。詳細ログ非公開時はロック表示。総合計画書 `FRIEND_FEATURES_PLAN.md` を追加。`APP_VER=leap-v63-friend-compare` / `CACHE=leap-v86`。|
