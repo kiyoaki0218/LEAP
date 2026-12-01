@@ -81,6 +81,49 @@ test("buildRanking: 今週0件でも並べられ、壊れた入力でも落ち�
   assert.strictEqual(single[0].value, 0);
 });
 
+// ===== 月間（R6: 月間MVP） =====
+test("monthStart: その月の1日を返す", () => {
+  assert.strictEqual(W.monthStart("2026-12-01"), "2026-12-01");
+  assert.strictEqual(W.monthStart("2026-12-31"), "2026-12-01");
+  assert.strictEqual(W.monthStart("2026-01-15"), "2026-01-01");
+  assert.strictEqual(W.monthStart(""), "");
+});
+
+test("monthKey: 称賛の月キーを返す", () => {
+  assert.strictEqual(W.monthKey("2026-12-01"), "2026-12");
+  assert.strictEqual(W.monthKey(""), "");
+});
+
+test("monthlyStats: 今月ぶんだけ expLog を合計する", () => {
+  const data = { expLog: { "2026-11-30": 500, "2026-12-01": 120, "2026-12-02": 80 } };
+  const s = W.monthlyStats(data, "2026-12-02");
+  assert.strictEqual(s.monthStart, "2026-12-01");
+  assert.strictEqual(s.exp, 200);
+  assert.strictEqual(s.correct, 20);
+  assert.strictEqual(s.days, 2);
+});
+
+test("buildRanking: { period: 'month' } で月間の順位を出す", () => {
+  const entries = [
+    { id: "self", name: "あなた", data: { expLog: { "2026-12-01": 100, "2026-11-20": 900 } }, isSelf: true },
+    { id: "a", name: "あさん", data: { expLog: { "2026-12-01": 50, "2026-11-30": 700 } } }
+  ];
+  const month = W.buildRanking(entries, "exp", { period: "month", today: "2026-12-01" });
+  assert.deepStrictEqual(month.map(r => r.id), ["self", "a"]);
+  assert.deepStrictEqual(month.map(r => r.value), [100, 50]);
+  // 同じデータでも「今週」は 11/30〜12/1 なので a が 750 で1位になる
+  const week = W.buildRanking(entries, "exp", "2026-12-01");
+  assert.deepStrictEqual(week.map(r => r.id), ["a", "self"]);
+  assert.deepStrictEqual(week.map(r => r.value), [750, 100]);
+});
+
+test("topEntry: 1位が0ならMVPなし", () => {
+  assert.strictEqual(W.topEntry([]), null);
+  assert.strictEqual(W.topEntry([{ value: 0, name: "あなた" }]), null);
+  const top = W.topEntry([{ value: 120, name: "あさん", rank: 1 }, { value: 30, name: "あなた", rank: 2 }]);
+  assert.strictEqual(top.name, "あさん");
+});
+
 test("medal: 1〜3位はメダル、4位以降は数字", () => {
   assert.deepStrictEqual([1, 2, 3, 4, 10].map(W.medal), ["🥇", "🥈", "🥉", "4", "10"]);
 });

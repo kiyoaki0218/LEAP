@@ -1,14 +1,18 @@
 /* ============================================================
-   フレンド内の週間ランキング（EXP / 正解数）の純粋ロジック
+   フレンド内の期間ランキング（今週 / 今月）の純粋ロジック
    ------------------------------------------------------------
    DOM に触らないので、ブラウザからも Node のテストからも使える。
-   週は月曜はじまり。日別の獲得EXP（userData.expLog）を合計し、
-   正解数は「1問正解 = 10 EXP」で換算する（EXPは正解時のみ加算）。
+   週は月曜はじまり、月は1日はじまり。日別の獲得EXP（userData.expLog）
+   を合計し、正解数は「1問正解 = 10 EXP」で換算する（EXPは正解時のみ加算）。
    ============================================================ */
 (function (root) {
   const METRICS = [
     { key: "exp", label: "EXP", unit: "EXP" },
     { key: "correct", label: "正解数", unit: "問" }
+  ];
+  const PERIODS = [
+    { key: "week", label: "今週" },
+    { key: "month", label: "今月" }
   ];
   const EXP_PER_CORRECT = 10;
 
@@ -34,6 +38,20 @@
     return dateString(base);
   }
 
+  // 月の開始日（1日）を "YYYY-MM-DD" で返す
+  function monthStart(value) {
+    const base = (value instanceof Date) ? new Date(value.getTime()) : parseDate(value);
+    if (!base) return "";
+    return dateString(new Date(base.getFullYear(), base.getMonth(), 1));
+  }
+
+  // 月キー "YYYY-MM"（称賛の重複防止に使う）
+  function monthKey(value) {
+    const d = parseDate(value) || ((value instanceof Date) ? value : null);
+    if (!d) return "";
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1);
+  }
+
   // start 〜 end（両端を含む）の日付文字列の配列
   function datesBetween(startStr, endStr) {
     const start = parseDate(startStr);
@@ -49,13 +67,26 @@
     return out;
   }
 
-  // 1人分の今週の成績。expLog は日別に獲得EXPを積む
-  function weeklyStats(data, todayStr) {
+  // period を { from, to } に解決する
+  //   "YYYY-MM-DD"（今日＝今週） / { period: "week"|"month", today } / { from, to }
+  function resolveRange(period) {
+    if (typeof period === "string") {
+      return { from: weekStart(period), to: period };
+    }
+    const p = (period && typeof period === "object") ? period : {};
+    const today = String(p.today || "");
+    if (p.from && p.to) return { from: String(p.from), to: String(p.to) };
+    if (p.period === "month" && today) return { from: monthStart(today), to: today };
+    if (today) return { from: weekStart(today), to: today };
+    return { from: "", to: "" };
+  }
+
+  // 1人分の期間成績。expLog は日別に獲得EXPを積む
+  function periodStats(data, period) {
     const d = (data && typeof data === "object") ? data : {};
-    const start = weekStart(todayStr);
-    const end = parseDate(todayStr) ? dateString(parseDate(todayStr)) : "";
-    if (!start || !end) return { weekStart: "", exp: 0, correct: 0, days: 0 };
-    const dates = datesBetween(start, end);
+    const range = resolveRange(period);
+    const dates = datesBetween(range.from, range.to);
+    if (!dates.length) return { from: "", to: "", exp: 0, correct: 0, days: 0 };
     const expLog = (d.expLog && typeof d.expLog === "object") ? d.expLog : {};
     let exp = 0;
     dates.forEach((k) => {
@@ -63,19 +94,36 @@
       if (isFinite(v) && v > 0) exp += v;
     });
     return {
-      weekStart: start,
+      from: range.from,
+      to: range.to,
       exp: exp,
       correct: Math.round(exp / EXP_PER_CORRECT),
       days: dates.length
     };
   }
 
+  // 今週ぶん（後方互換の入口）
+  function weeklyStats(data, todayStr) {
+    return weekStats(data, todayStr);
+  }
+
+  function weekStats(data, todayStr) {
+    const s = periodStats(data, { period: "week", today: todayStr });
+    return { weekStart: s.from, exp: s.exp, correct: s.correct, days: s.days };
+  }
+
+  function monthlyStats(data, todayStr) {
+    const s = periodStats(data, { period: "month", today: todayStr });
+    return { monthStart: s.from, exp: s.exp, correct: s.correct, days: s.days };
+  }
+
   // entries: [{ id, name, data, isSelf }] を metric（exp / correct）で並べる。同値は同順位
-  function buildRanking(entries, metric, todayStr) {
+  // period は "YYYY-MM-DD"（今週）/ { period: "week"|"month", today } / { from, to }
+  function buildRanking(entries, metric, period) {
     const key = (metric === "correct") ? "correct" : "exp";
     const rows = (Array.isArray(entries) ? entries : []).map((e) => {
       const src = (e && typeof e === "object") ? e : {};
-      const s = weeklyStats(src.data, todayStr);
+      const s = periodStats(src.data, period);
       return {
         id: String(src.id || ""),
         name: String(src.name || ""),
@@ -98,6 +146,14 @@
     return rows;
   }
 
+  // 期間の1位（0 のときは MVP なし）
+  function topEntry(rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    if (!list.length) return null;
+    if (!(list[0].value > 0)) return null;
+    return list[0];
+  }
+
   function medal(rank) {
     if (rank === 1) return "🥇";
     if (rank === 2) return "🥈";
@@ -107,11 +163,18 @@
 
   root.LeapWeeklyRanking = {
     METRICS: METRICS,
+    PERIODS: PERIODS,
     EXP_PER_CORRECT: EXP_PER_CORRECT,
     weekStart: weekStart,
+    monthStart: monthStart,
+    monthKey: monthKey,
     datesBetween: datesBetween,
+    resolveRange: resolveRange,
+    periodStats: periodStats,
     weeklyStats: weeklyStats,
+    monthlyStats: monthlyStats,
     buildRanking: buildRanking,
+    topEntry: topEntry,
     medal: medal
   };
 })(typeof window !== "undefined" ? window : globalThis);

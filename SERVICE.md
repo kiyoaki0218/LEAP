@@ -580,11 +580,13 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 - **記録の仕組み**: `bumpDailyLog()` がクイズの1問解答ごと（正誤共通）に `dailyLog[today]` を +1 する。400日を超えた古い記録は削除。
 - 端末間の統合では同じ日付の解答数を**大きい方（max）**で採用する（合算による二重計上を避けるため）。
 
-### 7.6 フレンド内の週間ランキング（R1）
+### 7.6 フレンド内の期間ランキング（今週・今月）と月間MVP（R1・R6）
 
-- フレンド画面（`screen-friends`）の「🏆 順位」タブ。**今週（月曜はじまり〜今日）**の獲得EXPと正解数でフレンド内の順位を出す。DBスキーマの変更は不要で、同期済みの `user_progress.user_data`（＋ローカルの `userData`）から集計する。
-- 集計は `js/weekly-ranking.js`（`LeapWeeklyRanking`）の純粋ロジック。`userData.expLog`（日別の獲得EXP）を週の範囲で合計し、正解数は「1問正解 = 10 EXP」で換算する（EXPは正解時のみ `grantCorrectAnswerReward()` で加算される）。
-- 指標は「EXP / 正解数」のタブで切替（`switchRankingMetric()` → `renderFriendsRanking()`）。同値は同順位、自分は青枠＋「あなた」表示、1〜3位はメダル。
+- フレンド画面（`screen-friends`）の「🏆 順位」タブ。**今週（月曜はじまり〜今日）**と**今月（1日〜今日）**の獲得EXP・正解数でフレンド内の順位を出す。ランキング自体は DB スキーマの変更なしで、同期済みの `user_progress.user_data`（＋ローカルの `userData`）から集計する。
+- 集計は `js/weekly-ranking.js`（`LeapWeeklyRanking`）の純粋ロジック。`userData.expLog`（日別の獲得EXP）を期間の範囲で合計し、正解数は「1問正解 = 10 EXP」で換算する（EXPは正解時のみ `grantCorrectAnswerReward()` で加算される）。`weekStart` / `monthStart` / `resolveRange` / `periodStats` / `buildRanking` / `topEntry` などを公開。
+- 期間は「今週 / 今月」のタブ（`switchRankingPeriod()`）、指標は「EXP / 正解数」のタブ（`switchRankingMetric()`）で切替。同値は同順位、自分は青枠＋「あなた」表示、1〜3位はメダル。
+- **月間MVP（R6）**: 「今月」表示のとき、1位（0より大きい場合）をパネル上部に「👑 今月のMVP」として表示する（`LeapWeeklyRanking.topEntry`）。
+- **称賛（R6）**: MVP と各フレンド行に「👏 称賛」ボタン。`supabase/migration_friend_praises.sql` の `friend_praises`（`from_id` / `to_id` / `month` で一意）に1人1回/月で保存する（`praiseFriend()`）。送信済みは `loadPraises()` の結果を `cloudState.myPraises` に持ち、ボタンを出さない。**SQL未適用の環境ではエラーを握りつぶしてボタンを出さない**（ランキング・MVP表示はそのまま動く）。
 - 未ログイン時は自分の成績のみ＋ログイン導線、フレンド0人時は「フレンドを追加すると順位が出ます」。
 - `expLog` は最大120日分を残して古い順に削除。端末間の統合は同じ日付の**大きい方（max）**（`dailyLog` と同じ方針で二重計上を避ける）。
 
@@ -793,6 +795,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 | `profiles` | `id`(auth.users FK), `friend_code` unique, `display_name`, `equipped_avatar/frame`, `prefix/suffix`, `quick_stats` jsonb, `updated_at` | 認証済みは SELECT 可。INSERT/UPDATE/DELETE は本人のみ |
 | `friendships` | `id`, `requester_id`, `addressee_id`, `status` (pending/accepted), 日時 | 当事者のみ SELECT/DELETE。INSERT は requester 本人。UPDATE（承認）は addressee のみ |
 | `user_progress` | `user_id` PK, `user_data` jsonb, `achievements` jsonb, `share_detailed_logs`, `client_updated_at`, `updated_at` | 書き込みは本人のみ。SELECT は本人または `accepted` フレンド |
+| `friend_praises` | `id`, `from_id`, `to_id`, `month`（`YYYY-MM`）, `created_at`。`(from_id, to_id, month)` で一意 | SELECT は当事者（送信者・受信者）のみ。INSERT は本人が承認済みフレンドへ送る場合のみ。UPDATE/DELETE は不可（`supabase/migration_friend_praises.sql`） |
 | `mock_exams` | `id`, `title`, `subject` (leap/kobun), `range_label`, `question_ids` int[], `expected_rates` float8[], `start_at`, `end_at`, `duration_sec` (既定1500), `created_at` | 認証済みは SELECT 可（開催回マスタ）。未ログインへは公開 RPC `get_mock_exam_schedule()` 経由で開催日時・問題数のみ公開 |
 | `mock_exam_entries` | `id`, `exam_id`, `user_id`, `choices` jsonb（第1〜第5志望）, `updated_at`。`(exam_id,user_id)` unique | 本人のみ SELECT / INSERT / UPDATE / DELETE |
 | `mock_exam_results` | `id`, `exam_id`, `user_id`, `score`, `total`, `elapsed_sec`, `answers` jsonb, `is_late`, `submitted_at`。`(exam_id,user_id)` unique | 本人のみ INSERT / SELECT（UPDATE/DELETE 不可） |
@@ -1104,6 +1107,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-01 | 👑 **月間MVP・称賛（計画書 Phase 1 の R6）**。ランキングに「今週 / 今月」の期間タブを追加し（`js/weekly-ranking.js` に `monthStart` / `resolveRange` / `periodStats` / `monthlyStats` / `topEntry` を追加）、「今月」表示では1位を「👑 今月のMVP」としてパネル上部に表示する。MVPと各フレンド行に「👏 称賛」ボタンを追加し、`friend_praises`（`from_id` / `to_id` / `month` で一意、送信者と承認済みフレンドのみ書けるRLS）に1人1回/月で保存する（`praiseFriend()` / `loadPraises()`）。**SQL未適用の環境ではボタンを出さず、ランキングとMVP表示はそのまま動く**。移行SQLは `supabase/migration_friend_praises.sql`（何度実行しても安全）。テストは `tests/weekly-ranking.test.js` に月間・MVPの5グループを追加。`APP_VER=leap-v73-monthly-mvp` / `CACHE=leap-v96`。|
 | 2026-12-01 | 🏆 **フレンド内の週間ランキング（計画書 Phase 1 の R1）**。フレンド画面の「🏆 順位」タブで、今週（月曜はじまり〜今日）の獲得EXP・正解数をフレンド内で並べる。DBスキーマ変更なしで、同期済み `user_progress.user_data` から集計する。純粋ロジックは `js/weekly-ranking.js`（`weekStart` / `weeklyStats` / `buildRanking` / `medal`）。日別の獲得EXPを `userData.expLog` に記録し（`grantCorrectAnswerReward()`、最大120日分）、正解数は「1問正解=10 EXP」で換算。指標は「EXP / 正解数」で切替、同値は同順位、自分は青枠＋「あなた」。未ログインは自分のみ＋ログイン導線、フレンド0人は追加導線。クラウド統合は `expLog` を日付ごとの max でマージ。テスト `tests/weekly-ranking.test.js`（7グループ）。`APP_VER=leap-v72-weekly-ranking` / `CACHE=leap-v95`。|
 | 2026-12-01 | 🧠 **忘却曲線をSM-2に刷新（計画書 Phase 1 の ③）**。`js/sm2.js` を新規追加（`qualityFromAnswer` / `efAfter` / `review` / `isGraduated` / `fromStage`）。固定ステージ（1→3→7→14日）をやめ、正答までの時間（1.5秒未満=5 / 3秒未満=4 / それ以上=3、誤答=0）から EF（初期2.5・下限1.3）と次回間隔（`I1=1`・`I2=3`・`In=round(I(n-1)×EF')`）を計算する。`userData.sm2Data` に語ごとの状態を保存し、旧 `stage` だけのデータは `fromStage()` で移行。卒業条件は「次回間隔20日以上」（旧ステージ4クリアと同じ回数目安）。`js/cloud-sync.js` のクラウド統合に `LeapCloudMerge.mergeSM2` を追加し、苦手一覧に「間隔 n日」バッジを追加。テスト `tests/sm2.test.js`（9グループ）＋ `tests/cloud-merge.test.js` に3ケース追加。`APP_VER=leap-v71-sm2` / `CACHE=leap-v94`。|
 | 2026-12-01 | 👥 **フレンドタブのハブ化（計画書 Phase 0 の 0）**。新画面 `screen-friends` を追加し、`screen-social` は「アカウント・同期・公開範囲」専用に縮小（設定パネルは常時表示）。ハブは自分のカード（フレーム・アバター・称号・Lv・連続学習・フレンドコード＋コピー／招待／更新）、通知バッジ（申請＋未読共有）、5タブ（👥フレンド／📨申請／📥共有／🏆順位・⚔️対戦は準備中表示）。未ログイン時はローカルプレビュー（称号・Lv・連続日数・コイン）とログイン導線を表示。`js/cloud-sync.js` に `openFriends()` / `renderFriendsHub()` / `FRIENDS_TABS` を追加、`renderSocial()` を2画面対応に、`switchSocialTab()` をフレンド用タブ（friends/requests/shares/ranking/battles）に限定。招待リンク（`?friend=`）・共有導線はフレンド画面へ直接遷移。`js/core.js` の `SCREENS` とホームのメニュータイルに「👥 フレンド」を追加。`APP_VER=leap-v70-friends-hub` / `CACHE=leap-v93`。|

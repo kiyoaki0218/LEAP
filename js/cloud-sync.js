@@ -50,6 +50,9 @@
       lastSyncedAt: "",
       socialTab: "friends",
       rankingMetric: "exp",
+      rankingPeriod: "week",
+      praiseReady: false,
+      myPraises: [],
       friends: [],
       incoming: [],
       outgoing: [],
@@ -722,6 +725,7 @@
       profiles.forEach(p => { cloudState.profileMap[p.id] = p; });
       cloudState.progressMap = {};
       progress.forEach(r => { cloudState.progressMap[r.user_id] = r; });
+      await loadPraises();
       const make = (row, otherId) => ({
         id: row.id,
         userId: otherId,
@@ -959,11 +963,34 @@
       };
     }
 
-    // ===== フレンド内の週間ランキング（EXP / 正解数）=====
-    // 今週（月曜〜今日）の expLog を合計して並べる。Week の集計は js/weekly-ranking.js。
+    // ===== フレンド内の期間ランキング（今週 / 今月）=====
+    // 集計は js/weekly-ranking.js。今月表示では1位を「今月のMVP」として称賛できる。
     function switchRankingMetric(metric) {
       cloudState.rankingMetric = metric === "correct" ? "correct" : "exp";
       renderFriendsRanking();
+    }
+
+    function switchRankingPeriod(period) {
+      cloudState.rankingPeriod = period === "month" ? "month" : "week";
+      renderFriendsRanking();
+    }
+
+    function rankingPeriodArg() {
+      const today = (typeof getTodayString === "function") ? getTodayString() : "";
+      return { period: cloudState.rankingPeriod === "month" ? "month" : "week", today: today };
+    }
+
+    // 月間MVPの称賛を送れるか（テーブル未作成ならボタンを出さない）
+    function canPraiseFriend(userId) {
+      if (!cloudState.user || !cloudState.praiseReady) return false;
+      if (!userId || userId === "self") return false;
+      if (!cloudState.friends.some((f) => f.userId === userId)) return false;
+      return cloudState.myPraises.indexOf(userId) < 0;
+    }
+
+    function praiseButtonHtml(userId) {
+      if (!canPraiseFriend(userId)) return "";
+      return `<button type="button" onclick="praiseFriend('${userId}')" class="px-2 py-1 bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-[10px] font-extrabold rounded-lg shrink-0 cursor-pointer">👏 称賛</button>`;
     }
 
     function renderFriendsRanking() {
@@ -972,12 +999,18 @@
       const activeCls = "flex-1 py-2 text-[11px] font-bold rounded-lg bg-white shadow-sm text-slate-900 transition cursor-pointer";
       const idleCls = "flex-1 py-2 text-[11px] font-bold rounded-lg text-slate-500 hover:text-slate-800 transition cursor-pointer";
       const metric = cloudState.rankingMetric === "correct" ? "correct" : "exp";
+      const period = cloudState.rankingPeriod === "month" ? "month" : "week";
       LeapWeeklyRanking.METRICS.forEach((m) => {
         const el = document.getElementById("ranking-metric-" + m.key);
         if (el) el.className = (m.key === metric) ? activeCls : idleCls;
       });
+      LeapWeeklyRanking.PERIODS.forEach((p) => {
+        const el = document.getElementById("ranking-period-" + p.key);
+        if (el) el.className = (p.key === period) ? activeCls : idleCls;
+      });
       const signedIn = !!cloudState.user;
       const today = (typeof getTodayString === "function") ? getTodayString() : "";
+      const periodArg = rankingPeriodArg();
       const ud = (typeof userData !== "undefined" && userData) ? userData : {};
       const selfTitle = (typeof getFullTitle === "function") ? getFullTitle() : "あなた";
       const entries = [{ id: "self", name: selfTitle, data: ud, isSelf: true }];
@@ -991,13 +1024,13 @@
           });
         });
       }
-      const rows = LeapWeeklyRanking.buildRanking(entries, metric, today);
+      const rows = LeapWeeklyRanking.buildRanking(entries, metric, periodArg);
       const unit = metric === "correct" ? "問" : " EXP";
+      const valueOf = (r) => (metric === "correct" ? r.correct : r.exp);
       const selfAvatar = friendAvatarHtml({ equipped_frame: ud.equippedFrame, equipped_avatar: ud.equippedAvatar }, "w-9 h-9");
       wrap.innerHTML = rows.map((r) => {
         const friend = cloudState.friends.find((f) => f.userId === r.id);
         const avatar = r.isSelf ? selfAvatar : friendAvatarHtml(friend && friend.profile, "w-9 h-9");
-        const value = metric === "correct" ? r.correct : r.exp;
         return `<div class="bg-white border ${r.isSelf ? "border-sky-300 ring-1 ring-sky-200" : "border-slate-200"} rounded-2xl px-3 py-2.5 flex items-center gap-2.5 shadow-sm">
           <span class="w-6 text-center text-sm font-extrabold ${r.rank <= 3 ? "" : "text-slate-400"}">${LeapWeeklyRanking.medal(r.rank)}</span>
           ${avatar}
@@ -1005,22 +1038,82 @@
             <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(r.name)}${r.isSelf ? " <span class=\"text-[9px] text-sky-600 font-extrabold\">あなた</span>" : ""}</p>
             <p class="text-[10px] text-slate-400 tabular-nums">${r.exp} EXP ・ ${r.correct}問</p>
           </div>
-          <p class="text-sm font-extrabold text-slate-900 tabular-nums shrink-0">${value}${unit}</p>
+          <p class="text-sm font-extrabold text-slate-900 tabular-nums shrink-0">${valueOf(r)}${unit}</p>
+          ${r.isSelf ? "" : praiseButtonHtml(r.id)}
         </div>`;
       }).join("");
+
+      // 今月のMVP（1位が0のときは出さない）
+      const mvp = document.getElementById("ranking-mvp");
+      if (mvp) {
+        const top = period === "month" ? LeapWeeklyRanking.topEntry(rows) : null;
+        if (top) {
+          const friend = cloudState.friends.find((f) => f.userId === top.id);
+          mvp.innerHTML = `<span class="text-2xl shrink-0">👑</span>
+            ${top.isSelf ? selfAvatar : friendAvatarHtml(friend && friend.profile, "w-9 h-9")}
+            <div class="min-w-0 flex-1">
+              <p class="text-[10px] font-extrabold text-amber-700">今月のMVP</p>
+              <p class="text-xs font-extrabold text-slate-800 truncate">${escapeHtml(top.name)}</p>
+            </div>
+            <p class="text-sm font-extrabold text-amber-700 tabular-nums shrink-0">${valueOf(top)}${unit}</p>
+            ${praiseButtonHtml(top.id)}`;
+          mvp.classList.remove("hidden");
+          mvp.classList.add("flex");
+        } else {
+          mvp.classList.add("hidden");
+          mvp.classList.remove("flex");
+          mvp.innerHTML = "";
+        }
+      }
+
       const label = document.getElementById("ranking-week-label");
       if (label) {
-        const start = LeapWeeklyRanking.weekStart(today);
-        label.textContent = start ? `今週（${start} 〜 ${today}）` : "今週";
+        const range = LeapWeeklyRanking.resolveRange(periodArg);
+        const name = period === "month" ? "今月" : "今週";
+        label.textContent = (range.from && range.to) ? `${name}（${range.from} 〜 ${range.to}）` : name;
       }
       const hint = document.getElementById("ranking-hint");
       if (hint) {
         let text = "";
-        if (!signedIn) text = "ログインすると、フレンドの今週の成績と順位が見られます。（いまは自分の成績のみ）";
-        else if (!cloudState.friends.length) text = "フレンドを追加すると、ここに今週の順位が出ます。";
+        if (!signedIn) text = "ログインすると、フレンドの成績と順位が見られます。（いまは自分の成績のみ）";
+        else if (!cloudState.friends.length) text = "フレンドを追加すると、ここに順位が出ます。";
         hint.textContent = text;
         hint.classList.toggle("hidden", !text);
       }
+    }
+
+    // 称賛の送信済み状況を読み込む。テーブル未作成（SQL未適用）なら静かに無効化する
+    async function loadPraises() {
+      cloudState.praiseReady = false;
+      cloudState.myPraises = [];
+      if (!supabaseClient || !cloudState.user) return;
+      const month = (typeof LeapWeeklyRanking !== "undefined" && typeof getTodayString === "function")
+        ? LeapWeeklyRanking.monthKey(getTodayString())
+        : "";
+      if (!month) return;
+      const { data, error } = await supabaseClient
+        .from("friend_praises")
+        .select("to_id")
+        .eq("from_id", cloudState.user.id)
+        .eq("month", month);
+      if (error) return; // 未適用・権限未設定のときはボタンを出さない
+      cloudState.praiseReady = true;
+      cloudState.myPraises = (data || []).map((r) => r.to_id);
+    }
+
+    async function praiseFriend(userId) {
+      if (!supabaseClient || !cloudState.user) { showToast("ログインすると称賛を送れます"); return; }
+      if (!canPraiseFriend(userId)) return;
+      const month = LeapWeeklyRanking.monthKey((typeof getTodayString === "function") ? getTodayString() : "");
+      const { error } = await supabaseClient.from("friend_praises")
+        .insert({ from_id: cloudState.user.id, to_id: userId, month: month });
+      if (error && error.code !== "23505") {
+        showToast("称賛を送れませんでした");
+        return;
+      }
+      cloudState.myPraises.push(userId);
+      renderFriendsRanking();
+      showToast("👏 称賛を送りました");
     }
 
     function renderFriendList() {

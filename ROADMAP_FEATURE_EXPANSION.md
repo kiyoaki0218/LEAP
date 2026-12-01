@@ -67,7 +67,7 @@ Phase 0 の残り（現在はすべて実装済み。次は Phase 1）：
 |---|---|---|
 | ③ | 忘却曲線アルゴリズム刷新（SM-2） | ✅ 実装済み（`js/sm2.js`・`userData.sm2Data`・`leap-v71-sm2`） |
 | R1 | フレンド内週間ランキング（EXP/正解数） | ✅ 実装済み（`js/weekly-ranking.js`＋`userData.expLog`。スキーマ変更なしで同期済み `user_data` から集計） |
-| R6 | 月間MVP・称賛 | R5の延長・月次集計 |
+| R6 | 月間MVP・称賛 | ✅ 実装済み（今月タブ＋`topEntry`のMVP表示、`friend_praises` への称賛。要SQL適用） |
 | S3 | 相互目標（共同クエスト） | `friend_goals` テーブル |
 | B1 | 非同期1対1対戦 | `friend_battles` テーブル |
 | B4 | 通算戦績・因縁表示 | B1の集計ビュー |
@@ -492,6 +492,7 @@ create table if not exists public.rank_seasons (
 
 | 日付 | 内容 |
 |---|---|
+| 2026-12-01 | Phase 1 の R6（月間MVP・称賛）を実装済みに更新（期間タブ・`topEntry`・`friend_praises`・`leap-v73-monthly-mvp`）。称賛は `supabase/migration_friend_praises.sql` の適用が必要（未適用でもランキング・MVPは動作） |
 | 2026-12-01 | Phase 1 の R1（フレンド内週間ランキング）を実装済みに更新（`js/weekly-ranking.js`・`userData.expLog`・`leap-v72-weekly-ranking`）。DBスキーマは変更せず、同期済み `user_progress.user_data` から週次集計するため `weekly_exp` 列は不要とした |
 | 2026-12-01 | Phase 1 の ③（SM-2）を実装済みに更新（`js/sm2.js`・`userData.sm2Data`・`LeapCloudMerge.mergeSM2`・`leap-v71-sm2`）。卒業条件は「次回間隔20日以上」で旧ステージ4クリア相当。クエスト（⑦）や週間ランキング（R1）は未着手 |
 | 2026-12-01 | Phase 0 の 0（フレンドタブのハブ化）を実装済みに更新（`screen-friends`・`openFriends()`・`leap-v70-friends-hub`）。🏆順位／⚔️対戦タブは準備中表示で器だけ用意（R1/B1 で実装） |
