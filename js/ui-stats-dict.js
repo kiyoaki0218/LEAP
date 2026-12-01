@@ -1291,15 +1291,247 @@
       }
     }
 
-    function openKobunReference() {
-      const pre = document.getElementById("kobun-reference-pre");
-      if (pre) {
-        if (typeof KOBUN_REFERENCE_TEXT !== "undefined") {
-          pre.textContent = KOBUN_REFERENCE_TEXT;
-        } else {
-          pre.textContent = "古文まとめデータが読み込まれていません。";
+    // ===== 古文まとめ・付録（テキストを章・節ごとに整形して表示） =====
+    let kobunRefChapters = null;
+    let kobunRefTab = 0;
+
+    // 「------／【章見出し】／------」の区切りで章に分割する
+    function parseKobunReferenceText(text) {
+      const lines = String(text || "").split("\n");
+      const chapters = [];
+      let cur = { label: "はじめに", subtitle: "", lines: [] };
+      for (let i = 0; i < lines.length; i++) {
+        const trimmed = lines[i].trim();
+        if (/^-{5,}$/.test(trimmed)) {
+          const m = (lines[i + 1] || "").trim().match(/^【(.+?)】\s*(.*)$/);
+          if (m) {
+            if (cur.lines.some(l => l.trim())) chapters.push(cur);
+            cur = { label: m[1], subtitle: m[2] || "", lines: [] };
+            i += 1;
+            if (/^-{5,}$/.test((lines[i + 1] || "").trim())) i += 1;
+            continue;
+          }
         }
+        if (/^={5,}$/.test(trimmed)) continue;
+        cur.lines.push(lines[i]);
       }
+      if (cur.lines.some(l => l.trim())) chapters.push(cur);
+      // 巻頭の説明文は見出しに移して重複を避ける
+      const first = chapters[0];
+      if (first && first.label === "はじめに") {
+        const idx = first.lines.findIndex(l => l.trim());
+        if (idx >= 0) {
+          first.subtitle = first.lines[idx].trim();
+          first.lines.splice(idx, 1);
+        }
+        if (!first.lines.some(l => l.trim())) chapters.shift();
+      }
+      return chapters;
+    }
+
+    // [ ] は本書の赤字（重要語・正解・訳の要点）として強調する
+    function kobunRefInline(text) {
+      return escapeHtml(String(text || "")).replace(/\[([^\[\]]*[^\[\]\s][^\[\]]*)\]/g, '<span class="font-bold text-rose-600">$1</span>');
+    }
+
+    function kobunRefArrowHtml(t) {
+      const m = t.match(/^→\s*([^：:]{1,8})[：:]\s*([\s\S]*)$/);
+      if (!m) return "";
+      const label = m[1].trim();
+      const isAnswer = /解答|正解|答え/.test(label);
+      const boxCls = isAnswer ? "bg-emerald-50 border-emerald-200" : (/訳/.test(label) ? "bg-slate-50 border-slate-200" : "bg-amber-50 border-amber-200");
+      const labelCls = isAnswer ? "text-emerald-700 bg-emerald-100 border-emerald-200" : (/訳/.test(label) ? "text-slate-600 bg-white border-slate-200" : "text-amber-800 bg-amber-100 border-amber-200");
+      return `<div class="flex gap-2 items-start rounded-lg border px-2.5 py-1.5 ${boxCls}">`
+        + `<span class="shrink-0 text-[10px] font-extrabold ${labelCls} border rounded px-1.5 py-0.5">${escapeHtml(label)}</span>`
+        + `<p class="min-w-0 flex-1 text-xs leading-relaxed text-slate-700 break-words">${kobunRefInline(m[2])}</p>`
+        + `</div>`;
+    }
+
+    function kobunRefChoicesHtml(t) {
+      const parts = String(t || "").split(/\s*(?=[①-⑳])/).filter(p => p.trim());
+      return `<div class="flex flex-wrap gap-1.5">${parts.map(p =>
+        `<span class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-700 leading-relaxed">${kobunRefInline(p)}</span>`
+      ).join("")}</div>`;
+    }
+
+    function kobunRefTermHtml(t) {
+      const m = t.match(/^(\d+)\.\s*\[([^\]]+)\]\s*(?:[（(]\s*\[?([^\]）)]+?)\]?\s*[）)])?\s*(?:[:：]\s*)?([\s\S]*)$/);
+      if (!m) return "";
+      return `<div class="flex gap-2 items-start py-1.5 border-b border-slate-100 last:border-0">`
+        + `<span class="shrink-0 mt-0.5 min-w-[22px] h-[22px] px-1 rounded-md bg-slate-100 text-slate-500 text-[10px] font-bold flex items-center justify-center">${escapeHtml(m[1])}</span>`
+        + `<div class="min-w-0 flex-1">`
+        + `<div class="flex items-baseline gap-1.5 flex-wrap">`
+        + `<span class="text-[13px] font-extrabold text-slate-900">${kobunRefInline(m[2])}</span>`
+        + (m[3] ? `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1 py-0.5">${escapeHtml(m[3])}</span>` : "")
+        + `</div>`
+        + `<p class="text-xs text-slate-600 leading-relaxed break-words mt-0.5">${kobunRefInline(m[4])}</p>`
+        + `</div></div>`;
+    }
+
+    function kobunRefLineHtml(raw) {
+      const t = String(raw || "").trim();
+      if (!t) return "";
+      const html = kobunRefLineBodyHtml(t);
+      // 「・活用：…」など、項目の下にぶら下がる行は字下げする
+      return /^\s{2,}/.test(String(raw || "")) ? `<div class="pl-5 sm:pl-7">${html}</div>` : html;
+    }
+
+    function kobunRefLineBodyHtml(t) {
+      if (/^★/.test(t)) {
+        return `<div class="flex gap-2 items-start rounded-xl bg-amber-50 border border-amber-200 px-3 py-2">`
+          + `<span class="shrink-0 text-amber-500 text-xs">★</span>`
+          + `<p class="min-w-0 flex-1 text-xs font-bold text-amber-900 leading-relaxed break-words">${kobunRefInline(t.replace(/^★\s*/, ""))}</p>`
+          + `</div>`;
+      }
+      if (/^【/.test(t)) {
+        return `<h5 class="text-xs font-extrabold text-emerald-700 flex items-start gap-1.5 pt-1">`
+          + `<span class="shrink-0 mt-1 w-1 h-3 rounded-full bg-emerald-500"></span>`
+          + `<span class="min-w-0 break-words">${kobunRefInline(t)}</span></h5>`;
+      }
+      if (/^→/.test(t)) {
+        const arrow = kobunRefArrowHtml(t);
+        if (arrow) return arrow;
+      }
+      if (/^[①-⑳]/.test(t)) return kobunRefChoicesHtml(t);
+      if (/^・/.test(t)) {
+        return `<p class="flex gap-1.5 text-xs text-slate-600 leading-relaxed">`
+          + `<span class="shrink-0 text-slate-300">・</span>`
+          + `<span class="min-w-0 break-words">${kobunRefInline(t.replace(/^・\s*/, ""))}</span></p>`;
+      }
+      if (/^-{3,}$/.test(t)) return `<hr class="border-slate-200 my-1">`;
+      const term = kobunRefTermHtml(t);
+      if (term) return term;
+      const num = t.match(/^(\d+)\.\s*([\s\S]*)$/);
+      if (num) {
+        return `<div class="flex gap-2 items-start py-1">`
+          + `<span class="shrink-0 min-w-[22px] h-[22px] px-1 rounded-md bg-slate-100 text-slate-500 text-[10px] font-bold flex items-center justify-center">${escapeHtml(num[1])}</span>`
+          + `<p class="min-w-0 flex-1 text-xs text-slate-700 leading-relaxed break-words">${kobunRefInline(num[2])}</p></div>`;
+      }
+      return `<p class="text-xs text-slate-600 leading-relaxed break-words">${kobunRefInline(t)}</p>`;
+    }
+
+    // □1〜 の問題は、設問・選択肢・解答・訳を1枚のカードにまとめる
+    function kobunRefQuestionHtml(lines) {
+      const first = String(lines[0] || "").replace(/^[□☐]\s*/, "");
+      const m = first.match(/^(\d+)\s*([\s\S]*)$/);
+      const no = m ? m[1] : "";
+      const head = m ? m[2] : first;
+      const rest = [];
+      let choices = "";
+      lines.slice(1).forEach(line => {
+        const t = String(line || "").trim();
+        if (!t) return;
+        if (!choices && /^[①-⑳]/.test(t)) { choices = kobunRefChoicesHtml(t); return; }
+        rest.push(t);
+      });
+      return `<div class="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-3 space-y-2">`
+        + `<div class="flex gap-2 items-start">`
+        + `<span class="shrink-0 mt-0.5 min-w-[24px] h-6 px-1 rounded-md bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center">${escapeHtml(no || "問")}</span>`
+        + `<p class="min-w-0 flex-1 text-[13px] font-semibold text-slate-800 leading-relaxed break-words">${kobunRefInline(head)}</p>`
+        + `</div>`
+        + (choices ? `<div class="pl-1 sm:pl-8">${choices}</div>` : "")
+        + (rest.length ? `<div class="space-y-1.5 pl-1 sm:pl-8">${rest.map(t => kobunRefLineHtml(t)).join("")}</div>` : "")
+        + `</div>`;
+    }
+
+    function kobunRefLinesHtml(lines) {
+      const out = [];
+      let i = 0;
+      while (i < lines.length) {
+        const t = String(lines[i] || "").trim();
+        if (!t) { i += 1; continue; }
+        if (/^[□☐]/.test(t)) {
+          const group = [t];
+          i += 1;
+          while (i < lines.length) {
+            const n = String(lines[i] || "").trim();
+            if (/^[□☐■]/.test(n)) break;
+            if (n) group.push(n);
+            i += 1;
+          }
+          out.push(kobunRefQuestionHtml(group));
+          continue;
+        }
+        out.push(kobunRefLineHtml(t));
+        i += 1;
+      }
+      return out.filter(Boolean).join("");
+    }
+
+    function kobunRefChapterHtml(ch) {
+      const groups = [];
+      let cur = { title: "", lines: [] };
+      (ch.lines || []).forEach(line => {
+        const t = String(line || "").trim();
+        if (/^■/.test(t)) {
+          if (cur.title || cur.lines.some(l => l.trim())) groups.push(cur);
+          cur = { title: t.replace(/^■\s*/, ""), lines: [] };
+        } else {
+          cur.lines.push(line);
+        }
+      });
+      if (cur.title || cur.lines.some(l => l.trim())) groups.push(cur);
+      return groups.map(g => {
+        const body = kobunRefLinesHtml(g.lines);
+        if (!g.title && !body) return "";
+        return `<section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-2.5">`
+          + (g.title
+            ? `<h4 class="text-sm font-extrabold text-slate-900 flex items-start gap-2">`
+              + `<span class="shrink-0 mt-1 w-1.5 h-4 rounded-full bg-emerald-500"></span>`
+              + `<span class="min-w-0 break-words">${kobunRefInline(g.title)}</span></h4>`
+            : "")
+          + body
+          + `</section>`;
+      }).filter(Boolean).join("");
+    }
+
+    function setKobunReferenceTab(index) {
+      kobunRefTab = Number(index) || 0;
+      renderKobunReference();
+      try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { window.scrollTo(0, 0); }
+    }
+
+    function renderKobunReference() {
+      const box = document.getElementById("kobun-reference-content");
+      const tabsEl = document.getElementById("kobun-reference-tabs");
+      if (!box) return;
+      if (typeof KOBUN_REFERENCE_TEXT === "undefined" || !KOBUN_REFERENCE_TEXT) {
+        box.innerHTML = `<p class="text-sm text-slate-400 p-4">古文まとめデータが読み込まれていません。</p>`;
+        if (tabsEl) tabsEl.innerHTML = "";
+        return;
+      }
+      if (!kobunRefChapters) kobunRefChapters = parseKobunReferenceText(KOBUN_REFERENCE_TEXT);
+      if (!kobunRefChapters.length) {
+        box.innerHTML = `<p class="text-sm text-slate-400 p-4">古文まとめデータを読み込めませんでした。</p>`;
+        if (tabsEl) tabsEl.innerHTML = "";
+        return;
+      }
+      if (kobunRefTab < 0 || kobunRefTab >= kobunRefChapters.length) kobunRefTab = 0;
+
+      if (tabsEl) {
+        tabsEl.innerHTML = kobunRefChapters.map((ch, i) => {
+          const active = i === kobunRefTab;
+          return `<button type="button" onclick="setKobunReferenceTab(${i})" class="shrink-0 px-3 py-2 rounded-xl border text-left transition cursor-pointer ${
+            active ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 border-slate-300 hover:bg-slate-100"
+          }">`
+            + `<span class="block text-xs font-extrabold whitespace-nowrap">${escapeHtml(ch.label)}</span>`
+            + `<span class="block text-[10px] mt-0.5 max-w-[132px] truncate ${active ? "text-slate-300" : "text-slate-400"}">${escapeHtml(ch.subtitle || "　")}</span>`
+            + `</button>`;
+        }).join("");
+      }
+
+      const ch = kobunRefChapters[kobunRefTab];
+      const header = `<div class="bg-slate-900 text-white rounded-2xl p-4">`
+        + `<p class="text-[10px] font-bold uppercase tracking-widest text-emerald-300">KOBUN REFERENCE</p>`
+        + `<h3 class="text-lg font-extrabold mt-0.5">${escapeHtml(ch.label)}</h3>`
+        + (ch.subtitle ? `<p class="text-[11px] text-slate-300 mt-0.5 leading-relaxed">${escapeHtml(ch.subtitle)}</p>` : "")
+        + `<p class="text-[10px] text-slate-400 mt-1.5">全${kobunRefChapters.length}章中 ${kobunRefTab + 1}章目 ・ [ ] の語は重要語・正解</p>`
+        + `</div>`;
+      box.innerHTML = header + kobunRefChapterHtml(ch);
+    }
+
+    function openKobunReference() {
+      renderKobunReference();
       navigate("screen-kobun-reference");
     }
 

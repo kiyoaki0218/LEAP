@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v66-kobun293";
+      const APP_VER = "leap-v68-kobun293";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -897,9 +897,8 @@
         </div>
         <button type="button" onclick="navigate('screen-dictionary')" class="text-sm text-slate-500 hover:text-slate-800 font-medium shrink-0 whitespace-nowrap">戻る</button>
       </div>
-      <div id="kobun-reference-content" class="bg-white rounded-2xl border border-slate-200 shadow-sm">
-        <pre id="kobun-reference-pre" class="p-4 text-xs text-slate-700 leading-relaxed whitespace-pre-wrap break-words font-sans overflow-x-auto max-h-[70vh] overflow-y-auto"></pre>
-      </div>
+      <div id="kobun-reference-tabs" class="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1"></div>
+      <div id="kobun-reference-content" class="space-y-4"></div>
     </section>
 
     <!-- 4.5 接頭辞・接尾辞クイズ（ハブ） -->
@@ -3549,6 +3548,7 @@ listContainer.appendChild(row);
       "screen-social": "フレンド",
       "screen-dictionary": "単語辞典",
       "screen-reference": "参考資料",
+      "screen-kobun-reference": "古文まとめ",
       "screen-affix": "語源",
       "screen-affix-rush": "語源ラッシュ",
       "screen-affix-memory": "語源メモリー",
