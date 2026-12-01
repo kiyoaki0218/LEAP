@@ -580,6 +580,14 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 - **記録の仕組み**: `bumpDailyLog()` がクイズの1問解答ごと（正誤共通）に `dailyLog[today]` を +1 する。400日を超えた古い記録は削除。
 - 端末間の統合では同じ日付の解答数を**大きい方（max）**で採用する（合算による二重計上を避けるため）。
 
+### 7.6 フレンド内の週間ランキング（R1）
+
+- フレンド画面（`screen-friends`）の「🏆 順位」タブ。**今週（月曜はじまり〜今日）**の獲得EXPと正解数でフレンド内の順位を出す。DBスキーマの変更は不要で、同期済みの `user_progress.user_data`（＋ローカルの `userData`）から集計する。
+- 集計は `js/weekly-ranking.js`（`LeapWeeklyRanking`）の純粋ロジック。`userData.expLog`（日別の獲得EXP）を週の範囲で合計し、正解数は「1問正解 = 10 EXP」で換算する（EXPは正解時のみ `grantCorrectAnswerReward()` で加算される）。
+- 指標は「EXP / 正解数」のタブで切替（`switchRankingMetric()` → `renderFriendsRanking()`）。同値は同順位、自分は青枠＋「あなた」表示、1〜3位はメダル。
+- 未ログイン時は自分の成績のみ＋ログイン導線、フレンド0人時は「フレンドを追加すると順位が出ます」。
+- `expLog` は最大120日分を残して古い順に削除。端末間の統合は同じ日付の**大きい方（max）**（`dailyLog` と同じ方針で二重計上を避ける）。
+
 ---
 
 ## 8. 結果画面・共有・挑戦状
@@ -702,6 +710,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
   sharedResults: [ { id, at, to[], subject, range{start,end,label}, correct, total, accuracy, combo, score, title } ], // フレンド共有 最大20件
   examHistory: [ { id, date, subject, range, correct, total, accuracy, grade, seconds } ], // 到達度テスト 最大20件
   dailyLog: { "YYYY-MM-DD": n }, // 学習カレンダー用の日別解答数（最大400日分）
+  expLog: { "YYYY-MM-DD": n }, // 日別の獲得EXP（フレンド内週間ランキング用・最大120日分）
   totalQuizzes, maxComboEver,
   streak, streakFreezeCount, lastPlayDate, lastDailyDate, dailyClears, reviewClears,
   voiceEnabled, affixStats: {}, readerRuns, dictOpened
@@ -755,6 +764,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 | `weakWords` | 和集合。同じ単語は **`lastReviewed` が新しい方**を正とし、同日なら `stage` が高い方 → `nextReview` が遅い方。ミス回数（`count`）は多い方を残す（`LeapCloudMerge.mergeWeakWord`）。※以前は `nextReview` が早い方を採用していたため、復習を進めた端末の結果が他端末の古いデータで巻き戻っていた |
 | `graduatedWords` | 単語ごとに克服日の**遅い方**（max）を採用。克服日 ≥ `lastReviewed` の単語は `weakWords` に復活させない（克服後に間違え直していれば苦手に戻す） |
 | `sm2Data` | 単語ごとに **`lastReviewed` が新しい方 → `repetitions` が多い方 → `interval` が長い方** を採用（`LeapCloudMerge.mergeSM2`）。EF は採用した側の値をそのまま使う |
+| `expLog` | 日付ごとに**大きい方（max）**を採用（週間ランキングの二重計上を避ける。`dailyLog` と同じ方針） |
 | `scoreHistory` | 結合して重複除去し、先頭 5 件 |
 | `examHistory` | 結合して（subject・範囲・日付・正解数・出題数）で重複除去し、先頭 20 件 |
 | `dailyLog` | 日付ごとに大きい方（max）を採用 |
@@ -1094,6 +1104,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-01 | 🏆 **フレンド内の週間ランキング（計画書 Phase 1 の R1）**。フレンド画面の「🏆 順位」タブで、今週（月曜はじまり〜今日）の獲得EXP・正解数をフレンド内で並べる。DBスキーマ変更なしで、同期済み `user_progress.user_data` から集計する。純粋ロジックは `js/weekly-ranking.js`（`weekStart` / `weeklyStats` / `buildRanking` / `medal`）。日別の獲得EXPを `userData.expLog` に記録し（`grantCorrectAnswerReward()`、最大120日分）、正解数は「1問正解=10 EXP」で換算。指標は「EXP / 正解数」で切替、同値は同順位、自分は青枠＋「あなた」。未ログインは自分のみ＋ログイン導線、フレンド0人は追加導線。クラウド統合は `expLog` を日付ごとの max でマージ。テスト `tests/weekly-ranking.test.js`（7グループ）。`APP_VER=leap-v72-weekly-ranking` / `CACHE=leap-v95`。|
 | 2026-12-01 | 🧠 **忘却曲線をSM-2に刷新（計画書 Phase 1 の ③）**。`js/sm2.js` を新規追加（`qualityFromAnswer` / `efAfter` / `review` / `isGraduated` / `fromStage`）。固定ステージ（1→3→7→14日）をやめ、正答までの時間（1.5秒未満=5 / 3秒未満=4 / それ以上=3、誤答=0）から EF（初期2.5・下限1.3）と次回間隔（`I1=1`・`I2=3`・`In=round(I(n-1)×EF')`）を計算する。`userData.sm2Data` に語ごとの状態を保存し、旧 `stage` だけのデータは `fromStage()` で移行。卒業条件は「次回間隔20日以上」（旧ステージ4クリアと同じ回数目安）。`js/cloud-sync.js` のクラウド統合に `LeapCloudMerge.mergeSM2` を追加し、苦手一覧に「間隔 n日」バッジを追加。テスト `tests/sm2.test.js`（9グループ）＋ `tests/cloud-merge.test.js` に3ケース追加。`APP_VER=leap-v71-sm2` / `CACHE=leap-v94`。|
 | 2026-12-01 | 👥 **フレンドタブのハブ化（計画書 Phase 0 の 0）**。新画面 `screen-friends` を追加し、`screen-social` は「アカウント・同期・公開範囲」専用に縮小（設定パネルは常時表示）。ハブは自分のカード（フレーム・アバター・称号・Lv・連続学習・フレンドコード＋コピー／招待／更新）、通知バッジ（申請＋未読共有）、5タブ（👥フレンド／📨申請／📥共有／🏆順位・⚔️対戦は準備中表示）。未ログイン時はローカルプレビュー（称号・Lv・連続日数・コイン）とログイン導線を表示。`js/cloud-sync.js` に `openFriends()` / `renderFriendsHub()` / `FRIENDS_TABS` を追加、`renderSocial()` を2画面対応に、`switchSocialTab()` をフレンド用タブ（friends/requests/shares/ranking/battles）に限定。招待リンク（`?friend=`）・共有導線はフレンド画面へ直接遷移。`js/core.js` の `SCREENS` とホームのメニュータイルに「👥 フレンド」を追加。`APP_VER=leap-v70-friends-hub` / `CACHE=leap-v93`。|
 | 2026-12-01 | 💫 **演出・マイクロインタラクション強化（計画書 Phase 0 の ⑧）**。`js/effects.js` を新規追加し、①**紙吹雪**（`launchConfetti()`、外部ライブラリなしの canvas 実装。全問正解・到達度テストS判定・実績解除で発火。演出OFF・タブ非表示・canvas非対応時はスキップ）、②**コンボ音程**（`comboFeedbackFrequency()`、正解音が半音ずつ上昇・12コンボで頭打ち。`playAnswerFeedback(isCorrect, combo)` にコンボ数を渡すよう変更）、③**演出 ON/OFF**（設定シートの「💫 演出アニメーション」、`LEAP_MOTION_V1`。未設定は OS の `prefers-reduced-motion` に連動し、OFF 時は `html.leap-motion-off` で CSS アニメーションも停止）を実装。`assets/css/app.css` に motion-off / reduced-motion の停止ルール、`sw.js` の `ASSETS` に `js/effects.js` を追加。単体テスト `tests/effects.test.js`（7グループ）を追加。計画書の ⑧ を実装済みに更新。旧版で削除済みのコンボ背景明滅・発光は再導入していない。`APP_VER=leap-v69-motion-fx` / `CACHE=leap-v92`。|

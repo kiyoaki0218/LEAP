@@ -49,6 +49,7 @@
       pendingPush: false,
       lastSyncedAt: "",
       socialTab: "friends",
+      rankingMetric: "exp",
       friends: [],
       incoming: [],
       outgoing: [],
@@ -301,6 +302,14 @@
         dailyLog[k] = Math.max(cloudNum(al[k]), cloudNum(bl[k]));
       });
       merged.dailyLog = dailyLog;
+
+      // 日別EXP（週間ランキング）も日付ごとに多い方を残す（両端末の合計は二重計上しない）
+      const ael = a.expLog || {}, bel = b.expLog || {};
+      const expLog = {};
+      new Set([...Object.keys(ael), ...Object.keys(bel)]).forEach((k) => {
+        expLog[k] = Math.max(cloudNum(ael[k]), cloudNum(bel[k]));
+      });
+      merged.expLog = expLog;
 
       const exams = [...(Array.isArray(a.examHistory) ? a.examHistory : []), ...(Array.isArray(b.examHistory) ? b.examHistory : [])];
       const seenExams = new Set();
@@ -866,6 +875,7 @@
     function renderSocial() {
       const signedIn = !!cloudState.user;
       renderFriendsHub();
+      renderFriendsRanking();
       const tabIds = {
         friends: "social-tab-friends",
         requests: "social-tab-requests",
@@ -947,6 +957,70 @@
         accuracy: Math.round(acc.accuracy / n),
         streak: (acc.streak / n).toFixed(1),
       };
+    }
+
+    // ===== フレンド内の週間ランキング（EXP / 正解数）=====
+    // 今週（月曜〜今日）の expLog を合計して並べる。Week の集計は js/weekly-ranking.js。
+    function switchRankingMetric(metric) {
+      cloudState.rankingMetric = metric === "correct" ? "correct" : "exp";
+      renderFriendsRanking();
+    }
+
+    function renderFriendsRanking() {
+      const wrap = document.getElementById("ranking-list");
+      if (!wrap || typeof LeapWeeklyRanking === "undefined") return;
+      const activeCls = "flex-1 py-2 text-[11px] font-bold rounded-lg bg-white shadow-sm text-slate-900 transition cursor-pointer";
+      const idleCls = "flex-1 py-2 text-[11px] font-bold rounded-lg text-slate-500 hover:text-slate-800 transition cursor-pointer";
+      const metric = cloudState.rankingMetric === "correct" ? "correct" : "exp";
+      LeapWeeklyRanking.METRICS.forEach((m) => {
+        const el = document.getElementById("ranking-metric-" + m.key);
+        if (el) el.className = (m.key === metric) ? activeCls : idleCls;
+      });
+      const signedIn = !!cloudState.user;
+      const today = (typeof getTodayString === "function") ? getTodayString() : "";
+      const ud = (typeof userData !== "undefined" && userData) ? userData : {};
+      const selfTitle = (typeof getFullTitle === "function") ? getFullTitle() : "あなた";
+      const entries = [{ id: "self", name: selfTitle, data: ud, isSelf: true }];
+      if (signedIn) {
+        (cloudState.friends || []).forEach((f) => {
+          entries.push({
+            id: f.userId,
+            name: friendTitle(f.profile),
+            data: (f.progress && f.progress.user_data) || {},
+            isSelf: false
+          });
+        });
+      }
+      const rows = LeapWeeklyRanking.buildRanking(entries, metric, today);
+      const unit = metric === "correct" ? "問" : " EXP";
+      const selfAvatar = friendAvatarHtml({ equipped_frame: ud.equippedFrame, equipped_avatar: ud.equippedAvatar }, "w-9 h-9");
+      wrap.innerHTML = rows.map((r) => {
+        const friend = cloudState.friends.find((f) => f.userId === r.id);
+        const avatar = r.isSelf ? selfAvatar : friendAvatarHtml(friend && friend.profile, "w-9 h-9");
+        const value = metric === "correct" ? r.correct : r.exp;
+        return `<div class="bg-white border ${r.isSelf ? "border-sky-300 ring-1 ring-sky-200" : "border-slate-200"} rounded-2xl px-3 py-2.5 flex items-center gap-2.5 shadow-sm">
+          <span class="w-6 text-center text-sm font-extrabold ${r.rank <= 3 ? "" : "text-slate-400"}">${LeapWeeklyRanking.medal(r.rank)}</span>
+          ${avatar}
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(r.name)}${r.isSelf ? " <span class=\"text-[9px] text-sky-600 font-extrabold\">あなた</span>" : ""}</p>
+            <p class="text-[10px] text-slate-400 tabular-nums">${r.exp} EXP ・ ${r.correct}問</p>
+          </div>
+          <p class="text-sm font-extrabold text-slate-900 tabular-nums shrink-0">${value}${unit}</p>
+        </div>`;
+      }).join("");
+      const label = document.getElementById("ranking-week-label");
+      if (label) {
+        const start = LeapWeeklyRanking.weekStart(today);
+        label.textContent = start ? `今週（${start} 〜 ${today}）` : "今週";
+      }
+      const hint = document.getElementById("ranking-hint");
+      if (hint) {
+        let text = "";
+        if (!signedIn) text = "ログインすると、フレンドの今週の成績と順位が見られます。（いまは自分の成績のみ）";
+        else if (!cloudState.friends.length) text = "フレンドを追加すると、ここに今週の順位が出ます。";
+        hint.textContent = text;
+        hint.classList.toggle("hidden", !text);
+      }
     }
 
     function renderFriendList() {

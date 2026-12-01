@@ -1,4 +1,4 @@
-const CACHE = "leap-v94";
+const CACHE = "leap-v95";
 const ASSETS = [
   "./",
   "./index.html",
@@ -14,6 +14,7 @@ const ASSETS = [
   "./js/cloud-sync.js",
   "./js/quiz-resume.js",
   "./js/sm2.js",
+  "./js/weekly-ranking.js",
   "./js/quiz-engine.js",
   "./js/ui-stats-dict.js",
   "./js/classic-mode.js",

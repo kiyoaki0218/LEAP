@@ -1177,6 +1177,12 @@
       userData.coins = (userData.coins || 0) + (Number(coinBonus) || 0);
       userData.exp = (userData.exp || 0) + EXP_PER_CORRECT;
       userData.level = getLevelState(userData.exp).level;
+      // 日別の獲得EXP（フレンド内週間ランキング用）。正解数は EXP から換算する
+      if (!userData.expLog || typeof userData.expLog !== "object") userData.expLog = {};
+      const expToday = getTodayString();
+      userData.expLog[expToday] = (Number(userData.expLog[expToday]) || 0) + EXP_PER_CORRECT;
+      const expKeys = Object.keys(userData.expLog).sort();
+      if (expKeys.length > 120) expKeys.slice(0, expKeys.length - 120).forEach(k => { delete userData.expLog[k]; });
     }
 
     // ===== 到達度テスト（50問・25分・S〜D判定）=====
