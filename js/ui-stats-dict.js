@@ -1032,6 +1032,19 @@
         + `<div class="space-y-1.5">${d && d.senses && d.senses.length ? sensesHtml(d.senses) : `<div class="text-xs leading-relaxed text-slate-700">${escapeHtml(isKobunWord ? formatKobunMeaning(w.meaning) : (w.meaning || ""))}</div>`}</div>`
         + `</div>`;
 
+      // 和英4択（日本語→英単語）の別枠の正答率。解いたことがあるときだけ出す
+      const wordStat = (userData.wordStats || {})[w.id];
+      const jaStat = wordStat && wordStat.jaToEnStats;
+      if (jaStat && Number(jaStat.total) > 0) {
+        const jaTotal = Number(jaStat.total) || 0;
+        const jaCorrect = Number(jaStat.correct) || 0;
+        const jaRate = Math.round((jaCorrect / jaTotal) * 100);
+        html += `<div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3">`
+          + `<p class="text-[10px] font-bold uppercase tracking-wider text-indigo-700">🇯🇵→🇺🇸 和英4択</p>`
+          + `<p class="text-xs font-bold text-indigo-900 mt-0.5">正答率 ${jaRate}%（${jaCorrect}/${jaTotal}）</p>`
+          + `</div>`;
+      }
+
       if (isKobunWord && d && d.core) {
         html += `<div class="bg-violet-50/70 border border-violet-200 rounded-xl p-3">`
           + `<p class="text-[10px] font-bold uppercase tracking-wider text-violet-700">コアイメージ</p>`

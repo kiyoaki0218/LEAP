@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v74-kobun-example-fix";
+      const APP_VER = "leap-v77-kobun-tts";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -234,6 +234,22 @@
         <button type="button" onclick="navigate('screen-select')" class="shrink-0 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-xl transition cursor-pointer">続ける</button>
       </div>
 
+      <!-- 今日のクエスト（デイリー／ウィークリー） -->
+      <div id="home-quests-card" class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-sm font-extrabold text-slate-900">🎯 今日のクエスト</p>
+          <span id="home-quests-count" class="text-[11px] font-bold text-slate-400 tabular-nums">0 / 3</span>
+        </div>
+        <div id="home-quests-daily" class="mt-3 space-y-2"></div>
+        <div class="mt-3 pt-3 border-t border-slate-100">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-[11px] font-extrabold text-slate-500">🗓 今週のクエスト（月曜はじまり）</p>
+            <span id="home-quests-weekly-count" class="text-[10px] font-bold text-slate-400 tabular-nums">0 / 3</span>
+          </div>
+          <div id="home-quests-weekly" class="mt-2 space-y-2"></div>
+        </div>
+      </div>
+
       <!-- 志望校ロードマップ（ホーム常設） -->
       <div id="home-roadmap-card" class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4"></div>
 
@@ -407,11 +423,12 @@
           <span class="text-xs font-bold text-slate-700">出題スタイル</span>
           <span id="context-coverage-badge" class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">例文 0 語</span>
         </div>
-        <div class="flex bg-slate-200/70 p-1 rounded-xl gap-1">
-          <button type="button" id="style-btn-normal" onclick="setQuizStyle('normal')" class="flex-1 py-2 px-1 text-[10px] leading-tight font-bold rounded-lg bg-white shadow-sm text-slate-900 transition-all cursor-pointer">⚡ 通常4択</button>
-          <button type="button" id="style-btn-context" onclick="setQuizStyle('context')" class="flex-1 py-2 px-1 text-[10px] leading-tight font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all cursor-pointer">📝 文脈</button>
-          <button type="button" id="style-btn-listening" onclick="setQuizStyle('listening')" class="flex-1 py-2 px-1 text-[10px] leading-tight font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all cursor-pointer">🎧 リスニング</button>
-          <button type="button" id="style-btn-spelling" onclick="setQuizStyle('spelling')" class="flex-1 py-2 px-1 text-[10px] leading-tight font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all cursor-pointer">🔤 スペル</button>
+        <div class="flex flex-wrap bg-slate-200/70 p-1 rounded-xl gap-1">
+          <button type="button" id="style-btn-normal" onclick="setQuizStyle('normal')" class="flex-1 min-w-[56px] py-2 px-1 text-[10px] leading-tight font-bold rounded-lg bg-white shadow-sm text-slate-900 transition-all cursor-pointer">⚡ 通常4択</button>
+          <button type="button" id="style-btn-context" onclick="setQuizStyle('context')" class="flex-1 min-w-[56px] py-2 px-1 text-[10px] leading-tight font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all cursor-pointer">📝 文脈</button>
+          <button type="button" id="style-btn-listening" onclick="setQuizStyle('listening')" class="flex-1 min-w-[56px] py-2 px-1 text-[10px] leading-tight font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all cursor-pointer">🎧 リスニング</button>
+          <button type="button" id="style-btn-spelling" onclick="setQuizStyle('spelling')" class="flex-1 min-w-[56px] py-2 px-1 text-[10px] leading-tight font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all cursor-pointer">🔤 スペル</button>
+          <button type="button" id="style-btn-ja-to-en" onclick="setQuizStyle('ja_to_en')" class="flex-1 min-w-[56px] py-2 px-1 text-[10px] leading-tight font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all cursor-pointer">🇯🇵 和英</button>
         </div>
         <p id="style-hint" class="text-[11px] text-slate-400 leading-relaxed">英単語を見て日本語の語義を選ぶ通常モード。選択肢が出る前に“自力想起”の時間があります。</p>
       </div>
@@ -612,6 +629,14 @@
             <button type="button" id="quiz-spelling-submit" onclick="submitSpellingAnswer()" class="px-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition shrink-0 cursor-pointer">決定</button>
           </div>
           <p id="quiz-spelling-hint" class="text-[11px] text-slate-400 leading-snug">大文字・小文字は区別しません ・ Enter でも決定<br>スマホはキーボードを英字（ABC）に切り替えて入力してください</p>
+        </div>
+        <!-- 和英4択表示（日本語の語義から英単語を選ぶ） -->
+        <div id="quiz-ja-box" class="hidden w-full space-y-3 py-1">
+          <span class="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full inline-block">🇯🇵→🇺🇸 この意味の英単語を選べ</span>
+          <div class="flex items-center justify-center gap-1.5 flex-wrap">
+            <span id="quiz-ja-pos" class="hidden"></span>
+            <p id="quiz-ja-meaning" class="text-lg sm:text-xl font-bold leading-relaxed text-slate-900"></p>
+          </div>
         </div>
         <p id="quiz-answer-feedback" class="hidden w-full text-[11px] font-semibold text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-center leading-relaxed"></p>
       </div>
@@ -2344,6 +2369,10 @@
   <script src="./js/sm2.js"></script>
   <!-- フレンド内週間ランキングの週集計・順位付け -->
   <script src="./js/weekly-ranking.js"></script>
+  <!-- デイリー＆ウィークリークエストの判定・付与 -->
+  <script src="./js/quests.js"></script>
+  <!-- 古文の読み上げ用（歴史的仮名遣い → 現代仮名遣い） -->
+  <script src="./js/kobun-reading.js"></script>
   <script src="./js/quiz-engine.js"></script>
   <script src="./js/roadmap.js"></script>
   <script src="./js/dict-book.js"></script>
@@ -2384,7 +2413,9 @@
       reviewClears: 0, // 忘却曲線復習を完了した回数
       ownedAvatars: ["avatar_auto"],
       equippedAvatar: "avatar_auto",
-      streakFreezeCount: 0 // ストリーク・フリーズ（身代わりチケット、最大2個）
+      streakFreezeCount: 0, // ストリーク・フリーズ（身代わりチケット、最大2個）
+      quizLog: {}, // デイリークエスト用の日別クイズ完走数 { "YYYY-MM-DD": n }（最大60日分）
+      quests: { dailyDate: "", daily: [], weeklyStart: "", weekly: [] } // デイリー＆ウィークリークエストの達成記録
     };
 
     // ===== レベル・EXP =====
@@ -2500,6 +2531,15 @@
           if (!item.source) item.source = "quiz";
         });
       }
+      // クエスト（⑦）用の記録。quizLog は日別のクイズ完走数
+      if (!userData.quizLog || typeof userData.quizLog !== "object") userData.quizLog = {};
+      // クエストの保存形式を整える（日付・週が変わっていればその期間の達成記録をリセット）
+      if (typeof LeapQuests !== "undefined") {
+        userData.quests = LeapQuests.normalize(userData.quests, getTodayString());
+      } else if (!userData.quests || typeof userData.quests !== "object") {
+        userData.quests = { dailyDate: "", daily: [], weeklyStart: "", weekly: [] };
+      }
+
       // SM-2（忘却曲線）の保存領域。旧データ（stage だけ）は stage から初期化する
       if (!userData.sm2Data || typeof userData.sm2Data !== "object") userData.sm2Data = {};
       if (userData.weakWords && typeof userData.weakWords === "object") {
@@ -2628,6 +2668,74 @@
       if (doneEl) doneEl.classList.toggle("hidden", done < goal);
     }
 
+    // ===== デイリー＆ウィークリークエスト（計画書 ⑦） =====
+    // 達成したクエストへコインを付与する。付与済みは userData.quests に残すので二重付与しない。
+    let questGrantGuard = false;
+    function checkQuests() {
+      if (questGrantGuard || typeof LeapQuests === "undefined") return;
+      questGrantGuard = true;
+      try {
+        const before = JSON.stringify(userData.quests || {});
+        const result = LeapQuests.evaluate(userData.quests, userData, getTodayString());
+        userData.quests = result.state;
+        const changed = JSON.stringify(result.state) !== before;
+        if (result.rewards.length > 0) {
+          userData.coins = (userData.coins || 0) + result.coins;
+          result.rewards.forEach(r => showToast(`${r.icon} クエスト達成「${r.title}」+${r.reward} コイン`));
+          // 今日の3つをすべて達成した日は、1日1回だけ紙吹雪を出す（演出⑧）
+          if (result.allDailyDone) {
+            let celebrate = false;
+            try {
+              if (localStorage.getItem("LEAP_QUEST_ALL_DONE_V1") !== result.state.dailyDate) {
+                localStorage.setItem("LEAP_QUEST_ALL_DONE_V1", result.state.dailyDate);
+                celebrate = true;
+              }
+            } catch (e) {}
+            if (celebrate && typeof launchConfetti === "function") {
+              launchConfetti({ count: 90, duration: 1700 });
+            }
+          }
+        }
+        if (changed || result.rewards.length > 0) {
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(userData)); } catch (e) {}
+        }
+      } finally {
+        questGrantGuard = false;
+      }
+    }
+
+    function questRowHtml(row) {
+      const pct = Math.min(100, Math.round((row.progress / row.target) * 100));
+      const barCls = row.claimed ? "bg-emerald-500" : "bg-indigo-500";
+      const right = row.claimed ? `✅ +${row.reward}` : `${row.progress}/${row.target}${row.unit}`;
+      return `
+        <div class="flex items-center gap-2">
+          <span class="text-sm shrink-0">${row.icon}</span>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-bold truncate ${row.claimed ? "text-emerald-700" : "text-slate-700"}">${escapeHtml(row.title)}</span>
+              <span class="text-[10px] font-bold tabular-nums shrink-0 ${row.claimed ? "text-emerald-600" : "text-slate-400"}">${right}</span>
+            </div>
+            <div class="mt-1 w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
+              <div class="h-full ${barCls} rounded-full transition-all duration-500" style="width:${pct}%"></div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderHomeQuests() {
+      const dailyEl = document.getElementById("home-quests-daily");
+      const weeklyEl = document.getElementById("home-quests-weekly");
+      if (!dailyEl || !weeklyEl || typeof LeapQuests === "undefined") return;
+      const view = LeapQuests.evaluate(userData.quests, userData, getTodayString());
+      dailyEl.innerHTML = view.daily.map(questRowHtml).join("");
+      weeklyEl.innerHTML = view.weekly.map(questRowHtml).join("");
+      const dCount = document.getElementById("home-quests-count");
+      if (dCount) dCount.textContent = `${view.dailyDoneCount} / ${view.daily.length}`;
+      const wCount = document.getElementById("home-quests-weekly-count");
+      if (wCount) wCount.textContent = `${view.weeklyDoneCount} / ${view.weekly.length}`;
+    }
+
     // ===== 前回の到達度テスト =====
     function renderHomeExamCard() {
       const card = document.getElementById("home-exam-card");
@@ -2691,6 +2799,8 @@
     }
 
     function updateUserUI() {
+      // 達成済みのクエストにコインを付与（未付与のものだけ）
+      checkQuests();
       const full = getFullTitle();
       const hCoins = document.getElementById("header-coins");
       const hTitle = document.getElementById("header-title");
@@ -2762,6 +2872,7 @@
 
       // ホームの追加カード（今日の目標・前回のテスト・つづきから・通知案内）
       renderHomeDailyGoal();
+      renderHomeQuests();
       if (typeof renderHomeRoadmapCard === "function") renderHomeRoadmapCard();
       renderHomeExamCard();
       renderHomeResumeBanner();
@@ -3057,9 +3168,35 @@
       }
     }
 
+    // 古文かどうか（発音記号や読みの持ち方から判定）
+    function isKobunWordData(w) {
+      if (!w) return false;
+      return w.subject === "kobun" || typeof w.num === "number" || currentSubject === "kobun";
+    }
+
+    // 古文は「書かれた歴史的仮名遣い」ではなく現代仮名遣いで読ませる
+    function kobunSpeechText(text) {
+      if (typeof LeapKobunReading !== "undefined") return LeapKobunReading.toModernKana(text);
+      return String(text || "");
+    }
+
+    // クイズ・詳細シート共通の単語読み上げ。古文は現代仮名遣い＋日本語音声
+    function speakQuizWord(word) {
+      if (!word) return;
+      const text = isKobunWordData(word)
+        ? (typeof LeapKobunReading !== "undefined" ? LeapKobunReading.wordSpeechText(word) : String(word.word || ""))
+        : String(word.word || "");
+      if (!text) return;
+      speakEnglish(text, isKobunWordData(word) ? { lang: "ja-JP", rate: 1.0 } : undefined);
+    }
+
     // 単語詳細シートの音声ボタン（明示操作なので読み上げ設定に関係なく再生）
     function speakDetailWord() {
       if (!currentDetailWord) return;
+      if (isKobunWordData(currentDetailWord)) {
+        speakQuizWord(currentDetailWord);
+        return;
+      }
       speakEnglish(currentDetailWord.word);
     }
 
@@ -3079,7 +3216,8 @@
         text = quizState.isAnswered ? (q.sentenceEn || q.sentence) : q.sentence;
         text = String(text || "").replace(/\[\s*_{2,}\s*\]/g, "、");
       }
-      // 古文は例文・現代語訳とも日本語なので ja-JP で読む
+      // 古文は例文・現代語訳とも日本語なので ja-JP で読む（本文は現代仮名遣いに直して読む）
+      if (currentSubject === "kobun") text = kobunSpeechText(text);
       speakEnglish(text, currentSubject === "kobun" ? { lang: "ja-JP", rate: 1.0 } : undefined);
     }
 
@@ -3144,6 +3282,18 @@
     }
 
     // リスニング: 解答後に見出し語と発音記号を開示する
+    // 和英4択: 解答後に見出し語と発音記号を開示する（語義は出題時から表示）
+    function revealJaToEnAnswer(q) {
+      if (!q || !q.word) return;
+      const wordRow = document.getElementById("quiz-word-row");
+      if (wordRow) wordRow.classList.remove("hidden");
+      const wordEl = document.getElementById("quiz-word");
+      if (wordEl) wordEl.textContent = q.word.word;
+      applyWordIpa(document.getElementById("quiz-word-ipa"), q.word);
+      applyPosBadge(document.getElementById("quiz-word-pos"), q.word);
+    }
+
+    // リスニング: 解答後に見出し語と発音記号を開示する
     function revealListeningAnswer(q) {
       if (!q || !q.word) return;
       const box = document.getElementById("quiz-listening-box");
@@ -3162,7 +3312,7 @@
       if (!ex) return;
       const isKobun = currentDetailWord && (currentDetailWord.subject === "kobun" || typeof currentDetailWord.num === "number");
       if (isKobun) {
-        speakEnglish(ex.plain || ex.sentence || "", { lang: "ja-JP", rate: 1.0 });
+        speakEnglish(kobunSpeechText(ex.plain || ex.sentence || ""), { lang: "ja-JP", rate: 1.0 });
         return;
       }
       speakEnglish(ex.plain || ex.en || "");
@@ -3178,8 +3328,12 @@
         const wordEl = document.getElementById("quiz-word");
         const word = wordEl ? wordEl.textContent.trim() : "";
         if (!word) return;
-        const isKobun = currentSubject === "kobun";
-        speakEnglish(word, { lang: isKobun ? "ja-JP" : "en-US", rate: isKobun ? 1.0 : 0.9 });
+        if (currentSubject === "kobun") {
+          const q = quizState.questions && quizState.questions[quizState.currentIndex];
+          speakQuizWord((q && q.word) || currentDetailWord || { word: word });
+          return;
+        }
+        speakEnglish(word, { lang: "en-US", rate: 0.9 });
       } catch (e) {
         console.warn("speechSynthesis error:", e);
       }
@@ -3435,7 +3589,8 @@ listContainer.appendChild(row);
         ? Math.max(quizState.answeredCount || 0, 0)
         : (quizState.questions ? quizState.questions.length : 0);
       const accuracy = totalQ > 0 ? Math.round((quizState.correctCount / totalQ) * 100) : 0;
-      const isContext = !!(quizState.questions && quizState.questions[0] && quizState.questions[0].type === "word");
+      const isJaToEn = (quizState.style || "") === "ja_to_en";
+      const isContext = !isJaToEn && !!(quizState.questions && quizState.questions[0] && quizState.questions[0].type === "word");
 
       const setText = (id, text) => {
         const el = document.getElementById(id);
@@ -3446,6 +3601,7 @@ listContainer.appendChild(row);
         : examRunning ? "EXAM RESULT"
         : reason === "timeup" ? "TIME ATTACK RESULT"
         : reason === "sudden" ? "SUDDEN DEATH RESULT"
+        : quizState.style === "ja_to_en" ? "JA→EN RESULT"
         : isContext ? "CONTEXT TEST RESULT"
         : "QUIZ RESULT");
       setText("shc-title", getFullTitle());

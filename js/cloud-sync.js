@@ -285,9 +285,17 @@
         const y = bs[id] || { correct: 0, total: 0 };
         const useY = cloudNum(y.total) > cloudNum(x.total)
           || (cloudNum(y.total) === cloudNum(x.total) && cloudNum(y.correct) > cloudNum(x.correct));
-        wordStats[id] = useY
+        // 和英4択の別枠記録（jaToEnStats）は出題数の多い方を残す（旧データには無い）
+        const ax2 = (x.jaToEnStats && typeof x.jaToEnStats === "object") ? x.jaToEnStats : { correct: 0, total: 0 };
+        const by2 = (y.jaToEnStats && typeof y.jaToEnStats === "object") ? y.jaToEnStats : { correct: 0, total: 0 };
+        const ja = cloudNum(by2.total) > cloudNum(ax2.total)
+          ? { correct: cloudNum(by2.correct), total: cloudNum(by2.total) }
+          : { correct: cloudNum(ax2.correct), total: cloudNum(ax2.total) };
+        const mergedStat = useY
           ? { correct: cloudNum(y.correct), total: cloudNum(y.total) }
           : { correct: cloudNum(x.correct), total: cloudNum(x.total) };
+        if (ja.total > 0) mergedStat.jaToEnStats = ja;
+        wordStats[id] = mergedStat;
       });
       merged.wordStats = wordStats;
 
@@ -313,6 +321,42 @@
         expLog[k] = Math.max(cloudNum(ael[k]), cloudNum(bel[k]));
       });
       merged.expLog = expLog;
+
+      // 日別のクイズ完走数（クエスト用）も日付ごとに多い方を残す
+      const aql = a.quizLog || {}, bql = b.quizLog || {};
+      const quizLog = {};
+      new Set([...Object.keys(aql), ...Object.keys(bql)]).forEach((k) => {
+        quizLog[k] = Math.max(cloudNum(aql[k]), cloudNum(bql[k]));
+      });
+      merged.quizLog = quizLog;
+
+      // クエスト（⑦）: 期間が新しい端末を正とし、同じ期間なら達成済みを和集合にする
+      const aq = (a.quests && typeof a.quests === "object") ? a.quests : {};
+      const bq = (b.quests && typeof b.quests === "object") ? b.quests : {};
+      const mergeQuestBucket = (xDate, xList, yDate, yList) => {
+        const xd = String(xDate || ""), yd = String(yDate || "");
+        const date = xd >= yd ? xd : yd;
+        const list = xd === yd
+          ? [...(Array.isArray(xList) ? xList : []), ...(Array.isArray(yList) ? yList : [])]
+          : (xd > yd ? xList : yList);
+        const seen = new Set();
+        const out = [];
+        (Array.isArray(list) ? list : []).forEach((it) => {
+          const id = it && it.id;
+          if (!id || seen.has(id)) return;
+          seen.add(id);
+          out.push({ id: id, at: String((it && it.at) || "") });
+        });
+        return { date: date, list: out };
+      };
+      const qd = mergeQuestBucket(aq.dailyDate, aq.daily, bq.dailyDate, bq.daily);
+      const qw = mergeQuestBucket(aq.weeklyStart, aq.weekly, bq.weeklyStart, bq.weekly);
+      merged.quests = {
+        dailyDate: qd.date,
+        daily: qd.list,
+        weeklyStart: qw.date,
+        weekly: qw.list
+      };
 
       const exams = [...(Array.isArray(a.examHistory) ? a.examHistory : []), ...(Array.isArray(b.examHistory) ? b.examHistory : [])];
       const seenExams = new Set();

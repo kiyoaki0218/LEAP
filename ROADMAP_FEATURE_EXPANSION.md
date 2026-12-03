@@ -79,12 +79,12 @@ Phase 0 の残り（現在はすべて実装済み。次は Phase 1）：
 
 | ID | 機能名 | 備考 |
 |---|---|---|
-| ② | 和→英4択（Active語彙化）モード | `ja_to_en` スタイル追加 |
+| ② | 和→英4択（Active語彙化）モード | ✅ 実装済み（`ja_to_en` スタイル・`wordStats[id].jaToEnStats`・`leap-v76-ja-to-en`） |
 | ① | チャンク特化クイズ | `chunks_data.js` 生成・`chunk` スタイル追加 |
 | R2 | 全ユーザーランキング | `get_leaderboard` RPC |
 | R3 | 学科・Part別ランキング | R2の `scope` 拡張 |
 | B3 | 週間対戦リーグ | B1の週次集計 |
-| ⑦ | デイリー＆ウィークリークエスト | `userData.quests` 追加 |
+| ⑦ | デイリー＆ウィークリークエスト | ✅ 実装済み（`js/quests.js`・`userData.quests` / `quizLog`・`leap-v75-quests`） |
 
 ---
 
@@ -132,7 +132,7 @@ LEAPの「頻出：〜」コラムと例文からコロケーション（前置�
 - **出題スタイル**: `ja_to_en`（🇯🇵→🇺🇸 和英4択）
 - **出題形式**: 日本語語義＋品詞バッジ → 英単語4択
 - **誤答ダミー**: 同じPart・同じ品詞の単語、類義語・紛らわしい綴りを優先配置
-- **学習記録**: `userData.wordStats[id].jaToEnStats` として別枠記録
+- **学習記録**: `userData.wordStats[id].jaToEnStats` として別枠記録（✅ 実装済み。単語詳細シートに和英正答率を表示、クラウド統合も保持）
 
 ---
 
@@ -180,7 +180,7 @@ LEAPの「頻出：〜」コラムと例文からコロケーション（前置�
 ### ⑦ デイリー＆ウィークリークエスト
 
 - **保存データ**: `userData.quests`（`daily[]`・`dailyDate`・`weekly[]`・`weeklyStart`）
-- **UI**: ホームの目標リング下に「🎯 今日のクエスト」カード。全達成で宝箱演出
+- **UI**: ホームの目標リング下に「🎯 今日のクエスト」カード。全達成で宝箱演出（✅ 実装済み: 紙吹雪）
 
 ---
 
@@ -492,6 +492,8 @@ create table if not exists public.rank_seasons (
 
 | 日付 | 内容 |
 |---|---|
+| 2026-12-03 | Phase 2 の ②（和→英4択）を実装済みに更新（`ja_to_en` スタイル・`#quiz-ja-box`・`wordStats[id].jaToEnStats`・`leap-v76-ja-to-en`）。DBスキーマ変更なし |
+| 2026-12-03 | Phase 2 の ⑦（デイリー＆ウィークリークエスト）を実装済みに更新（`js/quests.js`・`userData.quests` / `quizLog`・`LEAP_QUEST_ALL_DONE_V1`・`leap-v75-quests`）。DBスキーマ変更なし。クエスト全達成の紙吹雪（⑧の残り）も対応済み |
 | 2026-12-01 | Phase 1 の R6（月間MVP・称賛）を実装済みに更新（期間タブ・`topEntry`・`friend_praises`・`leap-v73-monthly-mvp`）。称賛は `supabase/migration_friend_praises.sql` の適用が必要（未適用でもランキング・MVPは動作） |
 | 2026-12-01 | Phase 1 の R1（フレンド内週間ランキング）を実装済みに更新（`js/weekly-ranking.js`・`userData.expLog`・`leap-v72-weekly-ranking`）。DBスキーマは変更せず、同期済み `user_progress.user_data` から週次集計するため `weekly_exp` 列は不要とした |
 | 2026-12-01 | Phase 1 の ③（SM-2）を実装済みに更新（`js/sm2.js`・`userData.sm2Data`・`LeapCloudMerge.mergeSM2`・`leap-v71-sm2`）。卒業条件は「次回間隔20日以上」で旧ステージ4クリア相当。クエスト（⑦）や週間ランキング（R1）は未着手 |

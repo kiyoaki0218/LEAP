@@ -377,26 +377,33 @@
       return quizState.style || effectiveQuizStyle();
     }
 
+    // 和英4択（日本語の語義 → 英単語）のスタイルかどうか
+    function isJaToEnStyle() {
+      return activeQuizStyle() === "ja_to_en";
+    }
+
     function loadUiModes() {
       try {
         const s = localStorage.getItem(QUIZ_STYLE_KEY);
-        if (s === "context" || s === "listening" || s === "spelling" || s === "normal") quizStyle = s;
+        if (s === "context" || s === "listening" || s === "spelling" || s === "ja_to_en" || s === "normal") quizStyle = s;
         const g = localStorage.getItem(GAME_MODE_KEY);
         if (GAME_MODES[g]) gameMode = g;
       } catch (e) {}
       syncModeUi();
     }
 
-    const QUIZ_STYLES = ["normal", "context", "listening", "spelling"];
+    const QUIZ_STYLES = ["normal", "context", "listening", "spelling", "ja_to_en"];
 
     function setQuizStyle(style) {
-      if ((style === "listening" || style === "spelling") && currentSubject === "kobun") {
+      if ((style === "listening" || style === "spelling" || style === "ja_to_en") && currentSubject === "kobun") {
         showAlert({
           title: "このモードはLEAP専用です",
           message: style === "listening"
             ? "古文単語は読み上げの音声だけで出題する設計にしていないため、通常4択モードで出題します。"
-            : "古文単語はスペル入力の対象外のため、通常4択モードで出題します。",
-          icon: style === "listening" ? "🎧" : "🔤"
+            : style === "spelling"
+              ? "古文単語はスペル入力の対象外のため、通常4択モードで出題します。"
+              : "古文単語は和英4択（日本語→古語）の対象外のため、通常4択モードで出題します。",
+          icon: style === "listening" ? "🎧" : style === "spelling" ? "🔤" : "🇯🇵"
         });
         return;
       }
@@ -417,12 +424,13 @@
     }
 
     function syncModeUi() {
-      const activeCls = "flex-1 py-2 text-xs font-bold rounded-lg bg-white shadow-sm text-slate-900 transition-all cursor-pointer";
-      const idleCls = "flex-1 py-2 text-xs font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all cursor-pointer";
+      const activeCls = "flex-1 min-w-[56px] py-2 px-1 text-[10px] leading-tight font-bold rounded-lg bg-white shadow-sm text-slate-900 transition-all cursor-pointer";
+      const idleCls = "flex-1 min-w-[56px] py-2 px-1 text-[10px] leading-tight font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all cursor-pointer";
       const normalBtn = document.getElementById("style-btn-normal");
       const contextBtn = document.getElementById("style-btn-context");
       const listeningBtn = document.getElementById("style-btn-listening");
       const spellingBtn = document.getElementById("style-btn-spelling");
+      const jaToEnBtn = document.getElementById("style-btn-ja-to-en");
       const style = effectiveQuizStyle();
       const isKobun = currentSubject === "kobun";
       if (normalBtn) normalBtn.className = style === "normal" ? activeCls : idleCls;
@@ -443,6 +451,11 @@
         spellingBtn.disabled = isKobun;
         spellingBtn.classList.toggle("opacity-40", isKobun);
       }
+      if (jaToEnBtn) {
+        jaToEnBtn.className = style === "ja_to_en" ? activeCls : idleCls;
+        jaToEnBtn.disabled = isKobun;
+        jaToEnBtn.classList.toggle("opacity-40", isKobun);
+      }
       document.querySelectorAll("[data-game-mode]").forEach(btn => {
         const on = btn.dataset.gameMode === gameMode;
         btn.className = "py-2 text-[11px] font-bold border rounded-lg transition cursor-pointer " +
@@ -461,6 +474,9 @@
           badge.className = "text-[10px] font-bold text-sky-700 bg-sky-50 border border-sky-200 px-1.5 py-0.5 rounded-md";
         } else if (style === "spelling") {
           badge.textContent = `スペル入力 ${ALL_WORDS.length} 語`;
+          badge.className = "text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-md";
+        } else if (style === "ja_to_en") {
+          badge.textContent = `和英4択 ${ALL_WORDS.length} 語`;
           badge.className = "text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-md";
         } else {
           const total = ALL_WORDS.length;
@@ -483,7 +499,9 @@
             ? "音声を聞いて日本語の語義を選ぶリスニングモード。解答後に見出し語と発音記号が出ます。音声は読み上げ設定に関係なく出題時に再生されます。"
             : style === "spelling"
               ? "日本語の語義を見て英単語を入力するスペルモード。大文字・小文字は区別しません。正解・不正解の記録は4択と共通です。"
-              : "英単語を見て日本語の語義を選ぶ通常モード。選択肢が出る前に“自力想起”の時間があります。";
+              : style === "ja_to_en"
+                ? "日本語の語義から英単語を選ぶ和英4択（使える語彙にする）モード。正解・不正解は4択と共通で、和英の正答率は単語詳細にも出ます。"
+                : "英単語を見て日本語の語義を選ぶ通常モード。選択肢が出る前に“自力想起”の時間があります。";
       }
       const gameHint = document.getElementById("game-mode-hint");
       if (gameHint) {

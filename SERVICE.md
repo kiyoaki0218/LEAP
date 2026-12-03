@@ -21,7 +21,7 @@
 - **構成**: ビルド不要の**静的サイト**。`index.html` に HTML（マークアップ）とアプリ本体のインライン JS を持ち、基盤 JS は `js/core.js`、全国一斉模試は `js/mock-exam.js`、クラウド同期・フレンドは `js/cloud-sync.js`、出題エンジン（範囲選択・採点・タイマー・到達度テスト・デイリーチャレンジ）は `js/quiz-engine.js`、辞典・実績・ショップは `js/ui-stats-dict.js`、アプリ固有 CSS は `assets/css/app.css`（いずれも外部ファイル）、データは `*_data.js` の JS 定数。
 - **バックエンドは任意**: 基本は **localStorage** のみでオフライン動作。`supabase_config.js` に URL / anon key を設定すると **Supabase**（Auth / Postgres / RLS）によるクラウド同期・相互フレンド・お知らせ・意見箱が有効になる。未設定なら従来どおりローカルのみで正常動作する（お知らせは非表示、意見箱は文面コピーのみ）。
 - **収録**: 英単語 2,300 語（Part 1〜5）／例文・単語詳細 2,300 語分・例文クイズ 2,000 語分／参考資料 5 章／接辞 32 グループ・132 語根／古文単語 293 語（5 章・5 章は一部）・古文詳細 293 語分（例文 639 件）。
-- **主な遊び**: 通常4択・例文穴埋め・リスニング4択・スペル入力・60秒スプリント・サドンデス、到達度テスト（50問・25分・S〜D判定）、**全国一斉模試（日時指定の時間割制・ハイブリッド偏差値・志望校判定）**、デイリーチャレンジ、忘却曲線の苦手復習、学習カレンダー/Part別マスター率の振り返り、コイン/EXP/レベル、称号・フレーム・アバター、実績 115 種（進捗バー・「あと少しで解除」付き）、共有URL（挑戦状）、任意ログインによるクラウド同期・相互フレンドの詳細ステータス閲覧。運営向けに **お知らせ**（ホーム表示）と **意見箱**（匿名可）、管理者用の `admin.html`（模試管理・新規模試作成・過去成績集約・お知らせ CRUD・意見トリアージ）を持つ。
+- **主な遊び**: 通常4択・例文穴埋め・リスニング4択・スペル入力・和英4択（日本語→英単語）・60秒スプリント・サドンデス、到達度テスト（50問・25分・S〜D判定）、**全国一斉模試（日時指定の時間割制・ハイブリッド偏差値・志望校判定）**、デイリーチャレンジ、忘却曲線の苦手復習、学習カレンダー/Part別マスター率の振り返り、コイン/EXP/レベル、称号・フレーム・アバター、実績 115 種（進捗バー・「あと少しで解除」付き）、共有URL（挑戦状）、任意ログインによるクラウド同期・相互フレンドの詳細ステータス閲覧。運営向けに **お知らせ**（ホーム表示）と **意見箱**（匿名可）、管理者用の `admin.html`（模試管理・新規模試作成・過去成績集約・お知らせ CRUD・意見トリアージ）を持つ。
 - **ホスティング**: 静的ホスティング（Vercel 想定。`vercel.json` なし、`.vercel/` は gitignore）。
 - **主要ファイル**: `index.html`（アプリ本体）、`js/core.js`（称号・ゾーン・画面遷移の基盤）、`js/mock-exam.js`（全国一斉模試）、`js/cloud-sync.js`（Supabase 認証・クラウド同期・フレンド）、`js/quiz-engine.js`（出題エンジン・到達度テスト・タイマー）、`js/quiz-resume.js`（つづきからの保存データ）、`js/cloud-merge.js`（苦手単語・克服記録のクラウド統合）、`js/effects.js`（紙吹雪・演出 ON/OFF・コンボ効果音の音程）、`tests/`（`resume` / `cloud-merge` / `effects` などの単体テスト）、`js/ui-stats-dict.js`（辞典・単語詳細・参考資料・実績・ショップ）、`js/classic-mode.js`（初期版UI＝クラシック表示モード）、`assets/css/app.css`（アプリ固有 CSS）、`admin.html` ＋ `js/admin.js`（管理者ダッシュボード）、`supabase_config.js`（Supabase 公開設定の共有）、`words_data.js`、`examples_data.js`、`reference_data.js`、`affix_data.js`、`mock_schools_data.js`（模試の志望校マスタ）、`difficulty_data.js`（Part別の難易度）、`updates_data.js`（アプリ内の更新履歴）、`kobun/kobun_words_data.js`、`kobun/kobun_details_data.js`、`sw.js`、`manifest.json`、`supabase/schema.sql`（DB/RLS・模試集計RPC・意見箱RPC）、`supabase/admin_roles.sql`（管理者の一覧・付与・解除RPC）、`supabase/migration_mock_public.sql`（模試の公開スケジュールRPC）、`LEAP単語データ/`・`古文単語データ/`（元データ）、`patches/`（データ生成・一括改修スクリプト）。
 
@@ -91,7 +91,7 @@
 
 | id | 画面 | 役割 |
 |---|---|---|
-| `screen-home` | ホーム | ゾーン切替、お知らせ（模試のお知らせは模試ページへの直リンク付き）、次回模試バナー（開催中は残り時間）、はじめてガイド（学習履歴ゼロの人だけ）、クイズ／デイリーの主導線、プレイヤーカード、連続学習、苦手バナー、**常時表示の準メニュー**（3列のコンパクトタイル＝到達度テスト・模試・学習記録・語源ラッシュ・ショップ・フレンド・実績、3列のツール＝辞典・ご意見・設定、その下にアップデート情報）、今日の目標リング（`DAILY_GOAL_COUNT`=20問／日、`dailyLog` で進捗、達成でトースト）、つづきからバナー（`LEAP_QUIZ_RESUME_V1`）、前回の到達度テストカード（`examHistory`）、最近の学習履歴 |
+| `screen-home` | ホーム | ゾーン切替、お知らせ（模試のお知らせは模試ページへの直リンク付き）、次回模試バナー（開催中は残り時間）、はじめてガイド（学習履歴ゼロの人だけ）、クイズ／デイリーの主導線、プレイヤーカード、連続学習、苦手バナー、**常時表示の準メニュー**（3列のコンパクトタイル＝到達度テスト・模試・学習記録・語源ラッシュ・ショップ・フレンド・実績、3列のツール＝辞典・ご意見・設定、その下にアップデート情報）、今日の目標リング（`DAILY_GOAL_COUNT`=20問／日、`dailyLog` で進捗、達成でトースト）、つづきからバナー（`LEAP_QUIZ_RESUME_V1`）、前回の到達度テストカード（`examHistory`）、今日のクエスト（デイリー3件・ウィークリー3件、達成でコイン・全達成で紙吹雪）、最近の学習履歴 |
 | `screen-select` | 出題範囲＆設定 | スタイル／ゲームモード／Part・カスタム範囲／出題数／学習状況フィルタ |
 | `screen-quiz` | クイズ | 問題カード、4択、タイマー、コンボ、次へ |
 | `screen-result` | 結果 | スコア、正答率、間違い一覧、共有・画像保存・再挑戦 |
@@ -300,14 +300,16 @@ const MOCK_TIER_LABELS = { 1: "最難関", 2: "難関", 3: "中堅", 4: "チャ�
 | `context`（例文・文脈テスト） | 例文の空所に入る語を4択で選ぶ。和訳表示・例文読み上げあり | 英単語ゾーン。古文では同じ `context` を「📝 例文」として使い、古典の例文の空所に入る古語を4択で選ぶ |
 | `listening`（リスニング4択） | 見出し語を隠し、音声だけを聞いて日本語の語義を4択で選ぶ。解答後に見出し語・IPAを開示 | 英単語ゾーンのみ（古文は押すと案内を表示）。音声は `voiceEnabled` に関係なく出題時に自動再生（🔊で再再生） |
 | `spelling`（スペル入力） | 日本語の語義（＋品詞バッジ）を見て英単語を入力する。大文字・小文字は区別しない | 英単語ゾーンのみ（古文は押すと案内を表示）。選択肢は表示しない |
+| `ja_to_en`（和英4択） | 日本語の語義（＋品詞バッジ）を見て英単語を4択で選ぶ。解答後に見出し語・IPAを開示 | 英単語ゾーンのみ（古文は押さえると案内を表示）。音声は出題時に自動再生しない（答えが見えるため） |
 
-- 出題スタイルは `LEAP_QUIZ_STYLE_V1` に保存（`normal` / `context` / `listening`。未知の値は `normal` にフォールバック）。
+- 出題スタイルは `LEAP_QUIZ_STYLE_V1` に保存（`normal` / `context` / `listening` / `spelling` / `ja_to_en`。未知の値は `normal` にフォールバック）。
 - 古文ゾーンではスタイルボタンの文言を「📝 例文」に切り替える（ボタンの 4 列レイアウトは LEAP と共通）。
 - スペル入力では `quiz-spelling-box`（語義＋入力欄＋決定）を表示し、見出し語と選択肢を隠す。採点は `submitSpellingAnswer()` が入力値を突き合わせ、**コイン・EXP・苦手登録・実績・学習状況は4択と同じ `handleAnswer()` に委譲**する（学習記録の整合性を保つため）。解答後は見出し語・IPAを開示し、誤答時は「あなたの解答 / 正解」を表示する。
 - **入力補助**: 出題時に `focusSpellingInput()` で入力欄を自動フォーカスし、毎問の「入力欄タップ」を省く（`renderQuestion()` のスペル分岐から `requestAnimationFrame` + 40ms で呼ぶ。スペルボックスの余白をタップしてもフォーカスされる）。端末キーボードはそのまま使う（`lang="en"` / `autocapitalize="off"` / `enterkeyhint="go"`）。スマホではキーボードを英字（ABC）に切り替える必要がある旨を入力欄下に明記する。**アプリ内キーボード（`quiz-spelling-pad`）は 2026-11-28 に廃止**（端末標準キーボードで十分との判断）。出題語の文字数（`n文字`）を入力欄の横に表示する（`#quiz-spelling-length`）。リスニングでも `#quiz-listening-length` に同じ文字数ヒントを出す。
 
 
-- リスニングでは `quiz-listening-box` を表示し、`quiz-word-row`（見出し語・IPA）を隠す。出題直後に `speakListeningWord()` で再生し、選択肢の自力想起マスクは他スタイルと同じく `brainFirstDelayMs()` だけ待つ。解答後は `revealListeningAnswer()` が見出し語を開示する。
+- 和英4択では `quiz-ja-box`（語義＋品詞バッジ）を表示し、`quiz-word-row`（見出し語・IPA）を隠す。選択肢は `buildQuizQuestion(targetWord, "word", …)` で英単語を作り、解答後に `revealJaToEnAnswer()` が見出し語・IPAを開示して読み上げる。出題時の自動読み上げは答えが分かってしまうため行わない。正誤は `wordStats[id]` の共通記録に加えて `wordStats[id].jaToEnStats`（`{ correct, total }`）にも別枠で残し、単語詳細シートに「🇯🇵→🇺🇸 和英4択 正答率」を表示する。ダミー選択肢は共通の `pickDistractorWords()`（同品詞・苦手・似た綴り優先）。
+- リスニングでは `quiz-listening-box` を表示し、`quiz-word-row`（見出し語・IPA）を隠す。出題直後に `speakListeningWord()` で再生し、選択肢の自力想起マスクは他スタイルと同じく `brainFirstDelayMs()` だけ待つ。解答後は `revealListeningAnswer()` が見出し語を開示する。古文の読み上げは、表示の歴史的仮名遣いではなく `js/kobun-reading.js`（`LeapKobunReading`）で現代仮名遣いに直した読みを `ja-JP` で読む（例:「あはれなり」→「あわれなり」）。
 - 例文クイズは `LEAP_WORD_DETAILS` の `examples[].prompt`（空所化済み）を優先。無ければ `LEAP_EXAMPLE_DATA` から `buildCloze()` で空所化。
 - 例文があるのは ID 1〜2000。範囲に例文付き単語が無い場合は UI が「例文あり 0 語」と警告。
 - **古文の例文クイズ**: `getContextData()` が古文ゾーンでは `w.detail.examples` から「見出し語の訳に対応し空所を作れる例文（`quizEligible` かつ `answer` あり）」をランダムに選び、`prompt`（`【…】` を `[ ____ ]` にした原文）を出題する。選択肢は古語（`optionMode = "word"`）で、各選択肢の下に語義を添える。訳（`【…】` ハイライト）は出題時から表示し、解答後に原文の該当語をハイライト＋出典を開示する。例文が無い語だけ従来の「現代語訳 → 古語」にフォールバックする。読み上げは `ja-JP`。
@@ -454,6 +456,24 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
 ### 4.13 今日の目標
 
 - ホームのリング（SVG、`#home-goal-ring`）が `userData.dailyLog[today]` / 目標問数を表示。目標は通常 20 問だが、**志望校ロードマップがあれば「1日の新規語数 ＋ 復習期限の来た苦手語数」**（`roadmapDailyTarget()`）に置き換わる。20問に到達した日は `LEAP_DAILY_GOAL_SEEN_V1` で1日1回だけトーストを出す。
+
+### 4.13.1 デイリー＆ウィークリークエスト（計画書 ⑦）
+
+ホームの「🎯 今日のクエスト」カード（`#home-quests-card`）に、デイリー3件とウィークリー3件を進捗バー付きで表示する。判定・付与は `js/quests.js`（`LeapQuests`、DOM 非依存・`tests/quests.test.js` で検証）。
+
+| 期間 | クエスト | 判定に使う記録 | 報酬 |
+|---|---|---|---|
+| デイリー | ✍️ 20問に解答する | `dailyLog[today]` | 30 コイン |
+| デイリー | 🎯 15問正解する | `expLog[today] ÷ 10` | 40 コイン |
+| デイリー | 🏁 クイズを1回やりきる | `quizLog[today]` | 30 コイン |
+| ウィークリー | 📚 100問に解答する | 今週（月曜〜今日）の `dailyLog` 合計 | 100 コイン |
+| ウィークリー | 🌟 70問正解する | 今週の `expLog ÷ 10` 合計 | 120 コイン |
+| ウィークリー | 🔥 4日学習する | 今週 `dailyLog > 0` の日数 | 80 コイン |
+
+- **付与**: `updateUserUI()` の先頭で `checkQuests()` を呼び、未付与の達成分だけコインを加算する。達成済みは `userData.quests`（`dailyDate` / `daily[]` / `weeklyStart` / `weekly[]`）に残すので二重付与しない。クイズ完走時は `recordQuizCompletion()` が `bumpQuizLog()` で `userData.quizLog` を +1 する。
+- **リセット**: 日付が変わるとデイリー、週（月曜）が変わるとウィークリーの達成記録を破棄する（進捗は日別記録から再計算するため、追加のカウンタ移行は不要）。
+- **演出**: 今日の3件をすべて達成した日は、`LEAP_QUEST_ALL_DONE_V1` で1日1回だけ `launchConfetti()` を実行する（設定の演出 ON/OFF に従う）。
+- **クラウド同期**: `quizLog` は日付ごとに大きい方、`quests` は期間が新しい端末を正とし、同じ期間なら達成済みの和集合を採る（`js/cloud-sync.js`）。
 
 ### 4.14 志望校ロードマップ（`screen-roadmap`）
 
@@ -629,6 +649,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 - **PWA**: `manifest.json`（standalone）。ホームにインストールバナー（iOS Safari は手順文言を変更、`LEAP_PWA_BANNER_DISMISSED_V1` で非表示）。
 - **音声読み上げ**: `voiceEnabled`（初期 ON）。クイズの単語、例文、辞典の詳細、リーダー本文を読み上げ。ゾーンで言語を切替。ON/OFF は設定シートのボタンと、クイズ画面（`screen-quiz`）右上の 🔊 ボタン（`#quiz-voice-toggle`）のどちらからでも切り替えられる（同じ `voiceEnabled` を更新し、`refreshVoiceButtons()` が両方の表示をそろえる）。
 - **読み上げ速度調整**: `LEAP_TTS_SPEED_V1`（`0.8` / `1.0` / `1.2` / `1.5`、初期値 `1.0`）。設定シートの選択ピルまたはリスニング画面の速度ボタン（タップでサイクル切替）から変更可能。`speakEnglish` の `utter.rate` に適用。
+- **古文の読み上げ**: 見出し語・例文は歴史的仮名遣いで書かれているため、TTS に渡す前に `js/kobun-reading.js`（`LeapKobunReading`）で現代仮名遣いに直してから `ja-JP` で読む（画面の表示は歴史的仮名遣いのまま）。`toModernKana()` は語中のハ行→ワ行（あはれ→あわれ / なほ→なお）、ゐ・を・ぢ・づの字種、長音（けふ→きょう / まうす→もうす）、促音化（思ひて→思って）、語尾の「ふ」→「う」（ならふ→ならう）を変換し、語頭のハ行（はべり / ふるさと / ひま）はそのまま残す。読みが崩れる語は `OVERRIDES` で個別指定し、`word.reading` があれば優先する（`wordSpeechText()`）。呼び出しは `speakQuizWord()`（クイズ・単語詳細）、`speakQuizExample()` / `speakDetailExample()`（例文）。
 - **自動再生制限対策（iOS/iPadOS）**: 最初のユーザー操作（`pointerdown` / `touchstart` / `touchend` / `click` / `keydown`、capture）で `unlockSpeech()` を呼び、**空文字の発話を同期実行**して音声エンジンをアンロックする。iPadOS は `pointerdown` だけでは不十分なことがあるため `click` / `touchend` でも再試行し、アンロック用の発話は直後の `cancel()` で消さない。
 - **発話の同期実行**: 操作から 1 秒以内の `speakEnglish()` はユーザー操作内とみなして `speak()` を**同期的に**呼ぶ（iOS/iPadOS は `setTimeout` 経由の初回発話を無視する）。それ以外は `cancel()` 後に短い遅延を置いて発話する。
 - **声の選択**: `initSpeechSynthesis()` が `voiceschanged` を購読して声を再取得し、`pickTtsVoice()` が `en-US` / `ja-JP` に合う声を選ぶ。Safari は `utter.voice` が未設定だと発話せず止まることがある（WebKit bug 243055）ため、言語一致がなければ先頭の声を必ず割り当てる。一時エラー時は一度再試行する。
@@ -666,12 +687,13 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 | `LEAP_SELECTED_PARTS_V1` | 英単語で選択中の Part ID 配列 |
 | `LEAP_KOBUN_SELECTED_PARTS_V1` | 古文で選択中の Part ID 配列 |
 | `LEAP_CUSTOM_RANGE_V1` / `LEAP_KOBUN_CUSTOM_RANGE_V1` | カスタム ID 範囲（開始・終了） |
-| `LEAP_QUIZ_STYLE_V1` | `"normal"` / `"context"` / `"listening"` / `"spelling"` |
+| `LEAP_QUIZ_STYLE_V1` | `"normal"` / `"context"` / `"listening"` / `"spelling"` / `"ja_to_en"` |
 | `LEAP_QUIZ_RESUME_V1` | 中断したクイズの再開情報（`{ v, subject, ids[], index, style, label, correctCount, combo, maxCombo, earnedCoins, earnedExp, score, mistakeIds[], isDaily, isWeak, savedAt }`） |
 | `LEAP_FEEDBACK_V1` | 正誤の効果音・バイブ（`"0"` でOFF。未設定はON） |
 | `LEAP_MOTION_V1` | 演出アニメーション・紙吹雪（`"1"` / `"0"`。未設定は OS の `prefers-reduced-motion` に連動） |
 | `LEAP_TTS_SPEED_V1` | 音声読み上げの速度倍率（`"0.8"` / `"1.0"` / `"1.2"` / `"1.5"`。未設定は `"1.0"`） |
 | `LEAP_DAILY_GOAL_SEEN_V1` | 今日の目標達成トーストを出した日（`YYYY-MM-DD`） |
+| `LEAP_QUEST_ALL_DONE_V1` | 今日のクエストを全達成して紙吹雪を出した日（`YYYY-MM-DD`） |
 | `LEAP_GAME_MODE_V1` | `"normal"` / `"sprint"` / `"sudden"` |
 | `LEAP_QUIZ_STATUS_FILTER_V2` | 学習状況フィルタ（配列。V1 は旧形式） |
 | `LEAP_DICTIONARY_FILTER_V1` | 辞典の Part / ID範囲 / 学習状況フィルタ |
@@ -705,7 +727,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
   coins, exp, level,
   prefix, suffix, purchasedPrefixes[], purchasedSuffixes[],
   ownedFrames[], equippedFrame, ownedAvatars[], equippedAvatar,
-  wordStats: { [wordId]: { correct, total } },      // 単語別の正解/出題回数
+  wordStats: { [wordId]: { correct, total, jaToEnStats: { correct, total } } }, // 単語別の正解/出題回数（jaToEnStats は和英4択の別枠）
   weakWords: { [wordId]: { id, word, meaning, count, stage, nextReview, lastReviewed, source, interval, ef } }, // source: quiz / mock / exam / review / daily
   sm2Data: { [wordId]: { ef, interval, repetitions, lastReviewed } }, // 忘却曲線SM-2（ef=難易度・interval=次回間隔日数）
   scoreHistory: [ { score, correct, total, accuracy, combo, coins, range, date, isDaily } ], // 最大5件
@@ -713,6 +735,8 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
   examHistory: [ { id, date, subject, range, correct, total, accuracy, grade, seconds } ], // 到達度テスト 最大20件
   dailyLog: { "YYYY-MM-DD": n }, // 学習カレンダー用の日別解答数（最大400日分）
   expLog: { "YYYY-MM-DD": n }, // 日別の獲得EXP（フレンド内週間ランキング用・最大120日分）
+  quizLog: { "YYYY-MM-DD": n }, // 日別のクイズ完走数（デイリークエスト用・最大60日分）
+  quests: { dailyDate: "YYYY-MM-DD", daily: [ { id, at } ], weeklyStart: "YYYY-MM-DD", weekly: [ { id, at } ] }, // 達成済みクエスト（期間が変わるとリセット）
   totalQuizzes, maxComboEver,
   streak, streakFreezeCount, lastPlayDate, lastDailyDate, dailyClears, reviewClears,
   voiceEnabled, affixStats: {}, readerRuns, dictOpened
@@ -1107,6 +1131,9 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-03 | 🔊 **古文の読み上げを現代仮名遣いの読みに修正**。これまでは TTS が画面の歴史的仮名遣いをそのまま読むため、「あはれなり」を「あはれなり（aharenari）」、「なほ」を「なほ」と読んでいた。新規 `js/kobun-reading.js`（`LeapKobunReading`、DOM 非依存）を追加し、読み上げ時だけ現代仮名遣いに変換する。①語中のハ行→ワ行（あはれ→あわれ / なほ→なお / いふ→いう / おほす→おおす）、②ゐ・を・ぢ・づの字種（ゐる→いる / をかし→おかし / めづ→めず）、③長音（けふ→きょう / せう→しょう / まうす→もうす / やう→よう / ぎやうがう→ぎょうごう）、④促音化（思ひて→思って / いひたる→いったる）、⑤語尾の「ふ」→「う」（ならふ→ならう）。語頭のハ行（はべり / ふるさと / ひま）は変えない。自動変換で崩れる語（つかうまつる・あらまほし・なでふ・いうなり など）は `OVERRIDES` で個別指定し、`word.reading` があれば優先する。適用先は `speakQuizWord()`（クイズ・単語詳細）、`speakQuizExample()` / `speakDetailExample()`（古文の例文）で、音声は `ja-JP`。例文クイズ・和英4択の解答後読み上げも同じ関数を通す。画面表示・保存データは変更なし。単体テスト `tests/kobun-reading.test.js`（11件）を追加し、古文293語の変換結果を目視確認。`sw.js` の `ASSETS` に追加。`APP_VER=leap-v77-kobun-tts` / `CACHE=leap-v100`。|
+| 2026-12-03 | 🇯🇵→🇺🇸 **和英4択（Active語彙化）モード（計画書 Phase 2 の ②）**。出題スタイルに `ja_to_en` を追加し、範囲選択のスタイル行に「🇯🇵 和英」ボタン（`#style-btn-ja-to-en`、5列。狭い画面では折り返し）を追加した。日本語の語義＋品詞バッジを問題文（`#quiz-ja-box`）に出し、選択肢は `buildQuizQuestion(targetWord, "word", …)` の英単語4択（ダミーは同品詞・苦手・似た綴り優先の共通 `pickDistractorWords()`）。解答後に `revealJaToEnAnswer()` が見出し語・IPAを開示して読み上げ、出題時は答えが見えるため自動読み上げをしない。選択肢の下の語義表示は和英では出さない。正誤は `wordStats[id]` の共通記録に加えて `wordStats[id].jaToEnStats` に別枠記録し、単語詳細シートに和英正答率を表示（`js/cloud-sync.js` の統合も `jaToEnStats` を保持）。古文ゾーンでは押すと案内を表示して通常4択に固定。`APP_VER=leap-v76-ja-to-en` / `CACHE=leap-v99`。|
+| 2026-12-03 | 🎯 **デイリー＆ウィークリークエスト（計画書 Phase 2 の ⑦）**。ホームに「🎯 今日のクエスト」カード（`#home-quests-card`）を追加し、デイリー3件（20問解答・15問正解・クイズ1回完走）とウィークリー3件（100問解答・70問正解・4日学習、月曜はじまり）を進捗バー付きで表示する。判定・付与は新規 `js/quests.js`（`LeapQuests.normalize` / `counters` / `evaluate`）に集約し、進捗は既存の `dailyLog`・`expLog` と新規 `userData.quizLog`（`recordQuizCompletion` が `bumpQuizLog()` で記録）から求める。達成すると `checkQuests()`（`updateUserUI()` の先頭）が自動でコインを付与し、`userData.quests` に記録するので二重付与しない。今日の3件を全達成した日は `LEAP_QUEST_ALL_DONE_V1` で1日1回だけ紙吹雪を出す。クラウド統合は `quizLog` を日付ごとの max、`quests` を期間が新しい方＋達成済みの和集合でマージ。`sw.js` の `ASSETS` に `js/quests.js` を追加、単体テスト `tests/quests.test.js`（11件）を追加。`APP_VER=leap-v75-quests` / `CACHE=leap-v98`。|
 | 2026-12-03 | 📜 **古文単語の単語と例文のずれを修正**。`kobun/kobun_words_data.js` の No.51〜53・68・69・77・78・89・90・100・101・114〜123・140〜141 の23語で、`num` / `id` が元データ `古文単語データ/*.txt` の見出し番号と食い違っていた（例: No.100 が「さらなり」、No.101 が「きよらなり」と逆）。例文・解説は txt から番号順に生成した `kobun/kobun_details_data.js` 側が正しいため、単語データの番号を txt に合わせて振り直し、同じ番号どうしが対応するようにした。`kobun_details_data.js` は再生成しても差分なし。全293語について txt の見出しと `word` の一致（不一致0件）・`num`/`id` の重複なし・各語の例文の空欄語がその語の活用形になっていることを機械確認。`APP_VER=leap-v74-kobun-example-fix` / `CACHE=leap-v97`。|
 | 2026-12-01 | 👑 **月間MVP・称賛（計画書 Phase 1 の R6）**。ランキングに「今週 / 今月」の期間タブを追加し（`js/weekly-ranking.js` に `monthStart` / `resolveRange` / `periodStats` / `monthlyStats` / `topEntry` を追加）、「今月」表示では1位を「👑 今月のMVP」としてパネル上部に表示する。MVPと各フレンド行に「👏 称賛」ボタンを追加し、`friend_praises`（`from_id` / `to_id` / `month` で一意、送信者と承認済みフレンドのみ書けるRLS）に1人1回/月で保存する（`praiseFriend()` / `loadPraises()`）。**SQL未適用の環境ではボタンを出さず、ランキングとMVP表示はそのまま動く**。移行SQLは `supabase/migration_friend_praises.sql`（何度実行しても安全）。テストは `tests/weekly-ranking.test.js` に月間・MVPの5グループを追加。`APP_VER=leap-v73-monthly-mvp` / `CACHE=leap-v96`。|
 | 2026-12-01 | 🏆 **フレンド内の週間ランキング（計画書 Phase 1 の R1）**。フレンド画面の「🏆 順位」タブで、今週（月曜はじまり〜今日）の獲得EXP・正解数をフレンド内で並べる。DBスキーマ変更なしで、同期済み `user_progress.user_data` から集計する。純粋ロジックは `js/weekly-ranking.js`（`weekStart` / `weeklyStats` / `buildRanking` / `medal`）。日別の獲得EXPを `userData.expLog` に記録し（`grantCorrectAnswerReward()`、最大120日分）、正解数は「1問正解=10 EXP」で換算。指標は「EXP / 正解数」で切替、同値は同順位、自分は青枠＋「あなた」。未ログインは自分のみ＋ログイン導線、フレンド0人は追加導線。クラウド統合は `expLog` を日付ごとの max でマージ。テスト `tests/weekly-ranking.test.js`（7グループ）。`APP_VER=leap-v72-weekly-ranking` / `CACHE=leap-v95`。|
