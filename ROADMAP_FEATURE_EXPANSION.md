@@ -3,6 +3,8 @@
 このドキュメントは、LEAP 4択英単語クイズ（PWA）の次期開発計画と詳細仕様をまとめた**唯一の計画書**です。
 旧 `ROADMAP_FEATURE_EXPANSION.md`（12大テーマ）と `FRIEND_FEATURES_PLAN.md`（フレンド機能拡張総合計画書）を統合しています。
 
+> **2026-12-04 追記**: 直近の8つの要望（本誌ビュー・ホーム整理・忘却曲線のPart絞り・マスター基準・デイリー・累計解答・辞書の次へ・分野別学習状況）は `docs/総合計画_2026-12.md` にまとめています。実装順・共通基盤（`js/word-status.js`）・未決事項はそちらを参照。
+
 ---
 
 ## 目次
@@ -492,6 +494,7 @@ create table if not exists public.rank_seasons (
 
 | 日付 | 内容 |
 |---|---|
+| 2026-12-04 | 直近8要望の総合計画 `docs/総合計画_2026-12.md` を追加（実装は未着手）。判定・集計を `js/word-status.js` に一元化する方針を提示 |
 | 2026-12-03 | Phase 2 の ②（和→英4択）を実装済みに更新（`ja_to_en` スタイル・`#quiz-ja-box`・`wordStats[id].jaToEnStats`・`leap-v76-ja-to-en`）。DBスキーマ変更なし |
 | 2026-12-03 | Phase 2 の ⑦（デイリー＆ウィークリークエスト）を実装済みに更新（`js/quests.js`・`userData.quests` / `quizLog`・`LEAP_QUEST_ALL_DONE_V1`・`leap-v75-quests`）。DBスキーマ変更なし。クエスト全達成の紙吹雪（⑧の残り）も対応済み |
 | 2026-12-01 | Phase 1 の R6（月間MVP・称賛）を実装済みに更新（期間タブ・`topEntry`・`friend_praises`・`leap-v73-monthly-mvp`）。称賛は `supabase/migration_friend_praises.sql` の適用が必要（未適用でもランキング・MVPは動作） |

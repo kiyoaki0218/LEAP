@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v77-kobun-tts";
+      const APP_VER = "leap-v81-admin-notify";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -192,7 +192,7 @@
 
         <button type="button" id="btn-daily-challenge" onclick="startDailyChallenge()" class="w-full py-3.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 active:scale-[0.99] text-white font-bold rounded-xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer">
           <span>🌟 デイリーチャレンジ</span>
-          <span id="daily-badge" class="text-[11px] font-extrabold bg-white/25 px-2 py-0.5 rounded-full">1日1回 コイン2倍！</span>
+          <span id="daily-badge" class="text-[11px] font-extrabold bg-white/25 px-2 py-0.5 rounded-full">1日1回 30問</span>
         </button>
       </div>
 
@@ -215,10 +215,9 @@
             <button type="button" id="home-login-pill" onclick="openAccount()" class="hidden mt-2 w-full py-1.5 bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 text-[11px] font-bold rounded-lg transition cursor-pointer">☁️ ログイン（任意・機種変更の引き継ぎ）</button>
           </div>
         </div>
-      </div>
 
-      <!-- 今日の目標（1日20問） -->
-      <div id="home-daily-goal" class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4 flex items-center gap-4">
+        <!-- 今日の目標（1日20問）: プレイヤーカードと1枚に統合 -->
+        <div id="home-daily-goal" class="mt-3 pt-3 border-t border-slate-100 flex items-center gap-3">
         <div class="relative w-16 h-16 shrink-0">
           <svg viewBox="0 0 36 36" class="w-16 h-16 -rotate-90">
             <circle cx="18" cy="18" r="15.5" fill="none" stroke="#e2e8f0" stroke-width="4"></circle>
@@ -232,26 +231,47 @@
           <p id="home-goal-done" class="hidden text-[11px] font-bold text-emerald-600 mt-0.5">🎉 達成！おつかれさま</p>
         </div>
         <button type="button" onclick="navigate('screen-select')" class="shrink-0 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-xl transition cursor-pointer">続ける</button>
+        </div>
       </div>
 
-      <!-- 今日のクエスト（デイリー／ウィークリー） -->
-      <div id="home-quests-card" class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4">
-        <div class="flex items-center justify-between gap-2">
-          <p class="text-sm font-extrabold text-slate-900">🎯 今日のクエスト</p>
-          <span id="home-quests-count" class="text-[11px] font-bold text-slate-400 tabular-nums">0 / 3</span>
-        </div>
-        <div id="home-quests-daily" class="mt-3 space-y-2"></div>
-        <div class="mt-3 pt-3 border-t border-slate-100">
-          <div class="flex items-center justify-between gap-2">
-            <p class="text-[11px] font-extrabold text-slate-500">🗓 今週のクエスト（月曜はじまり）</p>
-            <span id="home-quests-weekly-count" class="text-[10px] font-bold text-slate-400 tabular-nums">0 / 3</span>
+      <!-- 今日のクエスト（デイリー／ウィークリー）。既定は閉じ、サマリに達成数だけ出す -->
+      <details id="home-quests-card" data-home-fold="quests" class="home-fold bg-white border border-slate-200 rounded-2xl shadow-sm">
+        <summary class="flex items-center justify-between gap-2 p-4 cursor-pointer">
+          <span class="flex items-center gap-2 min-w-0">
+            <span>🎯</span>
+            <span class="text-sm font-extrabold text-slate-900 truncate">今日のクエスト</span>
+          </span>
+          <span class="flex items-center gap-2 shrink-0">
+            <span id="home-quests-count" class="text-[11px] font-bold text-slate-400 tabular-nums">0 / 3</span>
+            <span class="home-fold-arrow text-slate-400 text-xs">▾</span>
+          </span>
+        </summary>
+        <div class="px-4 pb-4">
+          <div id="home-quests-daily" class="space-y-2"></div>
+          <div class="mt-3 pt-3 border-t border-slate-100">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-[11px] font-extrabold text-slate-500">🗓 今週のクエスト（月曜はじまり）</p>
+              <span id="home-quests-weekly-count" class="text-[10px] font-bold text-slate-400 tabular-nums">0 / 3</span>
+            </div>
+            <div id="home-quests-weekly" class="mt-2 space-y-2"></div>
           </div>
-          <div id="home-quests-weekly" class="mt-2 space-y-2"></div>
         </div>
-      </div>
+      </details>
 
-      <!-- 志望校ロードマップ（ホーム常設） -->
-      <div id="home-roadmap-card" class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4"></div>
+      <!-- 志望校ロードマップ（ホーム常設・サマリ＋展開） -->
+      <details id="home-roadmap-fold" data-home-fold="roadmap" class="home-fold bg-white border border-slate-200 rounded-2xl shadow-sm">
+        <summary class="flex items-center justify-between gap-2 p-4 cursor-pointer">
+          <span class="flex items-center gap-2 min-w-0">
+            <span>🎯</span>
+            <span class="text-sm font-extrabold text-slate-900 truncate">志望校ロードマップ</span>
+          </span>
+          <span class="flex items-center gap-2 shrink-0">
+            <span id="home-roadmap-summary" class="text-[11px] font-bold text-slate-400 text-right">タップで開く</span>
+            <span class="home-fold-arrow text-slate-400 text-xs">▾</span>
+          </span>
+        </summary>
+        <div id="home-roadmap-card" class="px-4 pb-4"></div>
+      </details>
 
       <!-- つづきから（中断したクイズ） -->
       <div id="home-resume-banner" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-4 shadow-sm">
@@ -348,15 +368,10 @@
       <div id="home-more-menu" class="space-y-3">
         <p class="text-[11px] font-extrabold text-slate-400 tracking-widest px-1">メニュー</p>
         <div class="grid grid-cols-3 gap-2">
-          <button type="button" class="menu-tile" onclick="navigate('screen-exam')">
+          <button type="button" class="menu-tile" onclick="openTestHub()">
             <span class="menu-tile-icon">🎓</span>
-            <span class="menu-tile-label">到達度テスト</span>
-            <span class="menu-tile-sub">実力チェック</span>
-          </button>
-          <button type="button" class="menu-tile" onclick="navigate('screen-mock-exam')">
-            <span class="menu-tile-icon">🏫</span>
-            <span class="menu-tile-label">全国模試</span>
-            <span class="menu-tile-sub">偏差値・志望校</span>
+            <span class="menu-tile-label">テスト</span>
+            <span class="menu-tile-sub">到達度・模試</span>
           </button>
           <button type="button" class="menu-tile" onclick="navigate('screen-stats')">
             <span class="menu-tile-icon">📊</span>
@@ -368,20 +383,15 @@
             <span class="menu-tile-label">語源ラッシュ</span>
             <span class="menu-tile-sub">接辞ゲーム</span>
           </button>
-          <button type="button" class="menu-tile menu-tile--shop" onclick="navigate('screen-shop')">
+          <button type="button" class="menu-tile menu-tile--shop" onclick="openCollectionHub()">
             <span class="menu-tile-icon">🛍️</span>
-            <span class="menu-tile-label">ショップ</span>
-            <span class="menu-tile-sub">称号・アバター</span>
+            <span class="menu-tile-label">コレクション</span>
+            <span class="menu-tile-sub">ショップ・実績</span>
           </button>
           <button type="button" class="menu-tile" onclick="openFriends()">
             <span class="menu-tile-icon">👥</span>
             <span class="menu-tile-label">フレンド</span>
             <span class="menu-tile-sub">申請・共有</span>
-          </button>
-          <button type="button" class="menu-tile" onclick="openAchievementsModal()">
-            <span class="menu-tile-icon">🏆</span>
-            <span class="menu-tile-label">実績</span>
-            <span class="menu-tile-sub">115種・進捗</span>
           </button>
         </div>
 
@@ -528,14 +538,15 @@
           <label class="block text-xs font-bold text-slate-700">学習状況で絞り込み</label>
           <span id="quiz-status-hint" class="text-[11px] font-bold text-emerald-600">全 0 語</span>
         </div>
-        <div class="grid grid-cols-5 gap-1.5">
+        <div class="grid grid-cols-3 gap-1.5">
           <button type="button" data-quiz-status="all" onclick="setQuizStatusFilter('all')">すべて<span class="quiz-status-count">0</span></button>
           <button type="button" data-quiz-status="unlearned" onclick="setQuizStatusFilter('unlearned')">未学習<span class="quiz-status-count">0</span></button>
           <button type="button" data-quiz-status="weak" onclick="setQuizStatusFilter('weak')">苦手<span class="quiz-status-count">0</span></button>
           <button type="button" data-quiz-status="learning" onclick="setQuizStatusFilter('learning')">学習中<span class="quiz-status-count">0</span></button>
+          <button type="button" data-quiz-status="settled" onclick="setQuizStatusFilter('settled')">定着<span class="quiz-status-count">0</span></button>
           <button type="button" data-quiz-status="mastered" onclick="setQuizStatusFilter('mastered')">マスター<span class="quiz-status-count">0</span></button>
         </div>
-        <p class="text-[11px] text-slate-400 leading-relaxed">未学習＝まだ出題なし／苦手＝正答率50%未満／学習中＝正答率50%以上／マスター＝正解3回以上かつ正答率90%以上<br>例文・文脈テストでも同じ学習状況を記録し、例文のある単語の中から絞り込みます。</p>
+        <p class="text-[11px] text-slate-400 leading-relaxed">未学習＝まだ出題なし／苦手＝正答率50%未満／学習中＝正答率50%以上／定着＝正解3回以上かつ正答率90%以上／マスター＝定着に加えて英→日と日→英の両方で同じ条件を満たす<br>例文・文脈テストでも同じ学習状況を記録し、例文のある単語の中から絞り込みます。</p>
       </div>
 
       <button type="button" id="start-quiz-btn" onclick="startCustomQuiz()" class="w-full py-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
@@ -963,6 +974,7 @@
           <button type="button" data-dict-status="unlearned" onclick="setDictionaryStatusFilter('unlearned')">未学習</button>
           <button type="button" data-dict-status="weak" onclick="setDictionaryStatusFilter('weak')">苦手</button>
           <button type="button" data-dict-status="learning" onclick="setDictionaryStatusFilter('learning')">学習中</button>
+          <button type="button" data-dict-status="settled" onclick="setDictionaryStatusFilter('settled')">定着</button>
           <button type="button" data-dict-status="mastered" onclick="setDictionaryStatusFilter('mastered')">マスター</button>
         </div>
         <div class="flex items-center gap-2">
@@ -1245,8 +1257,8 @@
           <p class="text-xl font-extrabold text-slate-900"><span id="stats-answered">0</span><span class="text-xs font-bold text-slate-400 ml-1">問</span></p>
         </div>
         <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
-          <p class="text-[10px] font-bold text-slate-400">マスター</p>
-          <p class="text-xl font-extrabold text-emerald-600"><span id="stats-mastered">0</span><span class="text-xs font-bold text-slate-400 ml-1">語</span></p>
+          <p class="text-[10px] font-bold text-slate-400">マスター / 定着</p>
+          <p class="text-xl font-extrabold text-emerald-600"><span id="stats-mastered">0</span><span class="text-xs font-bold text-slate-400 mx-0.5">/</span><span id="stats-settled">0</span><span class="text-xs font-bold text-slate-400 ml-1">語</span></p>
         </div>
         <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
           <p class="text-[10px] font-bold text-slate-400">苦手</p>
@@ -1273,7 +1285,7 @@
 
       <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
-          <p class="text-xs font-bold text-slate-700">Part別マスター率</p>
+          <p class="text-xs font-bold text-slate-700">Part別の定着率（定着＋マスター）</p>
           <span id="stats-zone-badge" class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">LEAP</span>
         </div>
         <div id="stats-parts" class="space-y-2.5"></div>
@@ -1381,7 +1393,7 @@
             🔥 友達からの挑戦状！この記録を超えられるか？
           </p>
           <p id="result-daily-badge" class="hidden text-xs font-bold text-orange-700 bg-orange-100 py-1 px-3 rounded-full inline-block mt-1">
-            🌟 デイリーチャレンジ達成！コイン2倍ボーナス！
+            🌟 デイリーチャレンジ達成！ボーナス獲得！
           </p>
           <p id="result-history-compare" class="hidden text-xs font-semibold text-slate-500 mt-1"></p>
           <div id="result-exam-banner" class="hidden bg-indigo-50 border border-indigo-200 rounded-xl p-3 text-left space-y-1 mt-2">
@@ -1770,6 +1782,17 @@
     </div>
   </div>
 
+  <!-- ホームのハブ（テスト／コレクション）: タイルを増やさず1つの入口にまとめる -->
+  <div id="home-hub-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between pb-1 border-b border-slate-100">
+        <h3 id="home-hub-title" class="font-extrabold text-base text-slate-900">メニュー</h3>
+        <button type="button" onclick="closeHomeHub()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 cursor-pointer">✕</button>
+      </div>
+      <div id="home-hub-body" class="space-y-2"></div>
+    </div>
+  </div>
+
   <!-- 実績・トロフィーモーダル -->
   <div id="achievements-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
@@ -2090,6 +2113,12 @@
         <button type="button" onclick="closeWordDetail()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0">✕</button>
       </div>
       <div id="word-detail-body" class="px-5 py-4 overflow-y-auto space-y-4 text-sm"></div>
+      <!-- 辞典を閉じずに隣の単語へ（辞典の一覧順・キーボード←→も可） -->
+      <div id="word-detail-nav" class="hidden px-5 py-2 border-t border-slate-100 bg-white flex items-center justify-between gap-2">
+        <button type="button" id="word-detail-prev" onclick="detailStep(-1)" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-[11px] font-bold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">‹ 前の単語</button>
+        <span id="word-detail-counter" class="text-[10px] font-bold text-slate-400 tabular-nums"></span>
+        <button type="button" id="word-detail-next" onclick="detailStep(1)" class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 text-[11px] font-bold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">次の単語 ›</button>
+      </div>
       <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex gap-2">
         <button type="button" onclick="openDictBookFromDetail()" class="flex-1 py-2.5 bg-white hover:bg-amber-50 border border-amber-300 text-amber-800 text-xs font-bold rounded-xl transition cursor-pointer">📖 本誌ビュー</button>
         <button type="button" onclick="closeWordDetail()" class="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition cursor-pointer">閉じる</button>
@@ -2367,6 +2396,8 @@
   <script src="./js/quiz-resume.js"></script>
   <!-- 忘却曲線（SM-2）の純粋ロジック -->
   <script src="./js/sm2.js"></script>
+  <!-- 学習状況の判定・集計（辞典・学習記録・ロードマップ・フレンドで共通利用） -->
+  <script src="./js/word-status.js"></script>
   <!-- フレンド内週間ランキングの週集計・順位付け -->
   <script src="./js/weekly-ranking.js"></script>
   <!-- デイリー＆ウィークリークエストの判定・付与 -->
@@ -2404,6 +2435,8 @@
       ownedFrames: ["frame_normal"],
       equippedFrame: "frame_normal",
       totalQuizzes: 0,
+      totalAnswers: 0, // 累計解答（のべ・単調増加。画面ごとに数え直さないための正）
+      dailyStreak: 0, // デイリーチャレンジの連続クリア日数
       maxComboEver: 0,
       dictOpened: false,
       wordStats: {}, // { [wordId]: { correct: 0, total: 0 } }
@@ -2723,6 +2756,72 @@
         </div>`;
     }
 
+    // ===== ホームの要約＋展開（クエスト／ロードマップ） =====
+    // 既定は閉じ、サマリ行に数字だけ出す。開閉状態は LEAP_HOME_LAYOUT_V1 に保存する。
+    const HOME_LAYOUT_KEY = "LEAP_HOME_LAYOUT_V1";
+
+    function loadHomeLayout() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(HOME_LAYOUT_KEY) || "{}");
+        return (raw && typeof raw === "object") ? raw : {};
+      } catch (e) { return {}; }
+    }
+
+    function saveHomeFold(key, open) {
+      const saved = loadHomeLayout();
+      saved[key] = !!open;
+      try { localStorage.setItem(HOME_LAYOUT_KEY, JSON.stringify(saved)); } catch (e) {}
+    }
+
+    function initHomeFolds() {
+      const saved = loadHomeLayout();
+      document.querySelectorAll("[data-home-fold]").forEach((el) => {
+        const key = el.dataset.homeFold;
+        el.open = saved[key] === true;
+        el.addEventListener("toggle", () => saveHomeFold(key, el.open));
+      });
+    }
+
+    // ===== ホームのハブ（テスト／コレクション） =====
+    function openHomeHub(title, items) {
+      const modal = document.getElementById("home-hub-modal");
+      const titleEl = document.getElementById("home-hub-title");
+      const body = document.getElementById("home-hub-body");
+      if (!modal || !body) return;
+      if (titleEl) titleEl.textContent = title;
+      body.innerHTML = items.map((it) => `
+        <button type="button" onclick="closeHomeHub(); ${it.action}" class="w-full flex items-center gap-3 px-3 py-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl transition text-left cursor-pointer">
+          <span class="text-xl shrink-0">${it.icon}</span>
+          <span class="min-w-0">
+            <span class="block text-sm font-bold text-slate-900">${escapeHtml(it.label)}</span>
+            <span class="block text-[11px] text-slate-500">${escapeHtml(it.sub || "")}</span>
+          </span>
+        </button>`).join("");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function openTestHub() {
+      openHomeHub("🎓 テスト", [
+        { icon: "🎓", label: "到達度テスト", sub: "50問・25分・S〜D判定", action: "navigate('screen-exam')" },
+        { icon: "🏫", label: "全国一斉模試", sub: "偏差値・志望校判定", action: "navigate('screen-mock-exam')" }
+      ]);
+    }
+
+    function openCollectionHub() {
+      openHomeHub("🏆 コレクション", [
+        { icon: "🛍️", label: "ショップ", sub: "称号・フレーム・アバター", action: "navigate('screen-shop')" },
+        { icon: "🏆", label: "実績", sub: "解除状況と進捗", action: "openAchievementsModal()" }
+      ]);
+    }
+
+    function closeHomeHub() {
+      const modal = document.getElementById("home-hub-modal");
+      if (!modal) return;
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
     function renderHomeQuests() {
       const dailyEl = document.getElementById("home-quests-daily");
       const weeklyEl = document.getElementById("home-quests-weekly");
@@ -2889,7 +2988,7 @@
           btnDaily.classList.remove("from-amber-500","to-orange-500","hover:from-amber-600","hover:to-orange-600");
           btnDaily.classList.add("from-slate-400","to-slate-500");
         } else {
-          dailyBadge.textContent = "1日1回 コイン2倍！";
+          dailyBadge.textContent = (typeof DAILY_CHALLENGE_QUESTIONS === "number") ? `${DAILY_CHALLENGE_QUESTIONS}問・最大290コイン` : "1日1回";
           btnDaily.classList.remove("from-slate-400","to-slate-500");
           btnDaily.classList.add("from-amber-500","to-orange-500","hover:from-amber-600","hover:to-orange-600");
         }
@@ -3466,11 +3565,38 @@
       const listContainer = document.getElementById("modal-weak-words-list");
       if (!modal || !listContainer) return;
 
-      const items = getSubjectWeakWords();
+      const rvFilter = (typeof getReviewFilter === "function") ? getReviewFilter() : { partIds: [], limit: 20 };
+      let items = getSubjectWeakWords();
+      // 苦手の保存レコードは id/word/meaning だけなので、Part は単語データから引く
+      const weakPartOf = (w) => { const c = ALL_WORDS.find(x => x.id === Number(w.id)); return Number((c && c.part) || w.part); };
+      if (rvFilter.partIds.length) items = items.filter(w => rvFilter.partIds.includes(weakPartOf(w)));
       listContainer.innerHTML = "";
 
+      // Part 絞り込み（忘却曲線の復習を Part 単位にする）
+      const dueAll = (typeof getDueWeakWords === "function") ? getDueWeakWords() : [];
+      const dueCountFor = (id) => dueAll.filter(w => !id || weakPartOf(w) === id).length;
+      const chipRow = document.createElement("div");
+      chipRow.className = "flex flex-wrap items-center gap-1.5 pb-1";
+      const partDefs = (typeof getAvailableParts === "function" ? getAvailableParts() : []).map(p => ({ id: Number(p.id), label: p.name || ("Part " + p.id) }));
+      [{ id: 0, label: "全Part" }].concat(partDefs).forEach(def => {
+        const active = def.id ? rvFilter.partIds.includes(def.id) : rvFilter.partIds.length === 0;
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = active
+          ? "px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-600 text-white"
+          : "px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600";
+        chip.textContent = `${def.label} ${dueCountFor(def.id)}`;
+        chip.onclick = () => { if (typeof toggleReviewPart === "function") toggleReviewPart(def.id); };
+        chipRow.appendChild(chip);
+      });
+      const hint = document.createElement("span");
+      hint.className = "text-[10px] font-bold text-slate-400 pl-1";
+      hint.textContent = `復習は1回${rvFilter.limit}語まで（優先度の高い順）`;
+      chipRow.appendChild(hint);
+      listContainer.appendChild(chipRow);
+
       if (items.length === 0) {
-        listContainer.innerHTML = `<div class="text-center py-8 text-slate-400 text-xs">${currentSubject === "kobun" ? "裏世界（古文単語）で記録された苦手単語はまだありません！" : "現在記録されている苦手単語はありません！"}</div>`;
+        listContainer.insertAdjacentHTML("beforeend", `<div class="text-center py-8 text-slate-400 text-xs">${rvFilter.partIds.length ? "この Part に記録された苦手単語はありません。" : (currentSubject === "kobun" ? "裏世界（古文単語）で記録された苦手単語はまだありません！" : "現在記録されている苦手単語はありません！")}</div>`);
       } else {
         items.forEach(item => {
           const isDue = !item.nextReview || item.nextReview <= getTodayString();
@@ -5756,12 +5882,17 @@ listContainer.appendChild(row);
         return;
       }
       try {
-        const { count, error } = await supabaseClient
+        const { data, count, error } = await supabaseClient
           .from("feedback")
-          .select("id", { count: "exact", head: true })
-          .in("status", ["new", "reading"]);
+          .select("id,body,created_at,status", { count: "exact" })
+          .in("status", ["new", "reading"])
+          .order("created_at", { ascending: false })
+          .limit(5);
         if (error) throw error;
-        const n = Number(count) || 0;
+        const rows = Array.isArray(data) ? data : [];
+        // 新しく届いた意見があれば、アプリを開いている管理者に知らせる
+        checkAdminFeedbackArrival(rows);
+        const n = Number(count) || rows.length;
         if (!n) {
           wrap.classList.add("hidden");
           wrap.innerHTML = "";
@@ -5782,6 +5913,33 @@ listContainer.appendChild(row);
       }
     }
 
+    // 前回の通知位置より新しい意見があれば、トーストとブラウザ通知で知らせる。
+    // 管理画面（js/admin.js）と同じ既読キーを共有するので、二重には通知しない。
+    const ADMIN_FEEDBACK_SEEN_KEY = "LEAP_ADMIN_FEEDBACK_SEEN_V1";
+    function checkAdminFeedbackArrival(rows) {
+      try {
+        const list = Array.isArray(rows) ? rows : [];
+        const latest = list[0];
+        if (!latest || !latest.created_at) return;
+        const seen = localStorage.getItem(ADMIN_FEEDBACK_SEEN_KEY) || "";
+        if (!seen) {
+          localStorage.setItem(ADMIN_FEEDBACK_SEEN_KEY, String(latest.created_at));
+          return;
+        }
+        if (String(latest.created_at) <= seen) return;
+        const fresh = list.filter(f => f && f.created_at && String(f.created_at) > seen);
+        localStorage.setItem(ADMIN_FEEDBACK_SEEN_KEY, String(latest.created_at));
+        if (typeof showToast === "function") showToast(`📮 新しいご意見が ${fresh.length} 件届きました`);
+        if (typeof LEAP_NOTIFICATION !== "undefined" && LEAP_NOTIFICATION.showNotification) {
+          LEAP_NOTIFICATION.showNotification("📮 新しいご意見が届きました", {
+            body: String((fresh[0] || {}).body || "").replace(/\s+/g, " ").slice(0, 80) || "管理画面の意見箱で確認できます",
+            tag: "leap-admin-feedback",
+            data: { url: "./admin.html#feedback", type: "admin-feedback" }
+          });
+        }
+      } catch (e) {}
+    }
+
     // 初期化
     window.addEventListener("DOMContentLoaded", () => {
       initDarkMode();
@@ -5795,6 +5953,7 @@ listContainer.appendChild(row);
       }
       hydrateLeapDetails();
       loadUiModes();
+      initHomeFolds();
       syncDataRangeUi();
       applySubject(getSavedSubject(), { silent: true });
       loadPartSelection();

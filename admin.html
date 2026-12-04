@@ -72,7 +72,7 @@
     <section id="admin-app" class="hidden space-y-4">
       <nav class="flex gap-1 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm">
         <button type="button" class="admin-tab is-active flex-1 py-2 text-[11px] font-bold rounded-lg border border-transparent transition cursor-pointer" data-admin-tab="announcements">📢 お知らせ</button>
-        <button type="button" class="admin-tab flex-1 py-2 text-[11px] font-bold rounded-lg border border-transparent text-slate-600 hover:text-slate-900 transition cursor-pointer" data-admin-tab="feedback">📮 意見箱</button>
+        <button type="button" class="admin-tab flex-1 py-2 text-[11px] font-bold rounded-lg border border-transparent text-slate-600 hover:text-slate-900 transition cursor-pointer" data-admin-tab="feedback">📮 意見箱<span id="admin-feedback-badge" class="hidden ml-1 text-[9px] font-extrabold bg-rose-500 text-white px-1.5 py-0.5 rounded-full align-[1px]">0</span></button>
         <button type="button" class="admin-tab flex-1 py-2 text-[11px] font-bold rounded-lg border border-transparent text-slate-600 hover:text-slate-900 transition cursor-pointer" data-admin-tab="mock">🏫 模試管理</button>
         <button type="button" class="admin-tab flex-1 py-2 text-[11px] font-bold rounded-lg border border-transparent text-slate-600 hover:text-slate-900 transition cursor-pointer" data-admin-tab="members">👤 管理者</button>
       </nav>
@@ -142,7 +142,10 @@
               <h2 class="text-sm font-extrabold text-slate-900">📮 意見箱</h2>
               <p class="text-[10px] text-slate-400">感想・要望・不具合の一覧。状態と管理メモ（ユーザーには非表示）を更新できます。</p>
             </div>
-            <button type="button" id="fb-refresh" class="text-[10px] font-bold text-slate-500 hover:text-slate-800 cursor-pointer">🔄 更新</button>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" id="fb-notify-btn" title="新しいご意見が届いたら通知します" class="text-[10px] font-bold text-slate-500 hover:text-slate-800 cursor-pointer">🔔 通知OFF</button>
+              <button type="button" id="fb-refresh" class="text-[10px] font-bold text-slate-500 hover:text-slate-800 cursor-pointer">🔄 更新</button>
+            </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <select id="fb-category" class="w-full p-2 border border-slate-300 rounded-lg bg-white text-[11px] font-bold">
@@ -322,6 +325,6 @@
     </div>
   </div>
 
-  <script src="./js/admin.js?v=leap-v18-admin-tab-fix"></script>
+  <script src="./js/admin.js?v=leap-v19-admin-notify"></script>
 </body>
 </html>

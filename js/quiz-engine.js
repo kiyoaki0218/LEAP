@@ -473,14 +473,17 @@
         .map(r => wordById.get(Number(r && r.id)))
         .filter(Boolean);
 
-      const dueList = canonical(getDueWeakWords());
-      const targetList = (!forceAll && dueList.length > 0) ? dueList : canonical(allWeakList);
+      const rvFilter = getReviewFilter();
+      const dueList = reviewWordsInParts(canonical(getDueWeakWords()), rvFilter.partIds);
+      const rvAll = reviewWordsInParts(canonical(allWeakList), rvFilter.partIds);
+      const rvBase = (!forceAll && dueList.length > 0) ? dueList : rvAll;
+      const targetList = sortByReviewPriority(rvBase, getTodayString()).slice(0, rvFilter.limit);
       if (targetList.length === 0) {
-        showAlert({ title: "単語データが見つかりません", message: "苦手単語のデータを読み直してください。", icon: "🔍" });
+        showAlert({ title: "この範囲の復習はありません", message: "Part の絞り込みを変えるか、通常クイズで新しい単語を進めましょう。", icon: "✅" });
         return;
       }
       const labelText = (!forceAll && dueList.length > 0)
-        ? `忘却曲線復習 (${dueList.length}語)`
+        ? `忘却曲線復習 (${targetList.length}語)`
         : `苦手単語特訓 (${targetList.length}語)`;
 
       selectedRange = { start: 1, end: 1000, label: labelText };
@@ -512,6 +515,11 @@
 
     // デイリーチャレンジモードフラグ（startDailyChallenge() でtrue/false制御）
     let isDailyMode = false;
+    // デイリーチャレンジの出題数と段階報酬（計画書 R3）
+    const DAILY_CHALLENGE_QUESTIONS = 30;
+    const DAILY_REWARDS = { clear: 80, acc70: 60, perfect: 150, streak7: 200 };
+    function isPrevDayStr(prev, today) { return !!prev && addDaysToDate(prev, 1) === today; }
+    function dailyBonusFor(accPct, streak) { const items = [{ label: "完走", coins: DAILY_REWARDS.clear }]; if (accPct >= 70) items.push({ label: "正答率70%以上", coins: DAILY_REWARDS.acc70 }); if (accPct >= 100) items.push({ label: "全問正解", coins: DAILY_REWARDS.perfect }); if (streak >= 7) items.push({ label: "7日連続", coins: DAILY_REWARDS.streak7 }); return { items: items, total: items.reduce((s, i) => s + i.coins, 0), streak: streak }; }
 
     function getTodayString() {
       const d = new Date();
@@ -582,6 +590,52 @@
     }
 
     // 単語ごとの統計・周回数・完了率計算ヘルパー
+    // ===== 忘却曲線の復習フィルタ（Part 絞り込み・1日の上限） =====
+    const REVIEW_FILTER_KEY = "LEAP_REVIEW_FILTER_V1";
+    const REVIEW_DEFAULT_LIMIT = 20;
+
+    function getReviewFilter() {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(REVIEW_FILTER_KEY) || "null"); } catch (e) {}
+      const partIds = (saved && Array.isArray(saved.partIds)) ? saved.partIds.map(Number).filter(n => isFinite(n) && n > 0) : [];
+      const limit = (saved && Number(saved.limit) > 0) ? Math.min(100, Math.round(Number(saved.limit))) : REVIEW_DEFAULT_LIMIT;
+      return { partIds: partIds, limit: limit };
+    }
+
+    // 同じ Part をもう一度押すと解除。複数 Part は積み上げ
+    function toggleReviewPart(partId) {
+      const f = getReviewFilter();
+      const id = Number(partId);
+      if (!id) f.partIds = [];
+      else f.partIds = f.partIds.includes(id) ? f.partIds.filter(x => x !== id) : f.partIds.concat([id]);
+      try { localStorage.setItem(REVIEW_FILTER_KEY, JSON.stringify(f)); } catch (e) {}
+      if (typeof openWeakWordsModal === "function") openWeakWordsModal();
+      return f;
+    }
+
+    function reviewWordsInParts(words, partIds) {
+      if (!Array.isArray(partIds) || !partIds.length) return words;
+      return words.filter(w => partIds.includes(Number(w.part)));
+    }
+
+    // 期日超過 × 短い間隔 × 誤答回数 → 雪だるまを上位N件に絞るための優先度
+    function reviewPriority(item, today) {
+      const sm = (userData.sm2Data || {})[item.id];
+      const interval = Math.max(1, Number((sm && sm.interval) || item.interval) || 1);
+      let overdue = 0;
+      if (item.nextReview) {
+        const a = new Date(item.nextReview + "T00:00:00");
+        const b = new Date(today + "T00:00:00");
+        overdue = Math.max(0, Math.round((b - a) / 86400000));
+      }
+      const misses = Math.max(1, Number(item.count) || 1);
+      return overdue * (7 / interval) * (1 + misses * 0.5);
+    }
+
+    function sortByReviewPriority(words, today) {
+      return words.slice().sort((a, b) => reviewPriority(b, today) - reviewPriority(a, today));
+    }
+
     function getRangeStats(startId, endId, customPool) {
       const words = customPool || ALL_WORDS.filter(w => w.id >= startId && w.id <= endId);
       const totalWords = words.length;
@@ -1843,6 +1897,8 @@
       const today = getTodayString();
       if (!userData.dailyLog || typeof userData.dailyLog !== "object") userData.dailyLog = {};
       userData.dailyLog[today] = (Number(userData.dailyLog[today]) || 0) + 1;
+      // 累計解答（のべ）は削除されない単調増加カウンタでも持つ（画面ごとに数え直さない）
+      userData.totalAnswers = (Number(userData.totalAnswers) || 0) + 1;
       // 今日の目標（1日20問）に到達したら1日1回だけ祝う
       try {
         const goal = (typeof DAILY_GOAL_COUNT === "number") ? DAILY_GOAL_COUNT : 20;
@@ -1874,16 +1930,20 @@
 
     function renderStatsScreen() {
       const log = (userData.dailyLog && typeof userData.dailyLog === "object") ? userData.dailyLog : {};
-      const answered = Object.keys(log).reduce((sum, k) => sum + (Number(log[k]) || 0), 0);
+      const answered = (typeof LeapWordStatus !== "undefined" && LeapWordStatus.lifetimeAnswers)
+        ? LeapWordStatus.lifetimeAnswers(userData)
+        : Object.keys(log).reduce((sum, k) => sum + (Number(log[k]) || 0), 0);
       const words = ALL_WORDS || [];
       const stats = userData.wordStats || {};
       const mastered = words.filter(w => getWordStatus(w.id) === "mastered").length;
+      const settled = words.filter(w => getWordStatus(w.id) === "settled").length;
       const weak = Object.keys(userData.weakWords || {}).filter(id => Number(id) >= 10000 ? currentSubject === "kobun" : currentSubject === "leap").length;
 
       const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
       setText("stats-streak", String(userData.streak || 0));
       setText("stats-answered", String(answered));
       setText("stats-mastered", String(mastered));
+      setText("stats-settled", String(settled));
       setText("stats-weak", String(weak));
       const zoneBadge = document.getElementById("stats-zone-badge");
       if (zoneBadge) {
@@ -1938,19 +1998,21 @@
           const partWords = getPoolForParts([p]);
           const total = partWords.length;
           const m = partWords.filter(w => getWordStatus(w.id) === "mastered").length;
+          const s = partWords.filter(w => getWordStatus(w.id) === "settled").length;
           const studied = partWords.filter(w => (stats[w.id] && Number(stats[w.id].total) > 0)).length;
-          const rate = total > 0 ? Math.round((m / total) * 100) : 0;
+          const rate = total > 0 ? Math.round(((m + s) / total) * 100) : 0;
           const row = document.createElement("div");
           row.className = "space-y-1";
           row.innerHTML = `
             <div class="flex items-center justify-between gap-2 text-[11px]">
               <span class="min-w-0 truncate font-bold text-slate-700">${escapeHtml(p.name || `Part ${p.id}`)}</span>
-              <span class="shrink-0 text-slate-500 tabular-nums"><span class="font-extrabold text-emerald-700">${m}</span>/${total}語 ・ ${rate}%</span>
+              <span class="shrink-0 text-slate-500 tabular-nums"><span class="font-extrabold text-emerald-700">${m + s}</span>/${total}語 ・ ${rate}%</span>
             </div>
-            <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-              <div class="bg-emerald-500 h-full rounded-full" style="width:${rate}%"></div>
+            <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden flex">
+              <div class="bg-emerald-300 h-full" style="width:${total ? (s / total) * 100 : 0}%"></div>
+              <div class="bg-emerald-600 h-full" style="width:${total ? (m / total) * 100 : 0}%"></div>
             </div>
-            <p class="text-[10px] text-slate-400">学習済み ${studied}/${total} 語</p>
+            <p class="text-[10px] text-slate-400">学習済み ${studied}/${total} 語 ・ 定着 ${s} / 👑 ${m}</p>
           `;
           wrap.appendChild(row);
         });
@@ -2218,6 +2280,11 @@
       if (!userData.wordStats) userData.wordStats = {};
       if (!userData.wordStats[q.word.id]) {
         userData.wordStats[q.word.id] = { correct: 0, total: 0 };
+      }
+      // 出題スタイル別（通常・例文・音声・スペル・和英）の内訳を残す。
+      // 既存の total/correct（全スタイル合算）と jaToEnStats は後方互換のためそのまま維持する。
+      if (typeof LeapWordStatus !== "undefined" && LeapWordStatus.recordAnswer) {
+        LeapWordStatus.recordAnswer(userData.wordStats[q.word.id], activeQuizStyle(), !!selectedOption.isCorrect);
       }
       // 和英4択の正誤は4択と共通の記録に加えて、別枠（jaToEnStats）にも残す
       if (activeQuizStyle() === "ja_to_en") {
@@ -2546,14 +2613,21 @@
         examSummary = { grade: grade, rangeName: rangeName, prevSame: prevSame, seconds: seconds };
       }
 
-      // デイリーチャレンジ: コイン2倍（獲得済みの同額を追加付与）
+      // デイリーチャレンジ: 段階報酬（完走・正答率・満点・連続）を上乗せする
       let isDailyBonus = false;
+      let dailyBonusInfo = null;
       if (isDailyMode && !isAborted) {
         const today = getTodayString();
         if (userData.lastDailyDate !== today) {
+          const prevDailyDate = userData.lastDailyDate || "";
           userData.lastDailyDate = today;
-          userData.coins += quizState.earnedCoins;
-          quizState.earnedCoins = quizState.earnedCoins * 2;
+          const dailyAccPct = totalQ > 0 ? (quizState.correctCount / totalQ) * 100 : 0;
+          const dailyStreakNow = isPrevDayStr(prevDailyDate, today) ? (Number(userData.dailyStreak) || 0) + 1 : 1;
+          const dailyBonus = dailyBonusFor(dailyAccPct, dailyStreakNow);
+          userData.dailyStreak = dailyBonus.streak;
+          dailyBonusInfo = dailyBonus;
+          userData.coins += quizState.earnedCoins + dailyBonus.total;
+          quizState.earnedCoins += dailyBonus.total;
           isDailyBonus = true;
         }
       }
@@ -2621,6 +2695,7 @@
 
       // デイリーバッジ表示
       if (dailyBadgeEl) {
+        if (isDailyBonus && dailyBonusInfo) dailyBadgeEl.textContent = `🌟 デイリー達成！ボーナス +${dailyBonusInfo.total} コイン`;
         if (isDailyBonus) dailyBadgeEl.classList.remove("hidden");
         else dailyBadgeEl.classList.add("hidden");
       }
@@ -2913,7 +2988,7 @@
       if (userData.lastDailyDate === today) {
         const again = await showConfirm({
           title: "本日のデイリーはクリア済み",
-          message: "もう一度プレイしますか？（コイン2倍ボーナスはありません）",
+          message: "もう一度プレイしますか？（今日の報酬ボーナスはありません）",
           okText: "もう一度プレイ",
           cancelText: "やめておく",
           icon: "🌅",
@@ -2925,7 +3000,7 @@
         isDailyMode = true;
       }
       isWeakMode = false;
-      questionLimit = 20;
+      questionLimit = DAILY_CHALLENGE_QUESTIONS;
 
       const range = getDataIdRange();
       const inRange = ALL_WORDS.filter(w => w.id >= range.start && w.id <= range.end);

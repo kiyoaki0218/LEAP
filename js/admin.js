@@ -41,6 +41,15 @@
     busy: false
   };
 
+  // ===== 新着のご意見の通知 =====
+  // 管理画面を開いているあいだ、1分ごとに意見箱を取り直して新着を知らせる。
+  // 既読位置は公開側（index.html）と同じキーを共有し、同じ意見を二重に通知しない。
+  const FB_SEEN_KEY = "LEAP_ADMIN_FEEDBACK_SEEN_V1";
+  const FB_NOTIFY_KEY = "LEAP_ADMIN_FEEDBACK_NOTIFY_V1";
+  const FB_POLL_MS = 60000;
+  const fbNotified = new Set();
+  let fbPollTimer = null;
+
   const CATEGORY_LABEL = {
     opinion: "💬 感想",
     request: "💡 要望",
@@ -79,6 +88,110 @@
       el.classList.add("opacity-0");
       el.classList.remove("opacity-100");
     }, 2200);
+  }
+
+  function fbSeenAt() {
+    try { return String(localStorage.getItem(FB_SEEN_KEY) || ""); } catch (e) { return ""; }
+  }
+
+  function fbMarkSeen(iso) {
+    if (!iso) return;
+    try {
+      if (String(iso) > fbSeenAt()) localStorage.setItem(FB_SEEN_KEY, String(iso));
+    } catch (e) {}
+  }
+
+  // 既読位置より新しい「未対応（new / reading）」の意見だけを返す
+  function fbNewSince(list, since) {
+    if (!since) return [];
+    return (Array.isArray(list) ? list : []).filter((f) => {
+      if (!f || !f.created_at) return false;
+      if (f.status && f.status !== "new" && f.status !== "reading") return false;
+      return String(f.created_at) > since;
+    });
+  }
+
+  function fbNotifyEnabled() {
+    try { return localStorage.getItem(FB_NOTIFY_KEY) !== "0"; } catch (e) { return true; }
+  }
+
+  function renderFeedbackNotifyUi() {
+    const btn = $("fb-notify-btn");
+    if (!btn) return;
+    const supported = typeof window !== "undefined" && "Notification" in window;
+    const perm = supported ? Notification.permission : "unsupported";
+    const on = supported && fbNotifyEnabled() && perm === "granted";
+    btn.textContent = !supported ? "🔕 通知非対応" : (on ? "🔔 通知ON" : "🔔 通知OFF");
+    btn.className = "text-[10px] font-bold cursor-pointer shrink-0 " +
+      (on ? "text-emerald-700 hover:text-emerald-800" : "text-slate-500 hover:text-slate-800");
+    btn.title = !supported
+      ? "このブラウザは通知に対応していません"
+      : perm === "denied"
+        ? "ブラウザで通知がブロックされています（サイトの設定から許可してください）"
+        : (on ? "クリックで通知をOFF" : "クリックで通知をON（ブラウザの許可が必要）");
+  }
+
+  async function toggleFeedbackNotify() {
+    if (!("Notification" in window)) { toast("このブラウザは通知に対応していません"); return; }
+    if (fbNotifyEnabled() && Notification.permission === "granted") {
+      try { localStorage.setItem(FB_NOTIFY_KEY, "0"); } catch (e) {}
+      renderFeedbackNotifyUi();
+      toast("新着のご意見の通知をOFFにしました");
+      return;
+    }
+    let perm = Notification.permission;
+    if (perm !== "granted") {
+      try { perm = await Notification.requestPermission(); } catch (e) { perm = "denied"; }
+    }
+    try { localStorage.setItem(FB_NOTIFY_KEY, perm === "granted" ? "1" : "0"); } catch (e) {}
+    renderFeedbackNotifyUi();
+    toast(perm === "granted" ? "新しいご意見が届いたら通知します" : "ブラウザで通知が許可されていません");
+  }
+
+  // 未対応件数を意見箱タブのバッジとタイトルに出す
+  function updateFeedbackBadge() {
+    const unhandled = (state.feedback || [])
+      .filter((f) => f && (f.status === "new" || f.status === "reading")).length;
+    const badge = $("admin-feedback-badge");
+    if (badge) {
+      badge.textContent = String(unhandled);
+      badge.classList.toggle("hidden", unhandled === 0);
+    }
+    document.title = unhandled > 0
+      ? `(${unhandled}) LEAP 管理ダッシュボード`
+      : "LEAP 管理ダッシュボード";
+  }
+
+  function showFeedbackNotification(items) {
+    const n = items.length;
+    const first = items[0] || {};
+    const title = n > 1 ? `📮 新しいご意見が ${n} 件届きました` : "📮 新しいご意見が届きました";
+    toast(title);
+    if (!fbNotifyEnabled() || !("Notification" in window) || Notification.permission !== "granted") return;
+    const body = String(first.body || "").replace(/\s+/g, " ").slice(0, 80) || "管理画面の意見箱で確認できます";
+    try {
+      const notif = new Notification(title, { body, icon: "./icon-192.png", tag: "leap-admin-feedback" });
+      notif.onclick = () => {
+        try { window.focus(); } catch (e) {}
+        switchTab("feedback");
+        try { location.hash = "feedback"; } catch (e) {}
+        notif.close();
+      };
+    } catch (e) {
+      console.warn("[admin] notification", e);
+    }
+  }
+
+  function startFeedbackPolling() {
+    if (fbPollTimer) return;
+    fbPollTimer = setInterval(() => {
+      if (!state.session || (typeof document !== "undefined" && document.hidden)) return;
+      loadFeedback(true).catch(() => {});
+    }, FB_POLL_MS);
+  }
+
+  function stopFeedbackPolling() {
+    if (fbPollTimer) { clearInterval(fbPollTimer); fbPollTimer = null; }
   }
 
   function confirmDialog(message, okText) {
@@ -204,6 +317,9 @@
     await Promise.all([loadAnnouncements(), loadFeedback(), loadMockExams()]);
     // ホームの通知から ./admin.html#feedback で来たときに、そのタブを開く
     applyHashTab();
+    // 開いているあいだは新着のご意見を1分ごとに確認する
+    renderFeedbackNotifyUi();
+    startFeedbackPolling();
   }
 
   function applyHashTab() {
@@ -213,6 +329,8 @@
 
   function showLogin() {
     state.session = null;
+    stopFeedbackPolling();
+    document.title = "LEAP 管理ダッシュボード";
     const login = $("admin-login");
     const app = $("admin-app");
     if (login) login.classList.remove("hidden");
@@ -590,18 +708,28 @@
   }
 
   // ===== 意見箱 =====
-  async function loadFeedback() {
+  async function loadFeedback(silent) {
     if (!client) return;
     const list = $("fb-list");
-    if (list) list.innerHTML = `<p class="text-[11px] text-slate-400">読み込み中…</p>`;
+    if (list && !silent) list.innerHTML = `<p class="text-[11px] text-slate-400">読み込み中…</p>`;
     try {
       const { data, error } = await client.from("feedback").select("*").order("created_at", { ascending: false }).limit(300);
       if (error) throw error;
       state.feedback = Array.isArray(data) ? data : [];
+      // 前回の通知位置より新しい未対応の意見だけを拾う（初回は基準を作るだけで通知しない）
+      const seen = fbSeenAt();
+      const fresh = fbNewSince(state.feedback, seen).filter((f) => !fbNotified.has(f.id));
+      state.feedback.forEach((f) => { if (f && f.id) fbNotified.add(f.id); });
+      if (!seen) {
+        fbMarkSeen(state.feedback[0] && state.feedback[0].created_at);
+      } else if (fresh.length) {
+        fbMarkSeen(fresh[0].created_at);
+      }
       renderFeedback();
+      if (fresh.length) showFeedbackNotification(fresh);
     } catch (e) {
       console.warn("[admin] feedback", e);
-      if (list) list.innerHTML = `<p class="text-[11px] font-bold text-rose-600">${escapeHtml(schemaHint(e))}</p>`;
+      if (list && !silent) list.innerHTML = `<p class="text-[11px] font-bold text-rose-600">${escapeHtml(schemaHint(e))}</p>`;
     }
   }
 
@@ -623,6 +751,7 @@
   function renderFeedback() {
     const list = $("fb-list");
     if (!list) return;
+    updateFeedbackBadge();
     const rows = filteredFeedback();
     const count = $("fb-count");
     if (count) count.textContent = `${rows.length} 件 / 全 ${state.feedback.length} 件（新しい順・最大300件）`;
@@ -688,7 +817,9 @@
     const q = $("fb-q");
     if (q) q.addEventListener("input", renderFeedback);
     const refresh = $("fb-refresh");
-    if (refresh) refresh.addEventListener("click", loadFeedback);
+    if (refresh) refresh.addEventListener("click", () => loadFeedback());
+    const notifyBtn = $("fb-notify-btn");
+    if (notifyBtn) notifyBtn.addEventListener("click", () => { toggleFeedbackNotify().catch(() => {}); });
     const list = $("fb-list");
     if (list) {
       list.addEventListener("click", (e) => {
@@ -1320,6 +1451,7 @@
     bindAuthUi();
     bindAnnouncementUi();
     bindFeedbackUi();
+    renderFeedbackNotifyUi();
     bindMockUi();
     bindMembersUi();
     document.querySelectorAll("[data-admin-tab]").forEach((btn) => {

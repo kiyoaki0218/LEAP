@@ -163,10 +163,16 @@
     const stats = (db && db.wordStats) || {};
     return parts.map((p) => {
       const inPart = words.filter((w) => w.part === p.id);
-      // 「マスター」= 3回以上正解かつ正答率90%以上（getWordStatus と同じ判定）。
-      // 一度解いただけの単語は残り語数に数える。
+      // 「定着以上」= 3回以上正解かつ正答率90%以上（旧マスター）。
+      // マスター（両方向）より広いので、残り語数の数え方は従来と同じになる。
       const done = inPart.filter((w) => {
-        if (typeof getWordStatus === "function") return getWordStatus(w.id) === "mastered";
+        if (typeof LeapWordStatus !== "undefined" && LeapWordStatus.isSettled) {
+          return LeapWordStatus.isSettled(stats[w.id]);
+        }
+        if (typeof getWordStatus === "function") {
+          const st = getWordStatus(w.id);
+          return st === "mastered" || st === "settled";
+        }
         const s = stats[w.id];
         if (!s || !Number(s.total)) return false;
         return Number(s.correct) >= 3 && Math.round((s.correct / s.total) * 100) >= 90;
@@ -206,7 +212,7 @@
   function statusText(plan) {
     if (!plan) return "";
     if (plan.overdue) return "⚠️ 試験日を過ぎています。試験日を更新してください";
-    if (plan.remaining === 0) return "✅ 範囲をすべてマスター済みです";
+    if (plan.remaining === 0) return "✅ 範囲をすべて定着以上になりました";
     if (plan.status === "ahead") return `🚀 予定より ${plan.diff} 語すすんでいます`;
     if (plan.status === "behind") return `🐢 予定より ${Math.abs(plan.diff)} 語おくれ（約${plan.daysBehind}日）`;
     return "🟢 予定どおり進んでいます";
@@ -215,9 +221,11 @@
   function renderHomeRoadmapCard() {
     const card = document.getElementById("home-roadmap-card");
     if (!card) return;
+    const summaryEl = document.getElementById("home-roadmap-summary");
     const rm = roadmap();
     const plan = currentPlan();
     if (!rm || !plan) {
+      if (summaryEl) summaryEl.textContent = "計画を作る";
       card.innerHTML = `
         <div class="flex items-center gap-3">
           <span class="text-xl">🎯</span>
@@ -231,6 +239,7 @@
     }
     const pct = Math.round(plan.progress * 100);
     const target = roadmapDailyTarget();
+    if (summaryEl) summaryEl.textContent = `今日 ${target}問 ・ ${pct}%`;
     card.innerHTML = `
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
@@ -248,7 +257,7 @@
         </div>
         <div class="min-w-0 flex-1">
           <div class="flex items-center justify-between text-[10px] text-slate-500 mb-1">
-            <span>マスター ${plan.totalDone} / ${plan.totalWords} 語</span><span>${pct}%</span>
+            <span>定着以上 ${plan.totalDone} / ${plan.totalWords} 語</span><span>${pct}%</span>
           </div>
           <div class="h-2 bg-slate-200 rounded-full overflow-hidden"><div class="h-full bg-indigo-500" style="width:${pct}%"></div></div>
           <p class="text-[10px] mt-1.5 font-bold ${plan.status === "behind" ? "text-rose-600" : plan.status === "ahead" ? "text-emerald-600" : "text-slate-500"}">${statusText(plan)}</p>
@@ -396,7 +405,7 @@
             <div class="bg-slate-50 rounded-xl py-2"><p class="text-[10px] text-slate-400 font-bold">残り</p><p class="text-base font-extrabold text-slate-800">${plan.remaining}<span class="text-[10px]">語</span></p></div>
           </div>
           <ul class="space-y-2">${milestones}</ul>
-          <p class="text-[10px] text-slate-400 leading-relaxed">残り語数は「マスター」した単語だけを差し引きます（3回以上正解かつ正答率90%以上）。模試の偏差値が目標に届かないときは、発展（Part 4–5）のマスターを優先すると伸びやすいです。</p>
+          <p class="text-[10px] text-slate-400 leading-relaxed">残り語数は「定着以上」（3回以上正解かつ正答率90%以上）の単語を差し引きます。マスター（英→日・日→英の両方で同条件）はさらに上で、学習記録で確認できます。模試の偏差値が目標に届かないときは、発展（Part 4–5）の定着を優先すると伸びやすいです。</p>
         </div>` : ""}
       </div>`;
 

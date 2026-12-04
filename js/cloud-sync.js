@@ -114,7 +114,7 @@
     // ---- 集計（自分・フレンド共通） ----
     function tallyWordIds(ids, stats) {
       const map = stats || {};
-      let unlearned = 0, weak = 0, learning = 0, mastered = 0, answered = 0, correct = 0;
+      let unlearned = 0, weak = 0, learning = 0, settled = 0, mastered = 0, answered = 0, correct = 0;
       (ids || []).forEach((id) => {
         const s = map[id];
         if (!s || !cloudNum(s.total)) { unlearned += 1; return; }
@@ -122,14 +122,19 @@
         const cor = cloudNum(s.correct);
         answered += total;
         correct += cor;
+        // 判定は辞典・学習記録と同じ LeapWordStatus.statusOf に揃える
         const pct = total ? Math.round((cor / total) * 100) : 0;
-        if (cor >= 3 && pct >= 90) mastered += 1;
-        else if (pct < 50) weak += 1;
+        const status = (typeof LeapWordStatus !== "undefined" && LeapWordStatus.statusOf)
+          ? LeapWordStatus.statusOf(s)
+          : (cor >= 3 && pct >= 90 ? "settled" : (pct < 50 ? "weak" : "learning"));
+        if (status === "mastered") mastered += 1;
+        else if (status === "settled") settled += 1;
+        else if (status === "weak") weak += 1;
         else learning += 1;
       });
       const total = (ids || []).length;
       return {
-        total, unlearned, weak, learning, mastered, answered, correct,
+        total, unlearned, weak, learning, settled, mastered, answered, correct,
         rate: total ? Math.round((mastered / total) * 100) : 0,
         accuracy: answered ? Math.round((correct / answered) * 100) : 0
       };
@@ -140,7 +145,9 @@
       const stats = d.wordStats || {};
       const leap = tallyWordIds(LEAP_SOURCE.map(w => w.id), stats);
       const kobun = tallyWordIds(KOBUN_SOURCE.map(w => w.id), stats);
-      const answered = leap.answered + kobun.answered;
+      const answered = (typeof LeapWordStatus !== "undefined" && LeapWordStatus.lifetimeAnswers)
+        ? LeapWordStatus.lifetimeAnswers(d)
+        : leap.answered + kobun.answered;
       const correct = leap.correct + kobun.correct;
       const total = leap.total + kobun.total;
       return {
@@ -250,7 +257,7 @@
       const a = (localData && typeof localData === "object") ? localData : {};
       const b = (cloudData && typeof cloudData === "object") ? cloudData : {};
       const merged = Object.assign({}, a);
-      ["coins", "exp", "totalQuizzes", "maxComboEver", "dailyClears", "reviewClears", "streak", "readerRuns"].forEach((k) => {
+      ["coins", "exp", "totalQuizzes", "totalAnswers", "dailyStreak", "maxComboEver", "dailyClears", "reviewClears", "streak", "readerRuns"].forEach((k) => {
         merged[k] = Math.max(cloudNum(a[k]), cloudNum(b[k]));
       });
       ["lastPlayDate", "lastDailyDate"].forEach((k) => {
@@ -1365,11 +1372,12 @@
 
     // ---- フレンド詳細 ----
     function progressBarRow(label, t) {
-      const pct = t.total ? Math.round((t.mastered / t.total) * 100) : 0;
+      const done = (t.mastered || 0) + (t.settled || 0);
+      const pct = t.total ? Math.round((done / t.total) * 100) : 0;
       return `<div class="space-y-1">
-        <div class="flex items-center justify-between text-[11px] gap-2"><span class="font-bold text-slate-700 truncate">${escapeHtml(label)}</span><span class="text-slate-400 shrink-0 tabular-nums">マスター ${t.mastered}/${t.total} ・ ${pct}%</span></div>
+        <div class="flex items-center justify-between text-[11px] gap-2"><span class="font-bold text-slate-700 truncate">${escapeHtml(label)}</span><span class="text-slate-400 shrink-0 tabular-nums">定着以上 ${done}/${t.total} ・ ${pct}%</span></div>
         <div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-emerald-500 rounded-full" style="width:${pct}%"></div></div>
-        <div class="flex gap-3 text-[10px] text-slate-400"><span>未学習 ${t.unlearned}</span><span>学習中 ${t.learning}</span><span>苦手 ${t.weak}</span><span>マスター ${t.mastered}</span></div>
+        <div class="flex gap-3 text-[10px] text-slate-400"><span>未学習 ${t.unlearned}</span><span>学習中 ${t.learning}</span><span>苦手 ${t.weak}</span><span>定着 ${t.settled || 0}</span><span>マスター ${t.mastered}</span></div>
       </div>`;
     }
 

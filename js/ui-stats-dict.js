@@ -739,20 +739,22 @@
       badge.classList.toggle("hidden", active === 0);
     }
     // ===== 学習ステータス判定（辞典・出題絞り込みで共通利用） =====
-    const WORD_STATUSES = ["all", "unlearned", "weak", "learning", "mastered"];
+    const WORD_STATUSES = ["all", "unlearned", "weak", "learning", "settled", "mastered"];
     const WORD_STATUS_LABEL = {
       all: "すべて",
       unlearned: "未学習",
       weak: "苦手",
       learning: "学習中",
+      settled: "定着",
       mastered: "マスター"
     };
 
-    // マスター: 正解3回以上かつ正答率90%以上 / 苦手: 正答率50%未満 / 学習中: それ以外
+    // 判定は LeapWordStatus.statusOf に一元化（マスター＝両方向、定着＝片方向で3回以上・90%以上）
     function getWordStatus(id) {
       const s = (userData.wordStats || {})[id];
       if (!s || !s.total) return "unlearned";
       const pct = Math.round((s.correct / s.total) * 100);
+      if (typeof LeapWordStatus !== "undefined" && LeapWordStatus.statusOf) return LeapWordStatus.statusOf(s);
       if (s.correct >= 3 && pct >= 90) return "mastered";
       if (pct < 50) return "weak";
       if (s.correct >= 1) return "learning";
@@ -847,9 +849,9 @@
         row.className = "bg-white border border-slate-200 rounded-xl px-3 py-2.5 flex gap-3 items-start cursor-pointer hover:bg-slate-50 transition-colors";
         row.setAttribute("role", "button");
         row.tabIndex = 0;
-        row.addEventListener("click", () => openWordDetail(w.id));
+        row.addEventListener("click", () => openVisibleWord(w.id));
         row.addEventListener("keydown", (ev) => {
-          if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openWordDetail(w.id); }
+          if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openVisibleWord(w.id); }
         });
 
         
@@ -862,18 +864,25 @@
         const wordEl = document.createElement("div");
         wordEl.className = "font-bold text-slate-900 text-sm break-words flex items-center justify-between gap-2";
         
-        // 単語学習ステータスバッジ
+        // 単語学習ステータスバッジ: 既プレイ分野の単純平均＋最弱分野（要望⑧）
         const st = (userData.wordStats || {})[w.id];
         let statusBadge = '<span class="text-[10px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded shrink-0">未出題</span>';
         if (st && st.total > 0) {
-          const pct = Math.round((st.correct / st.total) * 100);
-          if (st.correct >= 3 && pct >= 90) {
-            statusBadge = `<span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.2 rounded shrink-0">👑マスター (${pct}%)</span>`;
-          } else if (pct < 50) {
-            statusBadge = `<span class="text-[10px] font-bold text-rose-800 bg-rose-100 px-1.5 py-0.2 rounded shrink-0">苦手 (${pct}% ・ ${st.correct}/${st.total})</span>`;
-          } else {
-            statusBadge = `<span class="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-1.5 py-0.2 rounded shrink-0">学習中 (${pct}% ・ ${st.correct}/${st.total})</span>`;
-          }
+          const status = getWordStatus(w.id);
+          const sum = (typeof LeapWordStatus !== "undefined" && LeapWordStatus.summaryOf)
+            ? LeapWordStatus.summaryOf(st)
+            : null;
+          const avg = (sum && sum.avg != null) ? sum.avg : Math.round((st.correct / st.total) * 100);
+          const cls = status === "mastered"
+            ? "text-amber-800 bg-amber-100"
+            : status === "weak" ? "text-rose-800 bg-rose-100" : "text-emerald-800 bg-emerald-100";
+          const icon = status === "mastered" ? "👑" : "";
+          const label = WORD_STATUS_LABEL[status] || "学習中";
+          // 全分野が100%のときに「最弱 通常 100%」と出すのは意味がないので省く
+          const weakest = (sum && sum.weakest && sum.played.length > 1 && sum.weakest.pct < 100)
+            ? `<span class="block text-[9px] font-bold text-slate-400">最弱 ${escapeHtml(sum.weakest.short)} ${sum.weakest.pct}%</span>`
+            : "";
+          statusBadge = `<span class="text-[10px] font-bold ${cls} px-1.5 py-0.2 rounded shrink-0 text-right leading-tight">${icon}${label} ${avg}%${weakest}</span>`;
         }
         wordEl.innerHTML = `<span class="flex items-center gap-1.5 flex-wrap min-w-0"><span>${escapeHtml(w.word)}</span>${posBadgesHtml(w)}</span>${statusBadge}`;
 
@@ -954,7 +963,21 @@
         + escapeHtml(safeText.slice(i + m[0].length));
     }
 
-    function openWordDetail(wordId) {
+    // 単語詳細の「前/次」用の文脈（辞典の絞り込み結果など）
+    let detailContext = { ids: [], index: -1 };
+
+    function openWordDetail(wordId, opts) {
+      const w = ALL_WORDS.find(x => x.id === Number(wordId));
+      if (!w) return;
+      const ids = (opts && Array.isArray(opts.ids) && opts.ids.length) ? opts.ids.slice() : null;
+      if (ids) detailContext.ids = ids;
+      else if (detailContext.ids.indexOf(w.id) === -1) detailContext.ids = ALL_WORDS.slice().sort((a, b) => a.id - b.id).map(x => x.id);
+      detailContext.index = detailContext.ids.indexOf(w.id);
+      openWordDetailCore(w.id);
+      syncDetailNav();
+    }
+
+    function openWordDetailCore(wordId) {
       const w = ALL_WORDS.find(x => x.id === Number(wordId));
       if (!w) return;
       const isKobun = isKobunZone();
@@ -964,6 +987,44 @@
         : `Part ${w.part || "-"}`;
       openWordSheet(w, `${numOrId} ・ ${partName}`);
     }
+
+    // 辞典一覧で見えている語（絞り込み後）を「前/次」の文脈にする
+    function openVisibleWord(id) {
+      const ids = dictionaryEntries.filter(e => !e.el.classList.contains("hidden")).map(e => e.id);
+      openWordDetail(id, { ids: ids.length ? ids : null });
+    }
+
+    function syncDetailNav() {
+      const nav = document.getElementById("word-detail-nav");
+      if (!nav) return;
+      const w = currentDetailWord;
+      const ids = detailContext.ids;
+      const hasWord = !!(w && w.id != null && ids.length);
+      nav.classList.toggle("hidden", !hasWord);
+      const prev = document.getElementById("word-detail-prev");
+      const next = document.getElementById("word-detail-next");
+      const counter = document.getElementById("word-detail-counter");
+      const idx = hasWord ? ids.indexOf(w.id) : -1;
+      if (prev) prev.disabled = idx <= 0;
+      if (next) next.disabled = idx < 0 || idx >= ids.length - 1;
+      if (counter) counter.textContent = idx >= 0 ? (idx + 1) + " / " + ids.length : "";
+    }
+
+    function detailStep(dir) {
+      const ids = detailContext.ids;
+      if (!currentDetailWord || !ids.length) return;
+      const idx = ids.indexOf(currentDetailWord.id);
+      const next = idx + dir;
+      if (idx < 0 || next < 0 || next >= ids.length) return;
+      openWordDetail(ids[next], { ids: ids });
+    }
+
+    document.addEventListener("keydown", (ev) => {
+      const modal = document.getElementById("word-detail-modal");
+      if (!modal || modal.classList.contains("hidden")) return;
+      if (ev.key === "ArrowRight") { ev.preventDefault(); detailStep(1); }
+      if (ev.key === "ArrowLeft") { ev.preventDefault(); detailStep(-1); }
+    });
 
     // 参考資料（第1部の基礎単語）も辞典と同じシートで表示する
     function openReferenceWord(chapterIndex, wordIndex) {
@@ -986,6 +1047,7 @@
         }
       };
       openWordSheet(w, `基礎単語 ・ ${ch.title}`);
+      syncDetailNav();
     }
 
     function openWordSheet(w, metaText) {
@@ -1032,17 +1094,50 @@
         + `<div class="space-y-1.5">${d && d.senses && d.senses.length ? sensesHtml(d.senses) : `<div class="text-xs leading-relaxed text-slate-700">${escapeHtml(isKobunWord ? formatKobunMeaning(w.meaning) : (w.meaning || ""))}</div>`}</div>`
         + `</div>`;
 
-      // 和英4択（日本語→英単語）の別枠の正答率。解いたことがあるときだけ出す
+      // 分野（出題スタイル）別の学習状況。既定は1行サマリ、タップで内訳（未プレイの分野も出す）
       const wordStat = (userData.wordStats || {})[w.id];
-      const jaStat = wordStat && wordStat.jaToEnStats;
-      if (jaStat && Number(jaStat.total) > 0) {
-        const jaTotal = Number(jaStat.total) || 0;
-        const jaCorrect = Number(jaStat.correct) || 0;
-        const jaRate = Math.round((jaCorrect / jaTotal) * 100);
-        html += `<div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3">`
-          + `<p class="text-[10px] font-bold uppercase tracking-wider text-indigo-700">🇯🇵→🇺🇸 和英4択</p>`
-          + `<p class="text-xs font-bold text-indigo-900 mt-0.5">正答率 ${jaRate}%（${jaCorrect}/${jaTotal}）</p>`
-          + `</div>`;
+      if (typeof LeapWordStatus !== "undefined" && LeapWordStatus.summaryOf
+        && w.id != null && wordStat && Number(wordStat.total) > 0) {
+        const sum = LeapWordStatus.summaryOf(wordStat);
+        const statusLabel = {
+          unlearned: "未学習", weak: "苦手", learning: "学習中", settled: "定着", mastered: "マスター"
+        }[LeapWordStatus.statusOf(wordStat)] || "学習中";
+        const summaryText = (sum.avg == null)
+          ? "未プレイ"
+          : `総合 ${sum.avg}% ・ ${sum.played.length}分野プレイ`;
+        const weakestText = (sum.weakest && sum.played.length > 1 && sum.weakest.pct < 100)
+          ? `最弱 ${sum.weakest.short} ${sum.weakest.pct}%`
+          : "";
+        const rows = LeapWordStatus.STYLES.map((style) => {
+          const v = sum.byStyle[style];
+          const played = v.total > 0;
+          const rate = played ? LeapWordStatus.pct(v.correct, v.total) + "%" : "未プレイ";
+          const times = played ? `${v.correct}/${v.total}` : "—";
+          const isWeak = played && sum.weakest && sum.weakest.style === style;
+          return `<tr class="${played ? "" : "text-slate-400"}">`
+            + `<td class="py-1 pr-2">${escapeHtml(LeapWordStatus.STYLE_LABELS[style])}</td>`
+            + `<td class="py-1 px-2 text-right font-bold ${isWeak ? "text-rose-600" : ""}">${rate}</td>`
+            + `<td class="py-1 pl-2 text-right tabular-nums text-slate-500">${times}</td>`
+            + `</tr>`;
+        }).join("");
+        html += `<details class="bg-slate-50 border border-slate-200 rounded-xl p-3">`
+          + `<summary class="cursor-pointer list-none">`
+          + `<div class="flex items-center justify-between gap-2">`
+          + `<p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">分野別の学習状況</p>`
+          + `<span class="text-[10px] font-bold text-slate-400">内訳 ▾</span>`
+          + `</div>`
+          + `<p class="text-xs font-bold text-slate-900 mt-1">${escapeHtml(statusLabel)} ・ ${escapeHtml(summaryText)}</p>`
+          + (weakestText ? `<p class="text-[11px] font-bold text-rose-600 mt-0.5">${escapeHtml(weakestText)}</p>` : "")
+          + `<p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(LeapWordStatus.nextStep(wordStat))}</p>`
+          + `</summary>`
+          + `<div class="mt-2 pt-2 border-t border-slate-200">`
+          + `<table class="w-full text-[11px]">`
+          + `<thead><tr class="text-[10px] text-slate-400"><th class="text-left font-bold py-1 pr-2">分野</th><th class="text-right font-bold py-1 px-2">正答率</th><th class="text-right font-bold py-1 pl-2">回数</th></tr></thead>`
+          + `<tbody>${rows}</tbody>`
+          + `</table>`
+          + `<p class="text-[10px] text-slate-400 mt-2 leading-relaxed">「未プレイ」はまだその分野で解いていない分野です（分野別の記録は 2026-12 以降）。</p>`
+          + `</div>`
+          + `</details>`;
       }
 
       if (isKobunWord && d && d.core) {

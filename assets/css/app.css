@@ -556,3 +556,34 @@ html[data-theme="dark"] .menu-tile--row { color: #dbe4ef; }
   .db-col-left { flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 0.35rem; }
   .db-word { font-size: 17px; margin: 0; }
 }
+
+/* ===== 本誌ビュー：軽いページめくり（計画書 R1） ===== */
+/* 以前の rotateY 3D めくり（0.38s）を、短いスライド＋フェード（0.16s）に置き換える */
+.dict-book-spread.flip-next .dict-book-page { animation: dbSlideNext 0.16s ease-out both; }
+.dict-book-spread.flip-prev .dict-book-page { animation: dbSlidePrev 0.16s ease-out both; }
+@keyframes dbSlideNext {
+  0% { transform: translateX(6%); opacity: 0.55; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+@keyframes dbSlidePrev {
+  0% { transform: translateX(-6%); opacity: 0.55; }
+  100% { transform: translateX(0); opacity: 1; }
+}
+/* 開いた単語の位置が分かるように、左罫線と淡い背景でハイライトする */
+.db-entry--current { background: #fff8e1; box-shadow: inset 3px 0 0 #b0241c; }
+html.leap-motion-off .dict-book-spread.flip-next .dict-book-page,
+html.leap-motion-off .dict-book-spread.flip-prev .dict-book-page { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dict-book-spread.flip-next .dict-book-page,
+  .dict-book-spread.flip-prev .dict-book-page { animation: none; }
+}
+
+/* ===== ホームの要約＋展開カード（計画書 R5-②） ===== */
+/* <details> の既定マーカーを消し、右端の ▾ だけで開閉を示す */
+.home-fold > summary { list-style: none; }
+.home-fold > summary::-webkit-details-marker { display: none; }
+.home-fold-arrow { display: inline-block; transition: transform 0.16s ease-out; }
+.home-fold[open] .home-fold-arrow { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .home-fold-arrow { transition: none; }
+}

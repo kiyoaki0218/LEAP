@@ -91,7 +91,7 @@
 
 | id | 画面 | 役割 |
 |---|---|---|
-| `screen-home` | ホーム | ゾーン切替、お知らせ（模試のお知らせは模試ページへの直リンク付き）、次回模試バナー（開催中は残り時間）、はじめてガイド（学習履歴ゼロの人だけ）、クイズ／デイリーの主導線、プレイヤーカード、連続学習、苦手バナー、**常時表示の準メニュー**（3列のコンパクトタイル＝到達度テスト・模試・学習記録・語源ラッシュ・ショップ・フレンド・実績、3列のツール＝辞典・ご意見・設定、その下にアップデート情報）、今日の目標リング（`DAILY_GOAL_COUNT`=20問／日、`dailyLog` で進捗、達成でトースト）、つづきからバナー（`LEAP_QUIZ_RESUME_V1`）、前回の到達度テストカード（`examHistory`）、今日のクエスト（デイリー3件・ウィークリー3件、達成でコイン・全達成で紙吹雪）、最近の学習履歴 |
+| `screen-home` | ホーム | ゾーン切替、お知らせ（模試のお知らせは模試ページへの直リンク付き）、次回模試バナー（開催中は残り時間）、はじめてガイド（学習履歴ゼロの人だけ）、クイズ／デイリーの主導線、**プレイヤーカード＋今日の目標リング**（`DAILY_GOAL_COUNT`=20問／日、`dailyLog` で進捗、達成でトースト。1枚に統合）、連続学習、苦手バナー、**常時表示の準メニュー**（3列のコンパクトタイル＝テスト［到達度テスト／全国模試］・学習記録・語源ラッシュ・コレクション［ショップ／実績］・フレンド、3列のツール＝辞典・ご意見・設定、その下にアップデート情報）、つづきからバナー（`LEAP_QUIZ_RESUME_V1`）、前回の到達度テストカード（`examHistory`）、**要約＋展開のカード**（今日のクエスト＝デイリー3件・ウィークリー3件・全達成で紙吹雪、志望校ロードマップ。既定は閉じ、開閉状態は `LEAP_HOME_LAYOUT_V1`）、最近の学習履歴 |
 | `screen-select` | 出題範囲＆設定 | スタイル／ゲームモード／Part・カスタム範囲／出題数／学習状況フィルタ |
 | `screen-quiz` | クイズ | 問題カード、4択、タイマー、コンボ、次へ |
 | `screen-result` | 結果 | スコア、正答率、間違い一覧、共有・画像保存・再挑戦 |
@@ -106,17 +106,17 @@
 | `screen-affix-memory` | 接辞神経衰弱 | カードめくりで語根と意味を一致させる |
 | `screen-reader` | レベル別リーダー | 例文から長文を自動生成して読む（**現在 UI 入口なし＝休眠機能**） |
 | `screen-exam` | 🎓 到達度テスト | 範囲（全範囲／Part単位）を選んで 50問・25分のテスト。S〜D判定と過去の記録を表示 |
-| `screen-stats` | 📊 学習記録 | 直近12週の日別ヒートマップ（学習カレンダー）、連続学習・累計解答・マスター/苦手語数、Part別マスター率 |
+| `screen-stats` | 📊 学習記録 | 直近12週の日別ヒートマップ（学習カレンダー）、連続学習・累計解答・マスター/定着/苦手語数、Part別の定着率（定着＋マスター） |
 | `screen-classic-home` ほか4画面 | 🕰️ クラシックUI | 初期版のシンプルUI一式（ホーム／範囲選択／クイズ／称号ショップ／結果）。設定の「表示モード」で切替。データは現在のものを共有（§7.3） |
 | `screen-mock-exam` | 🏫 全国一斉模試 | 開催スケジュール一覧、カウントダウン、志望校（第1〜第5）エントリー、制限時間つき受験、偏差値・順位・志望校判定・全大学×文理群の目安一覧、模試ごとの共有リンク（`?mock=<examId>`）。**受験はログイン不要**（結果は端末保存）、ログイン時に全国集計へ提出。Supabase 未設定でもオフライン練習模試（30問・20分）を表示 |
 
 モーダル／ダイアログ: **設定・その他シート（`settings-modal`）**、**使い方ガイド（`guide-modal`）**、**お知らせ一覧（`announcements-modal`）**、**意見箱（`feedback-modal`）**、実績、苦手単語一覧、単語詳細シート、フレンド詳細ステータスシート、結果のフレンド共有シート、初回ログイン時の競合解決ダイアログ、リーダー単語ポップ、確認ダイアログ（`showConfirm`/`showAlert`）、トースト。
 
-画面外のページ: `admin.html`（管理者ダッシュボード。`SCREENS` には含めない独立ページ）。
+画面外のページ: `admin.html`（管理者ダッシュボード。`SCREENS` には含めない独立ページ）。意見箱の新着は1分ごとに確認し、トースト・ブラウザ通知・タブバッジ・タイトルで知らせる。
 
 ホームの副次的な入口（実績・ショップ・アカウント／同期・自分の詳細・音声ON/OFF・追加JSON読込）は「⚙️ 設定」シートに集約している（`openSettingsModal` / `closeSettingsModal`）。各ボタンは既存IDを保つため、バッジやラベルの自動更新はそのまま動作する。
 
-ホームの導線は「主導線を上・副次機能を下」の順に並べる。学習ツール（到達度テスト・模試・学習記録・語源・ショップ・フレンド・実績）とツール（辞典・ご意見・設定）は **`#home-more-menu` として常時表示**する（以前は「📚 ほかのメニュー」の `<details>` に折りたたんでいたが、ショップなどの準メイン機能が設定経由でしか開けず見つけにくかったため廃止）。ヘッダーのコイン表示（`#header-coins-btn`）もタップでショップへ遷移する。ヘッダーの「?」ボタンと設定シートの「使い方ガイド」から `guide-modal`（3ステップ＋学習状況の見かた＋使える機能＋データ保存の説明）を開ける。`home-onboarding` は `totalQuizzes === 0` かつ `scoreHistory` と `wordStats` が空のときだけ表示し、閉じると `LEAP_ONBOARDING_DISMISSED_V1` に記録して以後は出さない。ガイドの「10問でためす」は先頭100語から10問を学習状況フィルタなしで開始する（`startBeginnerQuiz`）。
+ホームの導線は「主導線を上・副次機能を下」の順に並べる。学習ツールとツール（辞典・ご意見・設定）は **`#home-more-menu` として常時表示**する（以前は「📚 ほかのメニュー」の `<details>` に折りたたんでいたが、ショップなどの準メイン機能が設定経由でしか開けず見つけにくかったため廃止）。2026-12 のホーム整理で、到達度テスト＋全国模試は「🎓 テスト」、ショップ＋実績は「🛍️ コレクション」の1タイルに統合し、タップで `#home-hub-modal` のシートから選ぶ（画面は残したまま入口だけ畳む）。今日のクエストと志望校ロードマップは `<details class="home-fold">` の要約カード（既定は閉・サマリに達成数と今日のノルマ）にし、開閉状態を `LEAP_HOME_LAYOUT_V1` に保存する。ヘッダーのコイン表示（`#header-coins-btn`）もタップでショップへ遷移する。ヘッダーの「?」ボタンと設定シートの「使い方ガイド」から `guide-modal`（3ステップ＋学習状況の見かた＋使える機能＋データ保存の説明）を開ける。`home-onboarding` は `totalQuizzes === 0` かつ `scoreHistory` と `wordStats` が空のときだけ表示し、閉じると `LEAP_ONBOARDING_DISMISSED_V1` に記録して以後は出さない。ガイドの「10問でためす」は先頭100語から10問を学習状況フィルタなしで開始する（`startBeginnerQuiz`）。
 
 模試の共有リンク `?mock=<examId>` で開くと、Supabase クライアントの初期化だけを待ってから該当模試を開く（`checkMockExamLink` → `scheduleLinkedMockExam` → `openLinkedMockExam`）。**ログインは不要**。お知らせの本文かタイトルに「模試」を含む場合、お知らせ一覧モーダルに「模試ページを開く」ボタンが出る（`announcementAction`。ホームの2件表示には付けない）。
 
@@ -280,7 +280,7 @@ const MOCK_TIER_LABELS = { 1: "最難関", 2: "難関", 3: "中堅", 4: "チャ�
 - **Part から選択**: Part を複数選択（`selectedRange.partIds`）。全選択／全解除あり。
 - **カスタム範囲**: 開始 ID・終了 ID を直接入力（`getCustomRangeSelection()`）。ゾーンごとに保存キーが別。
 - 出題数: 10 / 20 / 50 / 100 / 全問 / 自由入力（1〜1000）。
-- 学習状況フィルタ（複数選択・OR）: `すべて` / `未学習` / `苦手` / `学習中` / `マスター`。各チップには現在の範囲での該当語数を表示する（`updateQuizStatusCounts`）。
+- 学習状況フィルタ（複数選択・OR）: `すべて` / `未学習` / `苦手` / `学習中` / `定着` / `マスター`。各チップには現在の範囲での該当語数を表示する（`updateQuizStatusCounts`）。
 - 例文・文脈テストでも同じ `wordStats` を更新するため、学習状況は通常4択と共通。例文モードでは「例文のある語」に絞ったうえで学習状況フィルタを適用し、ヒントに `該当 n 語 / 例文あり m 語` を表示する。
 
 学習状況の判定（`getWordStatus`）:
@@ -290,7 +290,10 @@ const MOCK_TIER_LABELS = { 1: "最難関", 2: "難関", 3: "中堅", 4: "チャ�
 | 未学習 | `wordStats[id]` が無い、または出題回数 0 |
 | 苦手 | 正答率 50% 未満 |
 | 学習中 | 正答率 50% 以上 |
-| マスター | 正解 3 回以上 かつ 正答率 90% 以上 |
+| 定着 | 正解 3 回以上 かつ 正答率 90% 以上（旧マスター）。片方向で覚えた状態 |
+| マスター | 定着に加えて、英→日（`normal`/`context`/`listening`/`spelling` の合算）と日→英（`ja_to_en`）の**両方**で正解 3 回以上・正答率 90% 以上 |
+
+判定は `js/word-status.js` の `LeapWordStatus.statusOf()` に一元化している（`STRICT_MASTER = true`）。分野別の内訳がない旧データは、`jaToEnStats` を日→英、残りを英→日とみなすため、和英を解いていない語は「定着」で止まる。ロードマップの残り語数・Part 別進捗・フレンド比較の達成数は「定着以上」（`LeapWordStatus.isSettled()`）で数える（従来と同じ数え方）。
 
 ### 4.2 出題スタイル
 
@@ -308,12 +311,12 @@ const MOCK_TIER_LABELS = { 1: "最難関", 2: "難関", 3: "中堅", 4: "チャ�
 - **入力補助**: 出題時に `focusSpellingInput()` で入力欄を自動フォーカスし、毎問の「入力欄タップ」を省く（`renderQuestion()` のスペル分岐から `requestAnimationFrame` + 40ms で呼ぶ。スペルボックスの余白をタップしてもフォーカスされる）。端末キーボードはそのまま使う（`lang="en"` / `autocapitalize="off"` / `enterkeyhint="go"`）。スマホではキーボードを英字（ABC）に切り替える必要がある旨を入力欄下に明記する。**アプリ内キーボード（`quiz-spelling-pad`）は 2026-11-28 に廃止**（端末標準キーボードで十分との判断）。出題語の文字数（`n文字`）を入力欄の横に表示する（`#quiz-spelling-length`）。リスニングでも `#quiz-listening-length` に同じ文字数ヒントを出す。
 
 
-- 和英4択では `quiz-ja-box`（語義＋品詞バッジ）を表示し、`quiz-word-row`（見出し語・IPA）を隠す。選択肢は `buildQuizQuestion(targetWord, "word", …)` で英単語を作り、解答後に `revealJaToEnAnswer()` が見出し語・IPAを開示して読み上げる。出題時の自動読み上げは答えが分かってしまうため行わない。正誤は `wordStats[id]` の共通記録に加えて `wordStats[id].jaToEnStats`（`{ correct, total }`）にも別枠で残し、単語詳細シートに「🇯🇵→🇺🇸 和英4択 正答率」を表示する。ダミー選択肢は共通の `pickDistractorWords()`（同品詞・苦手・似た綴り優先）。
+- 和英4択では `quiz-ja-box`（語義＋品詞バッジ）を表示し、`quiz-word-row`（見出し語・IPA）を隠す。選択肢は `buildQuizQuestion(targetWord, "word", …)` で英単語を作り、解答後に `revealJaToEnAnswer()` が見出し語・IPAを開示して読み上げる。出題時の自動読み上げは答えが分かってしまうため行わない。正誤は `wordStats[id]` の共通記録に加えて `wordStats[id].jaToEnStats`（`{ correct, total }`）にも別枠で残す（2026-12 以降は `wordStats[id].byStyle.ja_to_en` と同じ値を維持）。単語詳細シートの「分野別の学習状況」（和英を含む5分野の表）に表示する。ダミー選択肢は共通の `pickDistractorWords()`（同品詞・苦手・似た綴り優先）。
 - リスニングでは `quiz-listening-box` を表示し、`quiz-word-row`（見出し語・IPA）を隠す。出題直後に `speakListeningWord()` で再生し、選択肢の自力想起マスクは他スタイルと同じく `brainFirstDelayMs()` だけ待つ。解答後は `revealListeningAnswer()` が見出し語を開示する。古文の読み上げは、表示の歴史的仮名遣いではなく `js/kobun-reading.js`（`LeapKobunReading`）で現代仮名遣いに直した読みを `ja-JP` で読む（例:「あはれなり」→「あわれなり」）。
 - 例文クイズは `LEAP_WORD_DETAILS` の `examples[].prompt`（空所化済み）を優先。無ければ `LEAP_EXAMPLE_DATA` から `buildCloze()` で空所化。
 - 例文があるのは ID 1〜2000。範囲に例文付き単語が無い場合は UI が「例文あり 0 語」と警告。
 - **古文の例文クイズ**: `getContextData()` が古文ゾーンでは `w.detail.examples` から「見出し語の訳に対応し空所を作れる例文（`quizEligible` かつ `answer` あり）」をランダムに選び、`prompt`（`【…】` を `[ ____ ]` にした原文）を出題する。選択肢は古語（`optionMode = "word"`）で、各選択肢の下に語義を添える。訳（`【…】` ハイライト）は出題時から表示し、解答後に原文の該当語をハイライト＋出典を開示する。例文が無い語だけ従来の「現代語訳 → 古語」にフォールバックする。読み上げは `ja-JP`。
-- 例文モードで正解・不正解した単語も `userData.wordStats[id]` に加算され、辞典・出題絞り込みの学習状況（未学習/苦手/学習中/マスター）に反映される。
+- 例文モードで正解・不正解した単語も `userData.wordStats[id]` に加算され、辞典・出題絞り込みの学習状況（未学習/苦手/学習中/定着/マスター）に反映される。
 
 ### 4.3 ダミー選択肢（`pickDistractorWords`）
 
@@ -357,7 +360,7 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
 
 ### 4.6 デイリーチャレンジ
 
-- ホームの「🌟 デイリーチャレンジ」。1日1回、20問、データ全体からランダム範囲。
+- ホームの「🌟 デイリーチャレンジ」。1日1回、**30問**（`DAILY_CHALLENGE_QUESTIONS`）、データ全体からランダム範囲。報酬はコイン2倍ではなく段階制（`DAILY_REWARDS`: 完走 +80／正答率70%以上 +60／全問正解 +150／7日連続 +200、最大290コイン）。連続日数は `userData.dailyStreak`（前日にクリアしていれば +1、空くと1に戻る）。
 - その日の初回クリア時のみ**獲得コインが2倍**（`lastDailyDate` で判定、`dailyClears` 加算）。
 - クリア済みでも再プレイ可能（ボーナスなし）。
 
@@ -480,7 +483,7 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
 志望校を主軸に、試験日から逆算した学習計画を出す。ログイン不要・端末内で完結する。
 
 - **保存**: `userData.roadmap = { label, tier, grade, examType, targetDeviation, examDate, startDate, createdAt, updatedAt }`（クラウド同期対象）。`grade` は `k1` / `k2` / `k3` / `ronin`、`examType` は `private`（私大一般 2/1）/ `national`（国公立2次 2/25）。志望校は `MOCK_FACULTIES` の候補から選ぶと tier が入る（自由入力も可。その場合は tier 3）。
-- **逆算**（`LeapRoadmapPlan.computePlan`、DOM 非依存・`tests/roadmap.test.js` で検証）: `remaining = 総語数 − マスター語数`、`wordsPerDay = ceil(remaining / 残り日数)`。**マスター＝3回以上正解かつ正答率90%以上**（`getWordStatus(id) === "mastered"` と同じ。`getWordStatus` が無い環境では同じ条件を直接計算）。一度解いただけの単語は残り語数に含める。Part ごとの `done` もマスター数。
+- **逆算**（`LeapRoadmapPlan.computePlan`、DOM 非依存・`tests/roadmap.test.js` で検証）: `remaining = 総語数 − 定着以上の語数`、`wordsPerDay = ceil(remaining / 残り日数)`。**定着以上＝3回以上正解かつ正答率90%以上**（旧マスター。`LeapWordStatus.isSettled()`）。マスター（英→日・日→英の両方）はさらに上だが、ロードマップは従来と同じ「定着以上」で数える。一度解いただけの単語は残り語数に含める。Part ごとの `done` も定着以上の数。
 - **試験日の初期値**: 学年と入試区分から `LeapRoadmapPlan.defaultExamDate(grade, examType, today)` で求める（学年の基準は4月始まり。高3→翌年2月、高2→2年後、高1→3年後、既卒→直近の2月。3月以降の既卒は翌年）。日付入力は自由に上書きでき、上書きした値がそのまま保存される。
 - **Part ごとの期限**: Part 順に残り語数を累積し、残り日数を按分して「Part n は YYYY-MM-DD まで」を出す（完了済み Part は「完了」）。最終 Part の期限は試験日。
 - **予定線との差**: `expectedDone = 総語数 × 経過日数 / (経過日数 + 残り日数)` と比較し、`ahead` / `ontrack` / `behind` と遅れ日数を表示。試験日を過ぎていれば `overdue`。
@@ -504,7 +507,7 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
 - フィルタ（複数選択可、AND 結合）:
   - Part（ゾーンの有効 Part から動的生成。古文は「1章/2章/3章/4章一部」）
   - ID 範囲（開始・終了）
-  - 学習状況（未学習／苦手／学習中／マスター）
+  - 学習状況（未学習／苦手／学習中／定着／マスター）
 - フィルタパネルは**sticky＋折りたたみ**。状態は `LEAP_DICTIONARY_FILTER_V1` / `LEAP_DICT_FILTER_OPEN_V1` に保存。
 - **100 件／ページ**（`DICT_PAGE_SIZE`）。前後＋先頭末尾＋省略記号のページャ。
 - 行タップで**単語詳細シート**: 見出し語・IPA・品詞バッジ・語義（タグ付き）・コラム/頻出・例文（和訳ハイライト・読み上げ）・学習状況バッジ。
@@ -517,8 +520,8 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 
 - **開き方**: 辞典ヘッダーの「📖 本誌」（`openDictBook()`）、または単語詳細シートの「📖 本誌ビュー」（`openDictBookFromDetail()`、`currentDetailWord` の単語から開く）。
 - **紙面**: 見開き1組＝8語（左4語/右4語）。1語＝本誌の1エントリを3カラムで再現（左＝淡い青のパネルに番号・見出し語・IPA・品詞、中＝品詞の赤い小枠＋語義①〜（赤）・▸付きの頻出/派生メモ、右＝①②の例文と訳、`【…】` を赤太字）。各ページ上部に赤いリボンのセクション見出し、右ページ上部に `Active Vocabulary（基幹語）` の running head、左右ページの外側下にノンブル、右端に Part の縦タブ。データは `LEAP_WORD_DETAILS` の `ipa` / `senses` / `notes` / `examples` を使う。
-- **ページめくり**: `dictBookStep(±1)` で前後の見開きへ。ボタン／左右スワイプ（45px以上）／←→キー、Esc で閉じる。`flip-next` / `flip-prev` の CSS アニメーションで紙をめくる。
-- **レイアウト**: 768px 以上は2ページ見開き、未満は縦積み。本誌らしさを優先し、ダークモードでも紙面は明るいまま。古文単語は英語編の本誌対象外として除外する。
+- **ページめくり**: `dictBookStep(±1)` で前後のページへ。ボタン／左右スワイプ（45px以上）／←→キー、Esc で閉じる。めくりは 0.16s のスライド＋フェードのみ（`flip-next` / `flip-prev`、演出OFF・`prefers-reduced-motion` では即時）。位置は `LEAP_DICT_BOOK_POS_V1` に保存し、開いた語は `db-entry--current` でハイライトする。
+- **レイアウト**: **見開き1組＝1ページ（紙面ページ `pageIndex`、1ページ=4語）**として数える。768px 以上は見開き（左4語＋右4語）、未満は片面（4語）を縦積み。カウンタは `p.12–13 / 全575ページ` のように紙面ページで表す。本誌らしさを優先し、ダークモードでも紙面は明るいまま。古文単語は英語編の本誌対象外として除外する。
 
 ---
 
@@ -594,9 +597,9 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 ## 7.5 学習記録（`screen-stats`）
 
 - ホームの「📊 学習記録（カレンダー）」から `navigate("screen-stats")` で開き、`renderStatsScreen()` が描画する。対象は**現在のゾーン**。
-- **集計カード**: 連続学習（`userData.streak`）／累計解答（`dailyLog` の合計）／マスター語数（`getWordStatus() === "mastered"`）／苦手語数（`weakWords` のうち現在のゾーンに属するもの）。
+- **集計カード**: 連続学習（`userData.streak`）／累計解答（`LeapWordStatus.lifetimeAnswers(userData)` = `dailyLog` 合計・`wordStats` 合計・`totalAnswers` の最大）／マスター語数（`getWordStatus() === "mastered"`）／苦手語数（`weakWords` のうち現在のゾーンに属するもの）。**単語詳細・フレンド比較の「累計解答」も同じ関数**を使う。
 - **学習カレンダー**: 直近12週（今日を含む・日曜始まり・最大84日）のヒートマップ。`userData.dailyLog` の日別解答数で色を段階分け（0 / 1–9 / 10–29 / 30–59 / 60+）。セルの `title` に日付と解答数を表示。スタイルは `assets/css/app.css` の `.cal-cell`（ダークモードは `html.dark` / `data-theme="dark"` で上書き）。
-- **Part別マスター率**: 現在のゾーンの有効 Part ごとに、マスター語数・割合バー・学習済み語数を表示。
+- **Part別の定着率**: 現在のゾーンの有効 Part ごとに、定着＋マスター語数・割合バー（濃色＝マスター／淡色＝定着）・学習済み語数・内訳を表示。
 - **記録の仕組み**: `bumpDailyLog()` がクイズの1問解答ごと（正誤共通）に `dailyLog[today]` を +1 する。400日を超えた古い記録は削除。
 - 端末間の統合では同じ日付の解答数を**大きい方（max）**で採用する（合算による二重計上を避けるため）。
 
@@ -727,7 +730,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
   coins, exp, level,
   prefix, suffix, purchasedPrefixes[], purchasedSuffixes[],
   ownedFrames[], equippedFrame, ownedAvatars[], equippedAvatar,
-  wordStats: { [wordId]: { correct, total, jaToEnStats: { correct, total } } }, // 単語別の正解/出題回数（jaToEnStats は和英4択の別枠）
+  wordStats: { [wordId]: { correct, total, jaToEnStats: { correct, total }, byStyle: { normal|context|listening|spelling|ja_to_en: { correct, total } } } }, // 単語別の正解/出題回数。correct/total は全スタイル合算、byStyle は分野別（2026-12 以降）
   weakWords: { [wordId]: { id, word, meaning, count, stage, nextReview, lastReviewed, source, interval, ef } }, // source: quiz / mock / exam / review / daily
   sm2Data: { [wordId]: { ef, interval, repetitions, lastReviewed } }, // 忘却曲線SM-2（ef=難易度・interval=次回間隔日数）
   scoreHistory: [ { score, correct, total, accuracy, combo, coins, range, date, isDaily } ], // 最大5件
@@ -879,6 +882,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 - **未ログインでも投稿可**。未設定・オフライン時は送信ボタンを案内に切り替え、「文面をコピー」で定型文をクリップボードへ。
 - 投稿は `rpc("submit_feedback", ...)` を呼ぶだけ。テーブルへの直接 INSERT 権限は anon に与えない。
 - **管理者向けの未対応通知**: ホームの `#home-admin-feedback` に、`feedback` の `status in ('new', 'reading')` 件数を表示する（`renderAdminFeedbackNotice`）。`feedback` の SELECT は `is_admin()` の RLS しか通らないため、**管理者以外は 0 件＝バナー非表示**（専用 RPC なし・件数のみ）。ログイン／同期時（`renderCloudAccount`）とホーム表示時（`navigate`）に更新し、「開く」で `./admin.html#feedback`（管理画面の意見箱タブ）へ遷移する（`applyHashTab`）。
+- **新着の通知**: 管理者がログインしているとき、新しいご意見が届くと知らせる。①公開側（`index.html`）は `renderAdminFeedbackNotice` が未対応の最新5件も取得し、`LEAP_ADMIN_FEEDBACK_SEEN_V1` より新しい意見があれば `showToast` と `LEAP_NOTIFICATION.showNotification`（通知許可済みのとき）で通知する。②管理画面（`admin.html` / `js/admin.js`）は1分ごとに意見箱を取り直し（ページ表示中のみ）、新着があればトースト・ブラウザ通知・意見箱タブのバッジ・タイトルの `(n)` で知らせる。`#fb-notify-btn` でブラウザ通知の ON/OFF（`LEAP_ADMIN_FEEDBACK_NOTIFY_V1`、既定 ON）。既読位置は両画面で同じキーを共有するので二重には通知せず、初回（未記録）は基準を作るだけで通知しない。
 
 #### 投稿 RPC `submit_feedback(p_category, p_body, p_rating, p_page, p_subject, p_contact, p_client_token, p_honeypot)`
 
@@ -1131,6 +1135,11 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-04 | 🔔 **管理者向けの新着意見通知を追加**。①**管理画面**（`admin.html` / `js/admin.js`）: ログイン中は `loadFeedback(true)` を1分ごとに実行し、`LEAP_ADMIN_FEEDBACK_SEEN_V1` より新しい `new`/`reading` の意見があれば「📮 新しいご意見が n 件届きました」をトースト＋ブラウザ通知（`new Notification`、`tag: leap-admin-feedback`）で知らせる。クリックで意見箱タブを開く。意見箱タブには未対応件数バッジ（`#admin-feedback-badge`）、ページタイトルにも `(n)` を出す。`#fb-notify-btn` で通知の ON/OFF（`LEAP_ADMIN_FEEDBACK_NOTIFY_V1`、既定 ON、初回クリックで許可リクエスト）。ポーリングはページ表示中のみ・ログアウトで停止。②**公開側**（`index.html`）: `renderAdminFeedbackNotice` が件数に加えて未対応の最新5件を取得し、新しい意見があれば `showToast`＋`LEAP_NOTIFICATION.showNotification`（学習リマインダーと同じ通知許可を使う）で知らせる。既読位置は両画面で同じキーを共有し、二重通知しない（初回は基準を作るだけで通知しない）。`js/admin.js` の読み込みクエリを `?v=leap-v19-admin-notify` に更新。`APP_VER=leap-v81-admin-notify` / `CACHE=leap-v104`。|
+| 2026-12-04 | 👑 **総合計画 R6 を実装**（④ マスター基準の厳格化＋中間段階「定着」）。① `LeapWordStatus.STRICT_MASTER` を **true** にし、5段階を有効化した。**定着**＝正解3回以上・正答率90%以上（従来のマスター）、**マスター**＝定着に加えて英→日（`normal`+`context`+`listening`+`spelling`）と日→英（`ja_to_en`）の両方で同じ条件を満たすこと。`statusOf()` / `nextStep()` は従来から両対応で、既定値を切り替えただけ。`LeapWordStatus.isSettled()`（旧マスター基準）を追加。② 辞典・出題範囲の絞り込みに「定着」チップを追加（`WORD_STATUSES` に `settled`、`WORD_STATUS_LABEL` に「定着」）。③ 学習記録は「マスター / 定着」の2値表示にし、Part別バーを定着（淡色）＋マスター（濃色）の積み上げに変更（`stats-settled` を追加）。④ ロードマップの残り語数・Part進捗・ホームカードの分母は **定着以上**（`isSettled`）で数え、従来と同じ数字になるよう揃えた（表示は「定着以上 n / m 語」）。⑤ フレンド比較（`tallyWordIds`）も `statusOf` を使い、Part別バーは「定着以上」、内訳に定着を追加。⑥ 実績 `mastered_*` は従来どおり「3回以上正解」＝定着基準のまま（解除済みは維持）。`tests/word-status.test.js` を16件に更新（既定strict・`strictMaster:false`・`isSettled`）。`APP_VER=leap-v80-master-strict` / `CACHE=leap-v103`。|
+| 2026-12-04 | 🧭 **総合計画 R5 を実装**（⑧ 分野別の学習状況＋② ホーム整理）。① **分野別の記録**: `handleAnswer()` が `LeapWordStatus.recordAnswer(wordStats[id], activeQuizStyle(), 正誤)` を呼び、`wordStats[id].byStyle`（`normal` / `context` / `listening` / `spelling` / `ja_to_en`）に `{correct,total}` を加算する。`byStyle` が無い旧データは最初の解答時に、和英は `jaToEnStats`、残りは通常4択へ寄せて引き継ぐ（過去の内訳は復元不可。`SERVICE.md` と `updates_data.js` に明記）。従来の `total`/`correct` と `jaToEnStats` はそのまま維持。② **単語詳細の分野別表**: 「分野別の学習状況」を1行サマリ（状態・既プレイ分野の単純平均・最弱分野・`LeapWordStatus.nextStep()`）＋タップ展開の表（5分野すべて、未プレイも「未プレイ」で表示）にした。従来の和英ブロックはこの表に統合。③ **辞典一覧のバッジ**: 合算の正答率から、`LeapWordStatus.summaryOf()` による**既プレイ分野の単純平均＋最弱分野**に変更（絞り込み判定は従来どおり `getWordStatus`）。④ **ホーム整理**: プレイヤーカードと今日の目標リングを1枚に統合。今日のクエストと志望校ロードマップを `<details>` の要約カード（既定は閉・サマリに「達成数」「今日 n問・pct%」・開閉状態を `LEAP_HOME_LAYOUT_V1` に保存）にした。準メニューのタイルを7→5に統合し、「🎓 テスト」（到達度テスト／全国模試）と「🛍️ コレクション」（ショップ／実績）は `#home-hub-modal` のシートから選ぶ。`tests/word-status.test.js` に `recordAnswer` の3件を追加（計14件）。`APP_VER=leap-v79-style-home` / `CACHE=leap-v102`。|
+| 2026-12-04 | 📖 **総合計画の R1〜R4 を実装**（本誌ビュー・辞書の次へ・累計解答の統一・デイリー・復習Part絞り）。① **共通基盤 `js/word-status.js`**（新規・DOM非依存）を追加し、`statusOf`（未学習/苦手/学習中/定着/マスターの5段階・`strictMaster` 既定false=従来のマスター）・`byStyleOf`・`directionStats`・`summaryOf`・`nextStep`・`lifetimeAnswers` を集約。`getWordStatus()`（`js/ui-stats-dict.js`）とフレンド集計（`js/cloud-sync.js`）が同じ関数を使う。②**本誌ビュー**（`js/dict-book.js` 再設計）は `spreadIndex` をやめ**紙面ページ `pageIndex`（1ページ=4語）**に統一。768px以上は見開き、未満は片面表示。めくりは 0.16s のスライド＋フェードのみ（`rotateY` の 0.38s を廃止、演出OFF/reduced-motion では即時）。ページ位置を `LEAP_DICT_BOOK_POS_V1` に保存し、開いた語を `db-entry--current` でハイライト。③**単語詳細の前/次**（`openWordDetail(id, {ids})`・`detailStep(±1)`・`#word-detail-nav`・←→キー）。辞典一覧から開いたときは絞り込み後の並びを文脈にする。④**累計解答の統一**: `bumpDailyLog()` で `userData.totalAnswers` を単調増加し、学習記録と詳細（`computeProgressSummary`）が `LeapWordStatus.lifetimeAnswers()`（`dailyLog` 合計・`wordStats` 合計・`totalAnswers` の最大）を使う。⑤**デイリー**: 30問（`DAILY_CHALLENGE_QUESTIONS`）、コイン2倍を廃止して段階報酬 `DAILY_REWARDS`（完走80＋70%以上60＋全問正解150＋7日連続200）と `userData.dailyStreak` を追加。⑥**復習のPart絞り込み**: `LEAP_REVIEW_FILTER_V1`（`partIds`・`limit` 既定20）、`reviewPriority()`（期日超過×間隔×誤答回数）で上位だけ出題、苦手一覧モーダルに Part チップ。テスト `tests/word-status.test.js`（11件）を追加（`sw.js` の `ASSETS` に `js/word-status.js`）。`APP_VER=leap-v78-dict-nav` / `CACHE=leap-v101`。|
+| 2026-12-04 | 🗒️ **総合計画 `docs/総合計画_2026-12.md` を追加**（ドキュメントのみ・コード変更なし）。8つの要望（①本誌ビューのページ概念と軽いめくり／②ホームのシンプル化／③忘却曲線のPart絞り込み／④マスター基準の厳格化と中間段階「定着」／⑤デイリーチャレンジ改善／⑥累計解答の統一／⑦辞書の「次の単語」／⑧和英・英和など分野別の学習状況）について、現状のコード事実・方針・実装案・追加の改善/別視点/発展・影響ファイル・検証・リスク・リリース単位まで整理した。§9.5 に共通基盤 `js/word-status.js`（判定・集計の一元化）を提案。実装は未着手。`APP_VER` / `CACHE` は変更なし。|
 | 2026-12-03 | 🔊 **古文の読み上げを現代仮名遣いの読みに修正**。これまでは TTS が画面の歴史的仮名遣いをそのまま読むため、「あはれなり」を「あはれなり（aharenari）」、「なほ」を「なほ」と読んでいた。新規 `js/kobun-reading.js`（`LeapKobunReading`、DOM 非依存）を追加し、読み上げ時だけ現代仮名遣いに変換する。①語中のハ行→ワ行（あはれ→あわれ / なほ→なお / いふ→いう / おほす→おおす）、②ゐ・を・ぢ・づの字種（ゐる→いる / をかし→おかし / めづ→めず）、③長音（けふ→きょう / せう→しょう / まうす→もうす / やう→よう / ぎやうがう→ぎょうごう）、④促音化（思ひて→思って / いひたる→いったる）、⑤語尾の「ふ」→「う」（ならふ→ならう）。語頭のハ行（はべり / ふるさと / ひま）は変えない。自動変換で崩れる語（つかうまつる・あらまほし・なでふ・いうなり など）は `OVERRIDES` で個別指定し、`word.reading` があれば優先する。適用先は `speakQuizWord()`（クイズ・単語詳細）、`speakQuizExample()` / `speakDetailExample()`（古文の例文）で、音声は `ja-JP`。例文クイズ・和英4択の解答後読み上げも同じ関数を通す。画面表示・保存データは変更なし。単体テスト `tests/kobun-reading.test.js`（11件）を追加し、古文293語の変換結果を目視確認。`sw.js` の `ASSETS` に追加。`APP_VER=leap-v77-kobun-tts` / `CACHE=leap-v100`。|
 | 2026-12-03 | 🇯🇵→🇺🇸 **和英4択（Active語彙化）モード（計画書 Phase 2 の ②）**。出題スタイルに `ja_to_en` を追加し、範囲選択のスタイル行に「🇯🇵 和英」ボタン（`#style-btn-ja-to-en`、5列。狭い画面では折り返し）を追加した。日本語の語義＋品詞バッジを問題文（`#quiz-ja-box`）に出し、選択肢は `buildQuizQuestion(targetWord, "word", …)` の英単語4択（ダミーは同品詞・苦手・似た綴り優先の共通 `pickDistractorWords()`）。解答後に `revealJaToEnAnswer()` が見出し語・IPAを開示して読み上げ、出題時は答えが見えるため自動読み上げをしない。選択肢の下の語義表示は和英では出さない。正誤は `wordStats[id]` の共通記録に加えて `wordStats[id].jaToEnStats` に別枠記録し、単語詳細シートに和英正答率を表示（`js/cloud-sync.js` の統合も `jaToEnStats` を保持）。古文ゾーンでは押すと案内を表示して通常4択に固定。`APP_VER=leap-v76-ja-to-en` / `CACHE=leap-v99`。|
 | 2026-12-03 | 🎯 **デイリー＆ウィークリークエスト（計画書 Phase 2 の ⑦）**。ホームに「🎯 今日のクエスト」カード（`#home-quests-card`）を追加し、デイリー3件（20問解答・15問正解・クイズ1回完走）とウィークリー3件（100問解答・70問正解・4日学習、月曜はじまり）を進捗バー付きで表示する。判定・付与は新規 `js/quests.js`（`LeapQuests.normalize` / `counters` / `evaluate`）に集約し、進捗は既存の `dailyLog`・`expLog` と新規 `userData.quizLog`（`recordQuizCompletion` が `bumpQuizLog()` で記録）から求める。達成すると `checkQuests()`（`updateUserUI()` の先頭）が自動でコインを付与し、`userData.quests` に記録するので二重付与しない。今日の3件を全達成した日は `LEAP_QUEST_ALL_DONE_V1` で1日1回だけ紙吹雪を出す。クラウド統合は `quizLog` を日付ごとの max、`quests` を期間が新しい方＋達成済みの和集合でマージ。`sw.js` の `ASSETS` に `js/quests.js` を追加、単体テスト `tests/quests.test.js`（11件）を追加。`APP_VER=leap-v75-quests` / `CACHE=leap-v98`。|

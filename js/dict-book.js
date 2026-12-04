@@ -1,14 +1,41 @@
 /* ============================================================
    単語辞典：本誌ビュー（LEAP 本誌の見開き風）
+   ------------------------------------------------------------
+   ・「見開き1組＝1ページ」として扱い、紙面ページ（pageIndex）で位置を覚える
+   ・768px 以上は見開き（左4語＋右4語）、未満は片面（4語）
+   ・ページめくりは短いスライド＋フェードのみ（演出OFF/reduced-motion では即時）
    ============================================================ */
 (function (root) {
   const MIN_SWIPE = 45;
   const PER_PAGE = 4;
-  const PER_SPREAD = PER_PAGE * 2;
+  const FLIP_MS = 160;
+  const POS_KEY = "LEAP_DICT_BOOK_POS_V1";
   let list = [];
-  let spreadIndex = 0;
+  let pageIndex = 0; // 紙面ページ（0 始まり・1ページ=4語）
+  let currentId = null;
   let busy = false;
   let touchX = null;
+  let flipTimer = null;
+  let listening = false;
+
+  function isWide() {
+    try {
+      return window.matchMedia("(min-width: 768px)").matches;
+    } catch (e) {
+      return (window.innerWidth || 0) >= 768;
+    }
+  }
+
+  // 演出OFF（設定）と OS の reduced-motion ではアニメーションしない
+  function motionOff() {
+    try {
+      const html = document.documentElement;
+      if (html && html.classList.contains("leap-motion-off")) return true;
+      return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch (e) {
+      return false;
+    }
+  }
 
   function allWords() {
     const words = (typeof ALL_WORDS !== "undefined" && Array.isArray(ALL_WORDS)) ? ALL_WORDS : [];
@@ -21,7 +48,7 @@
   }
 
   function esc(s) {
-    return String(s == null ? "" : s).replace(/[&<>\"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   }
 
   function partOf(w) {
@@ -47,7 +74,7 @@
     return esc(text).replace(/([①-⑳])/g, '<span class="db-sense-num">$1</span>');
   }
 
-  function renderEntry(w, d) {
+  function renderEntry(w, d, isCurrent) {
     const ipa = (d && d.ipa) || w.ipa || "";
     const senses = (d && Array.isArray(d.senses) && d.senses.length)
       ? d.senses
@@ -73,7 +100,7 @@
       : '<li class="db-empty">例文データはまだありません。</li>';
 
     return (
-      '<article class="db-entry">' +
+      '<article class="db-entry' + (isCurrent ? " db-entry--current" : "") + '">' +
         '<div class="db-entry-cols">' +
           '<div class="db-col-left">' +
             '<span class="db-numbox">' + num + '</span>' +
@@ -104,7 +131,7 @@
         lastPart = p;
         html += '<div class="db-section"><span class="db-section-tab">' + esc(partName(p)) + '</span></div>';
       }
-      html += renderEntry(w, detailOf(w));
+      html += renderEntry(w, detailOf(w), currentId != null && w.id === currentId);
     });
     if (!words.length) {
       html += '<p class="db-empty-page">このページには単語がありません。</p>';
@@ -117,8 +144,13 @@
     return html;
   }
 
-  function totalSpreads() {
-    return Math.max(1, Math.ceil(list.length / PER_SPREAD));
+  function totalPages() {
+    return Math.max(1, Math.ceil(list.length / PER_PAGE));
+  }
+
+  function viewStart() {
+    // 見開き表示では左ページ（偶数インデックス）から見せる
+    return isWide() ? pageIndex - (pageIndex % 2) : pageIndex;
   }
 
   function ensureOverlay() {
@@ -144,9 +176,9 @@
           '<div id="dict-book-right" class="dict-book-page dict-book-page--right"></div>' +
         '</div>' +
         '<div class="dict-book-nav">' +
-          '<button type="button" id="dict-book-prev" class="dict-book-btn" onclick="dictBookStep(-1)">← 前の見開き</button>' +
+          '<button type="button" id="dict-book-prev" class="dict-book-btn" onclick="dictBookStep(-1)">← 前のページ</button>' +
           '<span id="dict-book-counter" class="dict-book-counter"></span>' +
-          '<button type="button" id="dict-book-next" class="dict-book-btn" onclick="dictBookStep(1)">次の見開き →</button>' +
+          '<button type="button" id="dict-book-next" class="dict-book-btn" onclick="dictBookStep(1)">次のページ →</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(el);
@@ -165,69 +197,114 @@
     return el;
   }
 
+  function savePos() {
+    try {
+      const first = list[pageIndex * PER_PAGE];
+      localStorage.setItem(POS_KEY, JSON.stringify({ id: first ? first.id : null }));
+    } catch (e) {}
+  }
+
+  function loadPosId() {
+    try {
+      const raw = localStorage.getItem(POS_KEY);
+      if (!raw) return null;
+      const o = JSON.parse(raw);
+      return (o && o.id != null) ? Number(o.id) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function render() {
-    const ts = totalSpreads();
-    if (spreadIndex < 0) spreadIndex = 0;
-    if (spreadIndex > ts - 1) spreadIndex = ts - 1;
-    const start = spreadIndex * PER_SPREAD;
-    const leftWords = list.slice(start, start + PER_PAGE);
-    const rightWords = list.slice(start + PER_PAGE, start + PER_SPREAD);
+    const total = totalPages();
+    if (pageIndex < 0) pageIndex = 0;
+    if (pageIndex > total - 1) pageIndex = total - 1;
+    const wide = isWide();
+    const start = viewStart();
+    const leftWords = list.slice(start * PER_PAGE, start * PER_PAGE + PER_PAGE);
+    const rightWords = list.slice((start + 1) * PER_PAGE, (start + 2) * PER_PAGE);
     const left = document.getElementById("dict-book-left");
     const right = document.getElementById("dict-book-right");
-    if (left) left.innerHTML = renderPage(leftWords, "left", spreadIndex * 2 + 1);
-    if (right) right.innerHTML = renderPage(rightWords, "right", spreadIndex * 2 + 2);
-    const first = list[start];
+    if (left) {
+      left.innerHTML = renderPage(leftWords, "left", start + 1);
+      left.style.display = "";
+    }
+    if (right) {
+      right.innerHTML = wide ? renderPage(rightWords, "right", start + 2) : "";
+      right.style.display = wide ? "" : "none";
+    }
+    const first = leftWords[0];
     const sub = document.getElementById("dict-book-sub");
     if (sub && first) sub.textContent = "No." + String(first.num != null ? first.num : first.id).padStart(3, "0") + " ・ " + first.word + " 〜";
     const counter = document.getElementById("dict-book-counter");
-    if (counter) counter.textContent = (spreadIndex + 1) + " / " + ts + " 見開き";
+    if (counter) {
+      counter.textContent = wide
+        ? "p." + (start + 1) + "–" + (start + 2) + " / 全" + total + "ページ"
+        : "p." + (start + 1) + " / 全" + total + "ページ";
+    }
     const prev = document.getElementById("dict-book-prev");
     const next = document.getElementById("dict-book-next");
-    if (prev) prev.disabled = spreadIndex <= 0;
-    if (next) next.disabled = spreadIndex >= ts - 1;
-    const spread = document.getElementById("dict-book-spread");
-    if (spread) {
-      const lp = spread.querySelector("#dict-book-left");
-      if (lp) lp.scrollTop = 0;
-      const rp = spread.querySelector("#dict-book-right");
-      if (rp) rp.scrollTop = 0;
-    }
+    if (prev) prev.disabled = wide ? start <= 0 : pageIndex <= 0;
+    if (next) next.disabled = wide ? (start + 2 > total - 1) : (pageIndex >= total - 1);
+    if (left) left.scrollTop = 0;
+    if (right) right.scrollTop = 0;
+    savePos();
   }
 
   function flip(dir) {
     const spread = document.getElementById("dict-book-spread");
-    if (!spread || busy) return;
-    busy = true;
-    spread.classList.add(dir > 0 ? "flip-next" : "flip-prev");
-    window.setTimeout(() => {
-      render();
-      window.setTimeout(() => {
+    const animate = !!spread && !motionOff();
+    if (animate) {
+      busy = true;
+      spread.classList.remove("flip-next", "flip-prev");
+      void spread.offsetWidth;
+      spread.classList.add(dir > 0 ? "flip-next" : "flip-prev");
+    }
+    render();
+    if (animate) {
+      window.clearTimeout(flipTimer);
+      flipTimer = window.setTimeout(() => {
         spread.classList.remove("flip-next", "flip-prev");
         busy = false;
-      }, 220);
-    }, 120);
+      }, FLIP_MS);
+    }
   }
 
   root.dictBookStep = function (dir) {
-    const ts = totalSpreads();
-    const nextIndex = spreadIndex + (dir > 0 ? 1 : -1);
-    if (nextIndex < 0 || nextIndex >= ts || busy) return;
-    spreadIndex = nextIndex;
+    const total = totalPages();
+    if (busy) return;
+    if (isWide()) {
+      const nextStart = viewStart() + (dir > 0 ? 2 : -2);
+      if (nextStart < 0 || nextStart > total - 1) return;
+      pageIndex = nextStart;
+    } else {
+      const next = pageIndex + (dir > 0 ? 1 : -1);
+      if (next < 0 || next > total - 1) return;
+      pageIndex = next;
+    }
     flip(dir);
   };
 
   root.openDictBook = function (wordId) {
     list = allWords();
     if (!list.length) return;
-    const id = (wordId != null) ? wordId : ((typeof currentDetailWord !== "undefined" && currentDetailWord) ? currentDetailWord.id : null);
-    const found = list.findIndex((w) => w.id === id);
+    const fallback = (typeof currentDetailWord !== "undefined" && currentDetailWord && currentDetailWord.id != null)
+      ? Number(currentDetailWord.id)
+      : loadPosId();
+    const requested = (wordId != null) ? Number(wordId) : fallback;
+    const found = list.findIndex((w) => w.id === requested);
     const wordIndex = found >= 0 ? found : 0;
-    spreadIndex = Math.floor(wordIndex / PER_SPREAD);
+    pageIndex = Math.floor(wordIndex / PER_PAGE);
+    currentId = found >= 0 ? requested : null;
     const el = ensureOverlay();
     el.classList.add("is-open");
     document.body.style.overflow = "hidden";
     render();
-    document.addEventListener("keydown", onKey);
+    if (!listening) {
+      document.addEventListener("keydown", onKey);
+      window.addEventListener("resize", onResize);
+      listening = true;
+    }
   };
 
   root.openDictBookFromDetail = function () {
@@ -235,11 +312,26 @@
   };
 
   root.closeDictBook = function () {
+    savePos();
     const el = document.getElementById("dict-book");
     if (el) el.classList.remove("is-open");
     document.body.style.overflow = "";
     document.removeEventListener("keydown", onKey);
+    window.removeEventListener("resize", onResize);
+    listening = false;
+    window.clearTimeout(flipTimer);
+    busy = false;
+    const spread = document.getElementById("dict-book-spread");
+    if (spread) spread.classList.remove("flip-next", "flip-prev");
   };
+
+  // 幅が変わったら再描画（ページ位置は紙面ページのまま維持する）
+  function onResize() {
+    if (!document.getElementById("dict-book")) return;
+    const el = document.getElementById("dict-book");
+    if (!el || !el.classList.contains("is-open")) return;
+    render();
+  }
 
   function onKey(ev) {
     if (ev.key === "Escape") { root.closeDictBook(); return; }
