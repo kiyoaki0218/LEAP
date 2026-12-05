@@ -571,6 +571,18 @@ html[data-theme="dark"] .menu-tile--row { color: #dbe4ef; }
 }
 /* 開いた単語の位置が分かるように、左罫線と淡い背景でハイライトする */
 .db-entry--current { background: #fff8e1; box-shadow: inset 3px 0 0 #b0241c; }
+/* 本誌ビューの各単語カードにある「データの誤り報告」ボタン */
+.db-entry { position: relative; }
+.db-report {
+  position: absolute; top: 0.3rem; right: 0.35rem;
+  width: 1.5rem; height: 1.5rem; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 9999px; border: 1px solid #e2e8f0; background: rgba(255, 255, 255, 0.9);
+  color: #94a3b8; font-size: 0.7rem; line-height: 1; cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.db-report:hover { color: #e11d48; border-color: #fecdd3; background: #fff1f2; }
+html.dark .db-report { background: rgba(30, 41, 59, 0.85); border-color: #334155; }
+html.dark .db-report:hover { color: #fda4af; border-color: #881337; background: #4c0519; }
 html.leap-motion-off .dict-book-spread.flip-next .dict-book-page,
 html.leap-motion-off .dict-book-spread.flip-prev .dict-book-page { animation: none; }
 @media (prefers-reduced-motion: reduce) {

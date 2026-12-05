@@ -1065,6 +1065,8 @@
       const modal = document.getElementById("word-detail-modal");
       if (!modal) return;
       currentDetailWord = w;
+      // 🚩 データの誤り報告がどの語かを参照できるようにする
+      if (w && w.id != null) modal.dataset.wordId = String(w.id);
       const d = w.detail || null;
 
       const meta = document.getElementById("word-detail-meta");

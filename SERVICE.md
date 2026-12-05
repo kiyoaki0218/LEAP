@@ -23,7 +23,7 @@
 - **収録**: 英単語 2,300 語（Part 1〜5）／例文・単語詳細 2,300 語分・例文クイズ 2,000 語分／参考資料 5 章／接辞 32 グループ・132 語根／古文単語 330 語（5 章・全語収録）・古文詳細 330 語分（例文 698 件）。
 - **主な遊び**: 通常4択・例文穴埋め・リスニング4択・スペル入力・和英4択（日本語→英単語）・60秒スプリント・サドンデス、到達度テスト（50問・25分・S〜D判定）、**全国一斉模試（日時指定の時間割制・ハイブリッド偏差値・志望校判定）**、デイリーチャレンジ、忘却曲線の苦手復習、学習カレンダー/Part別マスター率の振り返り、コイン/EXP/レベル、称号・フレーム・アバター、実績 118 種（進捗バー・「あと少しで解除」付き）、共有URL（挑戦状）、任意ログインによるクラウド同期・相互フレンドの詳細ステータス閲覧。運営向けに **お知らせ**（ホーム表示）と **意見箱**（匿名可）、管理者用の `admin.html`（模試管理・新規模試作成・過去成績集約・お知らせ CRUD・意見トリアージ）を持つ。
 - **ホスティング**: 静的ホスティング（Vercel 想定。`vercel.json` なし、`.vercel/` は gitignore）。
-- **主要ファイル**: `index.html`（アプリ本体）、`js/core.js`（称号・ゾーン・画面遷移の基盤）、`js/mock-exam.js`（全国一斉模試）、`js/cloud-sync.js`（Supabase 認証・クラウド同期・フレンド）、`js/quiz-engine.js`（出題エンジン・到達度テスト・タイマー）、`js/quiz-resume.js`（つづきからの保存データ）、`js/cloud-merge.js`（苦手単語・克服記録のクラウド統合）、`js/effects.js`（紙吹雪・演出 ON/OFF・コンボ効果音の音程）、`tests/`（`resume` / `cloud-merge` / `effects` などの単体テスト）、`js/ui-stats-dict.js`（辞典・単語詳細・参考資料・実績・ショップ）、`js/classic-mode.js`（初期版UI＝クラシック表示モード）、`assets/css/app.css`（アプリ固有 CSS）、`admin.html` ＋ `js/admin.js`（管理者ダッシュボード）、`supabase_config.js`（Supabase 公開設定の共有）、`words_data.js`、`examples_data.js`、`reference_data.js`、`affix_data.js`、`mock_schools_data.js`（模試の志望校マスタ）、`difficulty_data.js`（Part別の難易度）、`updates_data.js`（アプリ内の更新履歴）、`kobun/kobun_words_data.js`、`kobun/kobun_details_data.js`、`sw.js`、`manifest.json`、`supabase/schema.sql`（DB/RLS・模試集計RPC・意見箱RPC）、`supabase/admin_roles.sql`（管理者の一覧・付与・解除RPC）、`supabase/migration_mock_public.sql`（模試の公開スケジュールRPC）、`LEAP単語データ/`・`古文単語データ/`（元データ）、`patches/`（データ生成・一括改修スクリプト）。
+- **主要ファイル**: `index.html`（アプリ本体）、`js/core.js`（称号・ゾーン・画面遷移の基盤）、`js/mock-exam.js`（全国一斉模試）、`js/cloud-sync.js`（Supabase 認証・クラウド同期・フレンド）、`js/quiz-engine.js`（出題エンジン・到達度テスト・タイマー）、`js/quiz-resume.js`（つづきからの保存データ）、`js/cloud-merge.js`（苦手単語・克服記録のクラウド統合）、`js/content-report.js`（データの誤り報告の本文組み立て）、`js/effects.js`（紙吹雪・演出 ON/OFF・コンボ効果音の音程）、`tests/`（`resume` / `cloud-merge` / `effects` などの単体テスト）、`js/ui-stats-dict.js`（辞典・単語詳細・参考資料・実績・ショップ）、`js/classic-mode.js`（初期版UI＝クラシック表示モード）、`assets/css/app.css`（アプリ固有 CSS）、`admin.html` ＋ `js/admin.js`（管理者ダッシュボード）、`supabase_config.js`（Supabase 公開設定の共有）、`words_data.js`、`examples_data.js`、`reference_data.js`、`affix_data.js`、`mock_schools_data.js`（模試の志望校マスタ）、`difficulty_data.js`（Part別の難易度）、`updates_data.js`（アプリ内の更新履歴）、`kobun/kobun_words_data.js`、`kobun/kobun_details_data.js`、`sw.js`、`manifest.json`、`supabase/schema.sql`（DB/RLS・模試集計RPC・意見箱RPC）、`supabase/admin_roles.sql`（管理者の一覧・付与・解除RPC）、`supabase/migration_mock_public.sql`（模試の公開スケジュールRPC）、`LEAP単語データ/`・`古文単語データ/`（元データ）、`patches/`（データ生成・一括改修スクリプト）。
 
 ---
 
@@ -110,7 +110,7 @@
 | `screen-classic-home` ほか4画面 | 🕰️ クラシックUI | 初期版のシンプルUI一式（ホーム／範囲選択／クイズ／称号ショップ／結果）。設定の「表示モード」で切替。データは現在のものを共有（§7.3） |
 | `screen-mock-exam` | 🏫 全国一斉模試 | 開催スケジュール一覧、カウントダウン、志望校（第1〜第5）エントリー、制限時間つき受験、偏差値・順位・志望校判定・全大学×文理群の目安一覧、模試ごとの共有リンク（`?mock=<examId>`）。**受験はログイン不要**（結果は端末保存）、ログイン時に全国集計へ提出。Supabase 未設定でもオフライン練習模試（30問・20分）を表示 |
 
-モーダル／ダイアログ: **設定・その他シート（`settings-modal`）**、**使い方ガイド（`guide-modal`）**、**お知らせ一覧（`announcements-modal`）**、**意見箱（`feedback-modal`）**、実績、苦手単語一覧、単語詳細シート、フレンド詳細ステータスシート、結果のフレンド共有シート、初回ログイン時の競合解決ダイアログ、リーダー単語ポップ、確認ダイアログ（`showConfirm`/`showAlert`）、トースト。
+モーダル／ダイアログ: **設定・その他シート（`settings-modal`）**、**使い方ガイド（`guide-modal`）**、**お知らせ一覧（`announcements-modal`）**、**意見箱（`feedback-modal`）**、**データの誤り報告（`content-report-modal`）**、実績、苦手単語一覧、単語詳細シート、フレンド詳細ステータスシート、結果のフレンド共有シート、初回ログイン時の競合解決ダイアログ、リーダー単語ポップ、確認ダイアログ（`showConfirm`/`showAlert`）、トースト。
 
 画面外のページ: `admin.html`（管理者ダッシュボード。`SCREENS` には含めない独立ページ）。意見箱の新着は1分ごとに確認し、トースト・ブラウザ通知・タブバッジ・タイトルで知らせる。
 
@@ -880,6 +880,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 #### 公開側（`index.html`）
 
 - **お知らせ**: ホーム上部に公開期間内の最新2件を表示（`pinned` → `published_at` の順）。「すべて見る」で `announcements-modal` に全件表示。未読は `LEAP_ANNOUNCEMENTS_SEEN_V1` で管理し、NEW バッジを出す。ホームの行には「模試へ」ボタンを付けない（行全体をタップで一覧を開く）。ダークモードでは面を暗いスレートにし、日付などの琥珀色文字を明るい琥珀色にする（`#home-announcements`）。**Supabase 未設定時・取得失敗時は何も表示しない**（静的フォールバックなし）。
+- **データの誤り報告（🚩）**: 単語詳細シートの 🚩、本誌ビューの各単語カード、結果画面の誤答一覧から `content-report-modal` を開き、種別（語義／例文／読み・表記／その他）と任意コメント（最大500字）を送る。送信は**意見箱と同じ `submit_feedback` RPC** を使い、`category=bug`・`page=word:<単語ID>`・`subject=content:<種別>` を自動で付ける（DB の変更は不要。`admin.html` の意見一覧に page/subject が出るので、そのまま仕分けできる）。本文は `js/content-report.js`（`LeapContentReport.build`、DOM 非依存）が「単語名・章/Part・種別・コメント」を組み立てる。Supabase 未設定・オフラインのときは「コピー」で文面をコピーし、ご意見箱から送る導線にする。レート制限は意見箱と同じ（`LEAP_FEEDBACK_CLIENT_TOKEN_V1` を共用）。
 - **意見箱**: ホーム下部・設定シート・模試成績表の3か所から `feedback-modal` を開く。種別（感想/要望/不具合/称賛/その他）、本文（最大2,000字）、★1〜5（任意）、連絡先（任意）、自動添付（表示中の画面名・教科・UA）。下書きは `LEAP_FEEDBACK_DRAFT_V1` に保存。
 - **未ログインでも投稿可**。未設定・オフライン時は送信ボタンを案内に切り替え、「文面をコピー」で定型文をクリップボードへ。
 - 投稿は `rpc("submit_feedback", ...)` を呼ぶだけ。テーブルへの直接 INSERT 権限は anon に与えない。
@@ -1011,6 +1012,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 │   ├── quiz-engine.js        出題エンジン（範囲・Part選択、クイズ本体、採点、タイマー、到達度テスト、デイリーチャレンジ、忘却曲線、学習記録の集計）
 │   ├── ui-stats-dict.js      単語辞典・単語詳細・参考資料・実績・ショップの描画と操作
 │   ├── dict-book.js          単語辞典の本誌ビュー（見開き・ページめくり）
+│   ├── content-report.js     データの誤り報告の本文組み立て（DOM 非依存・submit_feedback を利用）
 │   ├── notification.js       学習リマインダー通知（Web Notification・定期チェック・権限管理）
 │   └── admin.js              管理画面のロジック（Auth・announcements・feedback）
 ├── assets/
@@ -1137,6 +1139,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-05 | 🚩 **データの誤り報告（ワンタップ報告）を追加**（ロードマップ Phase 3 の ⑨）。単語詳細シートの 🚩・本誌ビューの各単語カード・結果画面の誤答一覧から `content-report-modal` を開き、種別（語義／例文／読み・表記／その他）と任意コメントで送れる。送信は意見箱と同じ `submit_feedback` RPC を使い、`category=bug`・`page=word:<単語ID>`・`subject=content:<種別>` を自動付与（**DB 変更なし**）。本文の組み立ては新規 `js/content-report.js`（`LeapContentReport`、DOM 非依存）に切り出し、単語名・章/Part・種別・コメントを1つの本文にする。オフライン時はコピー→ご意見箱にフォールバック。`tests/content-report.test.js`（6件）を追加。`sw.js` の `ASSETS` に `js/content-report.js` を追加。`APP_VER=leap-v84-content-report` / `CACHE=leap-v107`。|
 | 2026-12-05 | 🥇 **両方向マスターの実績を追加**（`docs/総合計画_2026-12.md` で未追加としていた分）。`js/ui-stats-dict.js` の `ACHIEVEMENTS` に `both_master_10` / `both_master_50` / `both_master_100`（「両方向の10語／50語／100語」、カテゴリ `words`、報酬 300/900/1800、進捗バー付き）を追加し、実績は 115 → **118 種**。条件は「英→日・日→英の両方でマスター」で、判定は `js/word-status.js` に新しく置いた `LeapWordStatus.countStatuses(wordStats)`（`statusOf` の集計）を `_masteredCount()` 経由で使う。既存の `mastered_*`（定着＝3回以上正解）は解除済みを維持するためそのまま。`tests/word-status.test.js` に `countStatuses` のテストを追加。`APP_VER=leap-v83-both-master` / `CACHE=leap-v106`。|
 | 2026-12-05 | 📜 **古文単語 294〜330 を追加し、5章330語が完成**。`古文単語データ/294_312.txt`・`313_330.txt` から `kobun/kobun_words_data.js`（ID 10294〜10330・part 105）と `kobun/kobun_details_data.js`（330語・例文698件、うち例文クイズ対象666件）を生成した。生成は新規 `patches/build_kobun_294_330.js`（追記専用・何度実行しても同じ結果。1〜293 の手直し済み解説は読み込んでそのまま書き戻す）。単語と例文の対応は、前回のずれの原因だった「番号と見出しの食い違い」を避けるため、同じ txt の見出し番号から `num` / `id` / `word` / 訳語 / 例文を一括生成し、全37語で例文の空所がその語の活用形になっていることを確認した。OCR 崩れの手当ては No.303 ③の例文削除（原文に「やう」が無い）、No.312 ②の原文補完（「はやう」欠落）、No.311 の `form` 空化（副詞・名詞の二品詞）。`updates_data.js` に利用者向け告知を追加。`APP_VER=leap-v82-kobun330` / `CACHE=leap-v105`。|
 | 2026-12-04 | 🔔 **管理者向けの新着意見通知を追加**。①**管理画面**（`admin.html` / `js/admin.js`）: ログイン中は `loadFeedback(true)` を1分ごとに実行し、`LEAP_ADMIN_FEEDBACK_SEEN_V1` より新しい `new`/`reading` の意見があれば「📮 新しいご意見が n 件届きました」をトースト＋ブラウザ通知（`new Notification`、`tag: leap-admin-feedback`）で知らせる。クリックで意見箱タブを開く。意見箱タブには未対応件数バッジ（`#admin-feedback-badge`）、ページタイトルにも `(n)` を出す。`#fb-notify-btn` で通知の ON/OFF（`LEAP_ADMIN_FEEDBACK_NOTIFY_V1`、既定 ON、初回クリックで許可リクエスト）。ポーリングはページ表示中のみ・ログアウトで停止。②**公開側**（`index.html`）: `renderAdminFeedbackNotice` が件数に加えて未対応の最新5件を取得し、新しい意見があれば `showToast`＋`LEAP_NOTIFICATION.showNotification`（学習リマインダーと同じ通知許可を使う）で知らせる。既読位置は両画面で同じキーを共有し、二重通知しない（初回は基準を作るだけで通知しない）。`js/admin.js` の読み込みクエリを `?v=leap-v19-admin-notify` に更新。`APP_VER=leap-v81-admin-notify` / `CACHE=leap-v104`。|

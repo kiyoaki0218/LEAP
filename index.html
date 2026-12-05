@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v83-both-master";
+      const APP_VER = "leap-v84-content-report";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -2096,6 +2096,37 @@
     </div>
   </div>
 
+  <!-- データの誤り報告（単語詳細・本誌ビュー・結果画面の🚩から） -->
+  <div id="content-report-modal" class="fixed inset-0 z-[80] hidden items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="content-report-title">
+    <div class="backdrop-in absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeContentReport()"></div>
+    <div class="sheet-in relative bg-white w-full sm:max-w-md max-h-[90vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-5 pt-4 pb-3 border-b border-slate-100 flex items-start gap-3">
+        <div class="min-w-0 flex-1">
+          <p class="text-[11px] font-bold text-slate-400 tracking-wider">データの誤り報告</p>
+          <h3 id="content-report-title" class="text-lg font-extrabold text-slate-900 mt-0.5">どの部分が違いますか？</h3>
+          <p id="content-report-target" class="text-[11px] font-bold text-emerald-700 mt-1 break-words"></p>
+        </div>
+        <button type="button" onclick="closeContentReport()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0">✕</button>
+      </div>
+      <div class="px-5 py-4 overflow-y-auto space-y-3">
+        <div id="content-report-types" class="grid grid-cols-2 gap-1.5"></div>
+        <div>
+          <label for="content-report-comment" class="text-[11px] font-bold text-slate-500">どこが・どう違うか（任意）</label>
+          <textarea id="content-report-comment" rows="3" maxlength="500" placeholder="例: 「裕福だ」ではなく「心が満たされている」だと思います。" class="mt-1 w-full p-3 border border-slate-300 rounded-xl text-sm bg-white focus:outline-none focus:border-emerald-600"></textarea>
+        </div>
+        <p id="content-report-status" class="hidden text-[11px] font-bold rounded-xl px-3 py-2"></p>
+        <p id="content-report-offline" class="hidden text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-relaxed">
+          いまは送信できません。「コピー」してご意見箱からお送りください（設定 → 📮 ご意見）。
+        </p>
+        <p class="text-[10px] text-slate-400 leading-relaxed">送信いただいた内容は運営（管理者）だけが確認します。単語名と種別は自動で付きます。</p>
+      </div>
+      <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex gap-2">
+        <button type="button" onclick="copyContentReport()" class="py-2.5 px-3 bg-white hover:bg-slate-100 border border-slate-200 text-slate-600 text-xs font-bold rounded-xl transition cursor-pointer">コピー</button>
+        <button type="button" id="content-report-submit" onclick="submitContentReport()" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition cursor-pointer">送信する</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 単語詳細シート（辞典の単語タップで表示） -->
   <div id="word-detail-modal" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="word-detail-title">
     <div class="backdrop-in absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="closeWordDetail()"></div>
@@ -2107,6 +2138,7 @@
             <h3 id="word-detail-title" class="text-2xl font-extrabold text-slate-900 tracking-tight break-words">agree</h3>
             <span id="word-detail-pos" class="inline-flex items-center gap-1"></span>
             <button type="button" onclick="speakDetailWord()" title="発音を聞く" class="w-8 h-8 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 flex items-center justify-center text-base transition cursor-pointer shrink-0">🔊</button>
+            <button type="button" id="word-detail-report" onclick="openContentReportFromDetail()" title="データの誤りを報告" aria-label="データの誤りを報告" class="w-8 h-8 rounded-full bg-white hover:bg-rose-50 border border-slate-200 text-slate-500 hover:text-rose-600 flex items-center justify-center text-sm transition cursor-pointer shrink-0">🚩</button>
           </div>
           <p id="word-detail-ipa" class="hidden text-sm font-medium text-slate-500 mt-0.5 tracking-wide"></p>
         </div>
@@ -2404,6 +2436,8 @@
   <script src="./js/quests.js"></script>
   <!-- 古文の読み上げ用（歴史的仮名遣い → 現代仮名遣い） -->
   <script src="./js/kobun-reading.js"></script>
+  <!-- データの誤り報告（本文の組み立て。送信は意見箱の RPC を使う） -->
+  <script src="./js/content-report.js"></script>
   <script src="./js/quiz-engine.js"></script>
   <script src="./js/roadmap.js"></script>
   <script src="./js/dict-book.js"></script>
@@ -4317,6 +4351,156 @@ listContainer.appendChild(row);
         navigator.clipboard.writeText(text).then(() => showToast("文面をコピーしました")).catch(() => fallbackCopy(text));
       } else {
         fallbackCopy(text);
+      }
+    }
+
+    // ----- データの誤り報告（単語詳細・本誌ビュー・結果から）-----
+    // 送信は意見箱と同じ submit_feedback RPC。category=bug / page=word:<id> / subject=content:<種別>
+    let contentReportContext = null;
+    let contentReportType = "meaning";
+    let contentReportSubmitting = false;
+
+    function contentReportTarget(wordId) {
+      const id = Number(wordId);
+      const w = (typeof ALL_WORDS !== "undefined" && Array.isArray(ALL_WORDS))
+        ? ALL_WORDS.filter((x) => Number(x.id) === id)[0]
+        : null;
+      if (!w) return { label: "単語 #" + id };
+      const isKobun = (w.subject || "leap") === "kobun";
+      const parts = (isKobun && typeof KOBUN_PARTS !== "undefined" && Array.isArray(KOBUN_PARTS)) ? KOBUN_PARTS : [];
+      const part = parts.filter((p) => p.id === w.part)[0];
+      const num = (isKobun && typeof w.num === "number") ? w.num : w.id;
+      const head = (isKobun ? "古文 No." : "No.") + num;
+      const tail = part ? "（" + part.name + "）" : (w.part ? "（Part " + w.part + "）" : "");
+      return { label: head + " " + (w.word || "") + tail };
+    }
+
+    function renderContentReportTypes() {
+      const wrap = document.getElementById("content-report-types");
+      if (!wrap || typeof LeapContentReport === "undefined") return;
+      wrap.innerHTML = LeapContentReport.TYPES.map((t) => {
+        const on = t.id === contentReportType;
+        return `<button type="button" onclick="setContentReportType('${t.id}')" class="py-2 px-1 text-[11px] font-bold rounded-lg border transition cursor-pointer ${on ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"}">${t.label}</button>`;
+      }).join("");
+    }
+
+    function setContentReportType(id) {
+      if (typeof LeapContentReport === "undefined") return;
+      contentReportType = LeapContentReport.typeOf(id).id;
+      renderContentReportTypes();
+    }
+
+    function setContentReportStatus(text, type) {
+      const el = document.getElementById("content-report-status");
+      if (!el) return;
+      el.textContent = text || "";
+      el.classList.toggle("hidden", !text);
+      el.classList.remove("bg-rose-50", "text-rose-700", "bg-emerald-50", "text-emerald-700");
+      if (type === "error") el.classList.add("bg-rose-50", "text-rose-700");
+      else if (type === "ok") el.classList.add("bg-emerald-50", "text-emerald-700");
+    }
+
+    function openContentReportById(wordId) {
+      if (typeof LeapContentReport === "undefined") return;
+      const id = Number(wordId);
+      if (!isFinite(id) || id <= 0) return;
+      contentReportContext = { wordId: id, label: contentReportTarget(id).label };
+      contentReportType = "meaning";
+      contentReportSubmitting = false;
+      const target = document.getElementById("content-report-target");
+      if (target) target.textContent = contentReportContext.label;
+      const comment = document.getElementById("content-report-comment");
+      if (comment) comment.value = "";
+      const offline = document.getElementById("content-report-offline");
+      if (offline) offline.classList.toggle("hidden", !!supabaseClient);
+      setContentReportStatus("");
+      renderContentReportTypes();
+      const modal = document.getElementById("content-report-modal");
+      if (!modal) return;
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function openContentReportFromDetail() {
+      const modal = document.getElementById("word-detail-modal");
+      const id = (modal && modal.dataset) ? Number(modal.dataset.wordId) : 0;
+      if (id) openContentReportById(id);
+    }
+
+    function closeContentReport() {
+      const modal = document.getElementById("content-report-modal");
+      if (!modal) return;
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function contentReportPayload() {
+      if (!contentReportContext || typeof LeapContentReport === "undefined") return null;
+      const comment = document.getElementById("content-report-comment");
+      return LeapContentReport.build({
+        wordId: contentReportContext.wordId,
+        label: contentReportContext.label,
+        type: contentReportType,
+        comment: comment ? comment.value : ""
+      });
+    }
+
+    function copyContentReport() {
+      const payload = contentReportPayload();
+      if (!payload) return;
+      const lines = [payload.body, "", `ページ: ${payload.page}`, `環境: ${navigator.userAgent}`];
+      const text = lines.join("\n");
+      const done = () => showToast("文面をコピーしました。ご意見箱に貼り付けて送れます");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    async function submitContentReport() {
+      const payload = contentReportPayload();
+      if (!payload) return;
+      if (!supabaseClient) {
+        setContentReportStatus("接続できないため送信できません。「コピー」をご利用ください。", "error");
+        return;
+      }
+      if (contentReportSubmitting) return;
+      contentReportSubmitting = true;
+      const btn = document.getElementById("content-report-submit");
+      if (btn) { btn.disabled = true; btn.textContent = "送信中…"; }
+      try {
+        const { data, error } = await supabaseClient.rpc("submit_feedback", {
+          p_category: payload.category,
+          p_body: payload.body,
+          p_rating: null,
+          p_page: payload.page,
+          p_subject: payload.subject,
+          p_contact: "",
+          p_client_token: feedbackClientToken(),
+          p_honeypot: ""
+        });
+        if (error) throw error;
+        if (!data || data.ok !== true) {
+          const code = data && data.error;
+          if (code === "rate_limited") throw new Error("送信が集中しています。しばらくしてからもう一度お試しください。");
+          throw new Error("送信できませんでした。時間をおいてもう一度お試しください。");
+        }
+        setContentReportStatus("報告を送りました。ありがとうございます！", "ok");
+        showToast("データの誤りを報告しました");
+        const comment = document.getElementById("content-report-comment");
+        if (comment) comment.value = "";
+        setTimeout(() => { if (contentReportContext) closeContentReport(); }, 900);
+      } catch (err) {
+        console.warn("[content-report] submit", err);
+        const raw = String((err && err.message) || "");
+        const friendly = /Failed to fetch|NetworkError|Load failed/i.test(raw)
+          ? "通信できませんでした。電波の良い場所でもう一度お試しください。"
+          : (raw || "送信できませんでした。");
+        setContentReportStatus(friendly, "error");
+      } finally {
+        contentReportSubmitting = false;
+        if (btn) { btn.disabled = false; btn.textContent = "送信する"; }
       }
     }
 

@@ -101,6 +101,7 @@
 
     return (
       '<article class="db-entry' + (isCurrent ? " db-entry--current" : "") + '">' +
+        '<button type="button" class="db-report" data-report-id="' + w.id + '" title="データの誤りを報告" aria-label="データの誤りを報告">🚩</button>' +
         '<div class="db-entry-cols">' +
           '<div class="db-col-left">' +
             '<span class="db-numbox">' + num + '</span>' +
@@ -182,6 +183,14 @@
         '</div>' +
       '</div>';
     document.body.appendChild(el);
+    // 各単語カードの🚩（データの誤り報告）。ページめくりに巻き込まない
+    el.addEventListener("click", (ev) => {
+      const btn = (ev.target && ev.target.closest) ? ev.target.closest(".db-report") : null;
+      if (!btn) return;
+      ev.stopPropagation();
+      const id = Number(btn.getAttribute("data-report-id"));
+      if (id && typeof root.openContentReportById === "function") root.openContentReportById(id);
+    });
     const spread = el.querySelector("#dict-book-spread");
     spread.addEventListener("touchstart", (ev) => {
       touchX = ev.touches && ev.touches[0] ? ev.touches[0].clientX : null;

@@ -2832,6 +2832,7 @@
               ${wordIpa(w) ? `<div class="text-[10px] text-slate-400 tracking-wide">[${wordIpa(w)}]</div>` : ""}
             </div>
             <div class="text-slate-600 font-medium text-right leading-relaxed break-words min-w-0">${w.meaning}</div>
+            <button type="button" onclick="if (typeof openContentReportById === 'function') openContentReportById(${Number(w.id)})" title="データの誤りを報告" aria-label="データの誤りを報告" class="shrink-0 self-start text-slate-300 hover:text-rose-500 text-xs leading-none px-1 cursor-pointer">🚩</button>
           `;
           if (mistakeList) mistakeList.appendChild(item);
         });

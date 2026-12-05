@@ -94,7 +94,7 @@ Phase 0 の残り（現在はすべて実装済み。次は Phase 1）：
 
 | ID | 機能名 | 備考 |
 |---|---|---|
-| ⑨ | ワンタップ誤字脱字報告 | Supabase `submit_feedback()` 活用 |
+| ⑨ | ワンタップ誤字脱字報告 | ✅ 実装済み（`content-report-modal`・`js/content-report.js`・`submit_feedback` に `category=bug`/`page=word:<id>` で送信。DB変更なし） |
 | ⑩ | フレンド週間ランキング（全体） | R2 RPC と統合 |
 | R4 | シーズン制・階級 | `rank_seasons` テーブル |
 | B2 | リアルタイム対戦 | Supabase Realtime |
@@ -494,6 +494,7 @@ create table if not exists public.rank_seasons (
 
 | 日付 | 内容 |
 |---|---|
+| 2026-12-05 | Phase 3 の ⑨（ワンタップ誤字脱字報告）を実装済みに更新。単語詳細・本誌ビュー・結果の間違い一覧に 🚩 を置き、種別＋コメントを `submit_feedback`（`category=bug`・`page=word:<id>`・`subject=content:<種別>`）で送る。DB スキーマ変更なし。`js/content-report.js`・`tests/content-report.test.js`・`leap-v84-content-report` / `leap-v107` |
 | 2026-12-04 | 直近8要望の総合計画 `docs/総合計画_2026-12.md` を追加（実装は未着手）。判定・集計を `js/word-status.js` に一元化する方針を提示 |
 | 2026-12-03 | Phase 2 の ②（和→英4択）を実装済みに更新（`ja_to_en` スタイル・`#quiz-ja-box`・`wordStats[id].jaToEnStats`・`leap-v76-ja-to-en`）。DBスキーマ変更なし |
 | 2026-12-03 | Phase 2 の ⑦（デイリー＆ウィークリークエスト）を実装済みに更新（`js/quests.js`・`userData.quests` / `quizLog`・`LEAP_QUEST_ALL_DONE_V1`・`leap-v75-quests`）。DBスキーマ変更なし。クエスト全達成の紙吹雪（⑧の残り）も対応済み |
