@@ -1080,6 +1080,17 @@
         const el = document.getElementById("ranking-scope-" + key);
         if (el) el.className = (key === cloudState.rankingScope) ? activeCls : idleCls;
       });
+      // 期間・指標のハイライトもここで揃える（全国表示でも押したボタンが切り替わるように）
+      const period = cloudState.rankingPeriod === "month" ? "month" : "week";
+      ["week", "month"].forEach((key) => {
+        const el = document.getElementById("ranking-period-" + key);
+        if (el) el.className = (key === period) ? activeCls : idleCls;
+      });
+      const metric = cloudState.rankingMetric === "correct" ? "correct" : "exp";
+      ["exp", "correct"].forEach((key) => {
+        const el = document.getElementById("ranking-metric-" + key);
+        if (el) el.className = (key === metric) ? activeCls : idleCls;
+      });
       const sel = document.getElementById("ranking-part-select");
       if (sel) {
         const html = partScopeList().map((o) => `<option value="${o.key}">${escapeHtml(o.label)}</option>`).join("");
@@ -1092,6 +1103,16 @@
       if (periodWrap) periodWrap.classList.toggle("opacity-40", partOn);
       const metricWrap = document.getElementById("ranking-metric-row");
       if (metricWrap) metricWrap.classList.toggle("opacity-40", partOn);
+    }
+
+    // 全国ランキングの現在の条件（一覧が空でも切り替えが伝わるように表示する）
+    function globalConditionLabel() {
+      const part = partScopeList().filter((o) => o.key === (cloudState.rankingPart || ""))[0];
+      const periodName = cloudState.rankingPeriod === "month" ? "今月" : "今週";
+      const metricName = cloudState.rankingMetric === "correct" ? "正解数" : "EXP";
+      return cloudState.rankingPart
+        ? `全国 ・ ${part ? part.label : "Part"} ・ 正解数（通算）`
+        : `全国 ・ ${periodName} ・ ${metricName}`;
     }
 
     // 全国ランキング: サーバーの get_leaderboard() が返した公開集計をそのまま並べる
@@ -1109,13 +1130,13 @@
       const unit = (cloudState.rankingPart || cloudState.rankingMetric === "correct") ? "問" : " EXP";
       const rows = cloudState.globalRows || [];
       if (!signedIn) {
-        wrap.innerHTML = `<div class="bg-white border border-slate-200 rounded-2xl px-4 py-6 text-center"><p class="text-xl">🌏</p><p class="text-xs font-bold text-slate-600 mt-1">ログインすると全国の順位が見られます</p><p class="text-[11px] text-slate-400 mt-1 leading-relaxed">ログイン中のユーザーの公開スコア（EXP・正解数）で集計します。</p></div>`;
+        wrap.innerHTML = `<div class="bg-white border border-slate-200 rounded-2xl px-4 py-6 text-center"><p class="text-xl">🌏</p><p class="text-xs font-bold text-slate-600 mt-1">ログインすると全国の順位が見られます</p><p class="text-[10px] font-bold text-slate-400 mt-1">${escapeHtml(globalConditionLabel())}</p><p class="text-[11px] text-slate-400 mt-1 leading-relaxed">ログイン中のユーザーの公開スコア（EXP・正解数）で集計します。</p></div>`;
       } else if (cloudState.globalLoading) {
         wrap.innerHTML = `<p class="text-center text-[11px] text-slate-400 py-6">読み込み中…</p>`;
       } else if (cloudState.globalError) {
         wrap.innerHTML = `<div class="bg-white border border-amber-200 rounded-2xl px-4 py-4 text-center"><p class="text-[11px] font-bold text-amber-800 leading-relaxed">${escapeHtml(cloudState.globalError)}</p></div>`;
       } else if (!rows.length) {
-        wrap.innerHTML = `<div class="bg-white border border-slate-200 rounded-2xl px-4 py-6 text-center"><p class="text-xs font-bold text-slate-600">まだランキングがありません</p><p class="text-[11px] text-slate-400 mt-1 leading-relaxed">クイズを遊んで同期すると、ここに順位が出ます。</p></div>`;
+        wrap.innerHTML = `<div class="bg-white border border-slate-200 rounded-2xl px-4 py-6 text-center"><p class="text-xs font-bold text-slate-600">まだランキングがありません</p><p class="text-[10px] font-bold text-slate-400 mt-1">${escapeHtml(globalConditionLabel())}</p><p class="text-[11px] text-slate-400 mt-1 leading-relaxed">クイズを遊んで同期すると、ここに順位が出ます。</p></div>`;
       } else {
         wrap.innerHTML = rows.map((r) => {
           const name = `${r.prefix || ""}${r.display_name || "LEAPユーザー"}${r.suffix || ""}`;
@@ -1133,14 +1154,7 @@
         }).join("");
       }
       const label = document.getElementById("ranking-week-label");
-      if (label) {
-        const part = partScopeList().filter((o) => o.key === (cloudState.rankingPart || ""))[0];
-        const periodName = cloudState.rankingPeriod === "month" ? "今月" : "今週";
-        const metricName = cloudState.rankingMetric === "correct" ? "正解数" : "EXP";
-        label.textContent = cloudState.rankingPart
-          ? `全国 ・ ${part ? part.label : "Part"} ・ 正解数（通算）`
-          : `全国 ・ ${periodName} ・ ${metricName}`;
-      }
+      if (label) label.textContent = globalConditionLabel();
       const hint = document.getElementById("ranking-hint");
       if (hint) {
         const text = signedIn
