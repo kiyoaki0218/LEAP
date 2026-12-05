@@ -56,6 +56,7 @@ as $$
           then coalesce((p.quick_stats ->> 'monthCorrect')::numeric, 0)
         when p_metric = 'correct'
           then coalesce((p.quick_stats ->> 'correct')::numeric, 0)
+        -- p_period = 'all'（UIの「通算」）は下の ELSE に落ちて累計EXPになる
         when p_metric = 'exp' and p_period = 'week'
           then coalesce((p.quick_stats ->> 'weekExp')::numeric, 0)
         when p_metric = 'exp' and p_period = 'month'

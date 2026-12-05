@@ -1044,7 +1044,10 @@
     }
 
     function switchRankingPeriod(period) {
-      cloudState.rankingPeriod = period === "month" ? "month" : "week";
+      const next = period === "month" ? "month" : (period === "all" ? "all" : "week");
+      // 通算は全国ランキングだけ（フレンドは週/月の期間集計のみ）
+      if (next === "all" && cloudState.rankingScope !== "global") return;
+      cloudState.rankingPeriod = next;
       if (cloudState.rankingScope === "global") loadGlobalRanking(true);
       else renderFriendsRanking();
     }
@@ -1053,6 +1056,8 @@
       const next = scope === "global" ? "global" : "friends";
       if (next === cloudState.rankingScope) return;
       cloudState.rankingScope = next;
+      // フレンドに戻るときは「通算」を選べないので今週に寄せる
+      if (next === "friends" && cloudState.rankingPeriod === "all") cloudState.rankingPeriod = "week";
       if (next === "global") loadGlobalRanking(false);
       else renderFriendsRanking();
     }
@@ -1081,10 +1086,14 @@
         if (el) el.className = (key === cloudState.rankingScope) ? activeCls : idleCls;
       });
       // 期間・指標のハイライトもここで揃える（全国表示でも押したボタンが切り替わるように）
-      const period = cloudState.rankingPeriod === "month" ? "month" : "week";
-      ["week", "month"].forEach((key) => {
+      const period = cloudState.rankingPeriod === "month" ? "month" : (cloudState.rankingPeriod === "all" ? "all" : "week");
+      ["week", "month", "all"].forEach((key) => {
         const el = document.getElementById("ranking-period-" + key);
-        if (el) el.className = (key === period) ? activeCls : idleCls;
+        if (el) {
+          el.className = (key === period) ? activeCls : idleCls;
+          // 「通算」は全国ランキングだけ
+          if (key === "all") el.classList.toggle("hidden", !isGlobal);
+        }
       });
       const metric = cloudState.rankingMetric === "correct" ? "correct" : "exp";
       ["exp", "correct"].forEach((key) => {
@@ -1108,7 +1117,8 @@
     // 全国ランキングの現在の条件（一覧が空でも切り替えが伝わるように表示する）
     function globalConditionLabel() {
       const part = partScopeList().filter((o) => o.key === (cloudState.rankingPart || ""))[0];
-      const periodName = cloudState.rankingPeriod === "month" ? "今月" : "今週";
+      const periodName = cloudState.rankingPeriod === "month" ? "今月"
+        : cloudState.rankingPeriod === "all" ? "通算" : "今週";
       const metricName = cloudState.rankingMetric === "correct" ? "正解数" : "EXP";
       return cloudState.rankingPart
         ? `全国 ・ ${part ? part.label : "Part"} ・ 正解数（通算）`
@@ -1158,7 +1168,7 @@
       const hint = document.getElementById("ranking-hint");
       if (hint) {
         const text = signedIn
-          ? "全国ランキングは、ログイン中のユーザーが同期した公開スコアで集計します（Part別は通算の正解数）。"
+          ? "全国ランキングは、ログイン中のユーザーが同期した公開スコアで集計します（「通算」は累計、Part別は通算の正解数）。"
           : "";
         hint.textContent = text;
         hint.classList.toggle("hidden", !text);
@@ -1184,7 +1194,7 @@
       try {
         const { data, error } = await supabaseClient.rpc("get_leaderboard", {
           p_metric: metric,
-          p_period: cloudState.rankingPeriod === "month" ? "month" : "week",
+          p_period: cloudState.rankingPeriod === "month" ? "month" : (cloudState.rankingPeriod === "all" ? "all" : "week"),
           p_part: cloudState.rankingPart || null,
           p_limit: 50
         });

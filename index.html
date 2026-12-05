@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v89-leaderboard";
+      const APP_VER = "leap-v90-leaderboard";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -843,6 +843,7 @@
           <div id="ranking-period-row" class="flex bg-slate-200/70 p-1 rounded-xl gap-1">
             <button type="button" id="ranking-period-week" onclick="switchRankingPeriod('week')" class="flex-1 py-2 text-[11px] font-bold rounded-lg transition cursor-pointer">今週</button>
             <button type="button" id="ranking-period-month" onclick="switchRankingPeriod('month')" class="flex-1 py-2 text-[11px] font-bold rounded-lg transition cursor-pointer">今月</button>
+            <button type="button" id="ranking-period-all" onclick="switchRankingPeriod('all')" class="hidden flex-1 py-2 text-[11px] font-bold rounded-lg transition cursor-pointer">通算</button>
           </div>
           <div id="ranking-metric-row" class="flex bg-slate-200/70 p-1 rounded-xl gap-1">
             <button type="button" id="ranking-metric-exp" onclick="switchRankingMetric('exp')" class="flex-1 py-2 text-[11px] font-bold rounded-lg transition cursor-pointer">EXP</button>
@@ -2443,7 +2444,7 @@
   <script src="./js/mock-exam.js"></script>
   <script src="./js/cloud-merge.js"></script>
   <script src="./js/leaderboard.js"></script>
-  <script src="./js/cloud-sync.js?v=leap-v89"></script>
+  <script src="./js/cloud-sync.js?v=leap-v90"></script>
   <script src="./js/quiz-resume.js"></script>
   <!-- 忘却曲線（SM-2）の純粋ロジック -->
   <script src="./js/sm2.js"></script>
