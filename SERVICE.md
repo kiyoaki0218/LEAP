@@ -21,7 +21,7 @@
 - **構成**: ビルド不要の**静的サイト**。`index.html` に HTML（マークアップ）とアプリ本体のインライン JS を持ち、基盤 JS は `js/core.js`、全国一斉模試は `js/mock-exam.js`、クラウド同期・フレンドは `js/cloud-sync.js`、出題エンジン（範囲選択・採点・タイマー・到達度テスト・デイリーチャレンジ）は `js/quiz-engine.js`、辞典・実績・ショップは `js/ui-stats-dict.js`、アプリ固有 CSS は `assets/css/app.css`（いずれも外部ファイル）、データは `*_data.js` の JS 定数。
 - **バックエンドは任意**: 基本は **localStorage** のみでオフライン動作。`supabase_config.js` に URL / anon key を設定すると **Supabase**（Auth / Postgres / RLS）によるクラウド同期・相互フレンド・お知らせ・意見箱が有効になる。未設定なら従来どおりローカルのみで正常動作する（お知らせは非表示、意見箱は文面コピーのみ）。
 - **収録**: 英単語 2,300 語（Part 1〜5）／例文・単語詳細 2,300 語分・例文クイズ 2,000 語分／参考資料 5 章／接辞 32 グループ・132 語根／古文単語 330 語（5 章・全語収録）・古文詳細 330 語分（例文 698 件）。
-- **主な遊び**: 通常4択・例文穴埋め・リスニング4択・スペル入力・和英4択（日本語→英単語）・60秒スプリント・サドンデス、到達度テスト（50問・25分・S〜D判定）、**全国一斉模試（日時指定の時間割制・ハイブリッド偏差値・志望校判定）**、デイリーチャレンジ、忘却曲線の苦手復習、学習カレンダー/Part別マスター率の振り返り、コイン/EXP/レベル、称号・フレーム・アバター、実績 115 種（進捗バー・「あと少しで解除」付き）、共有URL（挑戦状）、任意ログインによるクラウド同期・相互フレンドの詳細ステータス閲覧。運営向けに **お知らせ**（ホーム表示）と **意見箱**（匿名可）、管理者用の `admin.html`（模試管理・新規模試作成・過去成績集約・お知らせ CRUD・意見トリアージ）を持つ。
+- **主な遊び**: 通常4択・例文穴埋め・リスニング4択・スペル入力・和英4択（日本語→英単語）・60秒スプリント・サドンデス、到達度テスト（50問・25分・S〜D判定）、**全国一斉模試（日時指定の時間割制・ハイブリッド偏差値・志望校判定）**、デイリーチャレンジ、忘却曲線の苦手復習、学習カレンダー/Part別マスター率の振り返り、コイン/EXP/レベル、称号・フレーム・アバター、実績 118 種（進捗バー・「あと少しで解除」付き）、共有URL（挑戦状）、任意ログインによるクラウド同期・相互フレンドの詳細ステータス閲覧。運営向けに **お知らせ**（ホーム表示）と **意見箱**（匿名可）、管理者用の `admin.html`（模試管理・新規模試作成・過去成績集約・お知らせ CRUD・意見トリアージ）を持つ。
 - **ホスティング**: 静的ホスティング（Vercel 想定。`vercel.json` なし、`.vercel/` は gitignore）。
 - **主要ファイル**: `index.html`（アプリ本体）、`js/core.js`（称号・ゾーン・画面遷移の基盤）、`js/mock-exam.js`（全国一斉模試）、`js/cloud-sync.js`（Supabase 認証・クラウド同期・フレンド）、`js/quiz-engine.js`（出題エンジン・到達度テスト・タイマー）、`js/quiz-resume.js`（つづきからの保存データ）、`js/cloud-merge.js`（苦手単語・克服記録のクラウド統合）、`js/effects.js`（紙吹雪・演出 ON/OFF・コンボ効果音の音程）、`tests/`（`resume` / `cloud-merge` / `effects` などの単体テスト）、`js/ui-stats-dict.js`（辞典・単語詳細・参考資料・実績・ショップ）、`js/classic-mode.js`（初期版UI＝クラシック表示モード）、`assets/css/app.css`（アプリ固有 CSS）、`admin.html` ＋ `js/admin.js`（管理者ダッシュボード）、`supabase_config.js`（Supabase 公開設定の共有）、`words_data.js`、`examples_data.js`、`reference_data.js`、`affix_data.js`、`mock_schools_data.js`（模試の志望校マスタ）、`difficulty_data.js`（Part別の難易度）、`updates_data.js`（アプリ内の更新履歴）、`kobun/kobun_words_data.js`、`kobun/kobun_details_data.js`、`sw.js`、`manifest.json`、`supabase/schema.sql`（DB/RLS・模試集計RPC・意見箱RPC）、`supabase/admin_roles.sql`（管理者の一覧・付与・解除RPC）、`supabase/migration_mock_public.sql`（模試の公開スケジュールRPC）、`LEAP単語データ/`・`古文単語データ/`（元データ）、`patches/`（データ生成・一括改修スクリプト）。
 
@@ -565,10 +565,11 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 
 ### 7.2 実績（`ACHIEVEMENTS`）
 
-- 総数 **115**（基本配列 ＋ `ACHIEVEMENTS.push()` による追加分）。ヘッダー／ホームのカウンタは動的計算。
+- 総数 **118**（基本配列 ＋ `ACHIEVEMENTS.push()` による追加分）。ヘッダー／ホームのカウンタは動的計算。
 - カテゴリ: `basic` / `correct` / `level` / `combo` / `accuracy` / `collection` / `words` / `review` / `daily` / `shop` / `exam`（到達度テスト） / `game`（語源ラッシュ・神経衰弱） / `kobun`。実績モーダルのタブもこの並び。
 - **進捗表示**: 数値系の実績は `progress(userData) => [現在値, 目標値]` または `ACHIEVEMENT_PROGRESS`（ID→関数の対応表）を持ち、未達成の項目には進捗バーと「n / m」を表示する。モーダル上部の「🎯 **あと少しで解除**」には未達成のうち達成率が高い上位3件を出す（`achievementProgress()`）。
 - 各実績は `condition(userData)` で判定し、達成時にコイン報酬（`price`）を付与。
+- 2026-12-05 追加分: **両方向マスター 10 / 50 / 100 語**（`both_master_10` / `both_master_50` / `both_master_100`、カテゴリ `words`）。「定着」（旧マスター）ではなく、英→日・日→英の**両方**で正解3回以上・正答率90%以上を満たした語だけを数える。判定は `LeapWordStatus.countStatuses(userData.wordStats).mastered`（＝`statusOf`）に一元化し、辞典・学習記録のマスター数と同じ定義にした。進捗バー付き。
 - 2026-11-28 追加分の内訳: 到達度テスト 6（初受験・B/A/S判定・5回受験・満点）／語源ゲーム 5（ラッシュ 500/1500/3000点・神経衰弱クリア・両方クリア）／学習量 10（累計 500/2000/5000問、1日 100/300問、単語 1000/1500語、300語マスター、Part 4・5 制覇）／裏世界 2（188語踏破・30語マスター）／継続 3（60日連続・デイリー30回・復習50回）／累計正解 2000。
 - 達成済み ID は `LEAP_ACHIEVEMENTS_V1` に保存。旧 ID は `sanitizeAchievements()` で掃除。
 - 代表例: 初正解、初勝利、累計正解 10/30/…/1000、Lv 2/5/10/20/30、コンボ 3/5/10/15/20/30、正答率90%・100%、完走 5/10/25/50 回、苦手 1/10/30 語、ストリーク 3/7/14/30 日、デイリー 5/10 回、Part 1〜3 の8割カバー、称号・フレーム・アバター収集、古文 初回/10語/50語/10語マスター/表裏両方 など。
@@ -809,7 +810,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 - フレンド一覧カード: アバター／フレーム／前称号＋後称号／Lv／連続学習日数／マスター率／通算正答率／実績解放状況。
 - フレンドをタップ → `friend-detail-modal` に以下を表示（`accepted` のみ。RLS でも保証）。
   - 総合・LEAP 全体・古文全体・Part 1〜5 別・古文 1〜2 章別の「未学習／学習中／苦手／マスター」内訳とマスター率、累計解答・正解、最大コンボ。
-  - 前称号（86）・後称号（84）・フレーム（27）・アバター（17）・実績（115）の解放率と獲得バッジ一覧。
+  - 前称号（86）・後称号（84）・フレーム（27）・アバター（17）・実績（118）の解放率と獲得バッジ一覧。
   - 直近のプレイ履歴（`scoreHistory` 最大5件）、苦手単語 TOP10（`weakWords` ＋ 正答率60%未満の単語）、語源ラッシュ／接辞神経衰弱のベスト。
   - 苦手単語セットで自分がクイズに挑戦する導線（`startFriendWeakQuiz`）。
 - **公開範囲**: `user_progress.share_detailed_logs`。`false` のときフレンドには集計率・バッジのみ表示し、履歴・苦手単語はロック表示。設定は「設定」タブから切替。
@@ -1136,6 +1137,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-05 | 🥇 **両方向マスターの実績を追加**（`docs/総合計画_2026-12.md` で未追加としていた分）。`js/ui-stats-dict.js` の `ACHIEVEMENTS` に `both_master_10` / `both_master_50` / `both_master_100`（「両方向の10語／50語／100語」、カテゴリ `words`、報酬 300/900/1800、進捗バー付き）を追加し、実績は 115 → **118 種**。条件は「英→日・日→英の両方でマスター」で、判定は `js/word-status.js` に新しく置いた `LeapWordStatus.countStatuses(wordStats)`（`statusOf` の集計）を `_masteredCount()` 経由で使う。既存の `mastered_*`（定着＝3回以上正解）は解除済みを維持するためそのまま。`tests/word-status.test.js` に `countStatuses` のテストを追加。`APP_VER=leap-v83-both-master` / `CACHE=leap-v106`。|
 | 2026-12-05 | 📜 **古文単語 294〜330 を追加し、5章330語が完成**。`古文単語データ/294_312.txt`・`313_330.txt` から `kobun/kobun_words_data.js`（ID 10294〜10330・part 105）と `kobun/kobun_details_data.js`（330語・例文698件、うち例文クイズ対象666件）を生成した。生成は新規 `patches/build_kobun_294_330.js`（追記専用・何度実行しても同じ結果。1〜293 の手直し済み解説は読み込んでそのまま書き戻す）。単語と例文の対応は、前回のずれの原因だった「番号と見出しの食い違い」を避けるため、同じ txt の見出し番号から `num` / `id` / `word` / 訳語 / 例文を一括生成し、全37語で例文の空所がその語の活用形になっていることを確認した。OCR 崩れの手当ては No.303 ③の例文削除（原文に「やう」が無い）、No.312 ②の原文補完（「はやう」欠落）、No.311 の `form` 空化（副詞・名詞の二品詞）。`updates_data.js` に利用者向け告知を追加。`APP_VER=leap-v82-kobun330` / `CACHE=leap-v105`。|
 | 2026-12-04 | 🔔 **管理者向けの新着意見通知を追加**。①**管理画面**（`admin.html` / `js/admin.js`）: ログイン中は `loadFeedback(true)` を1分ごとに実行し、`LEAP_ADMIN_FEEDBACK_SEEN_V1` より新しい `new`/`reading` の意見があれば「📮 新しいご意見が n 件届きました」をトースト＋ブラウザ通知（`new Notification`、`tag: leap-admin-feedback`）で知らせる。クリックで意見箱タブを開く。意見箱タブには未対応件数バッジ（`#admin-feedback-badge`）、ページタイトルにも `(n)` を出す。`#fb-notify-btn` で通知の ON/OFF（`LEAP_ADMIN_FEEDBACK_NOTIFY_V1`、既定 ON、初回クリックで許可リクエスト）。ポーリングはページ表示中のみ・ログアウトで停止。②**公開側**（`index.html`）: `renderAdminFeedbackNotice` が件数に加えて未対応の最新5件を取得し、新しい意見があれば `showToast`＋`LEAP_NOTIFICATION.showNotification`（学習リマインダーと同じ通知許可を使う）で知らせる。既読位置は両画面で同じキーを共有し、二重通知しない（初回は基準を作るだけで通知しない）。`js/admin.js` の読み込みクエリを `?v=leap-v19-admin-notify` に更新。`APP_VER=leap-v81-admin-notify` / `CACHE=leap-v104`。|
 | 2026-12-04 | 👑 **総合計画 R6 を実装**（④ マスター基準の厳格化＋中間段階「定着」）。① `LeapWordStatus.STRICT_MASTER` を **true** にし、5段階を有効化した。**定着**＝正解3回以上・正答率90%以上（従来のマスター）、**マスター**＝定着に加えて英→日（`normal`+`context`+`listening`+`spelling`）と日→英（`ja_to_en`）の両方で同じ条件を満たすこと。`statusOf()` / `nextStep()` は従来から両対応で、既定値を切り替えただけ。`LeapWordStatus.isSettled()`（旧マスター基準）を追加。② 辞典・出題範囲の絞り込みに「定着」チップを追加（`WORD_STATUSES` に `settled`、`WORD_STATUS_LABEL` に「定着」）。③ 学習記録は「マスター / 定着」の2値表示にし、Part別バーを定着（淡色）＋マスター（濃色）の積み上げに変更（`stats-settled` を追加）。④ ロードマップの残り語数・Part進捗・ホームカードの分母は **定着以上**（`isSettled`）で数え、従来と同じ数字になるよう揃えた（表示は「定着以上 n / m 語」）。⑤ フレンド比較（`tallyWordIds`）も `statusOf` を使い、Part別バーは「定着以上」、内訳に定着を追加。⑥ 実績 `mastered_*` は従来どおり「3回以上正解」＝定着基準のまま（解除済みは維持）。`tests/word-status.test.js` を16件に更新（既定strict・`strictMaster:false`・`isSettled`）。`APP_VER=leap-v80-master-strict` / `CACHE=leap-v103`。|

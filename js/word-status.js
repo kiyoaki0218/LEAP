@@ -144,6 +144,17 @@
       && pct(num(stat.correct), total) >= SETTLED_MIN_PCT;
   }
 
+  // 語ごとの状態の件数（実績の「両方向マスター」などが使う）
+  function countStatuses(wordStats, opts) {
+    const out = { unlearned: 0, weak: 0, learning: 0, settled: 0, mastered: 0 };
+    const stats = (wordStats && typeof wordStats === "object") ? wordStats : {};
+    Object.keys(stats).forEach((id) => {
+      const s = statusOf(stats[id], opts);
+      if (out[s] != null) out[s] += 1;
+    });
+    return out;
+  }
+
   // マスターまであと何が足りないか（1行サマリ用）
   function nextStep(stat, opts) {
     const o = opts || {};
@@ -207,6 +218,7 @@
     summaryOf: summaryOf,
     statusOf: statusOf,
     isSettled: isSettled,
+    countStatuses: countStatuses,
     nextStep: nextStep,
     recordAnswer: recordAnswer,
     lifetimeAnswers: lifetimeAnswers

@@ -10,6 +10,11 @@
       // EXPは正解1問で +10 なので、正解数の累計として使える
       return Math.floor((Number(u.exp) || 0) / 10);
     }
+    // マスター（英→日・日→英の両方向）の語数。判定は LeapWordStatus に一元化
+    function _masteredCount(u) {
+      if (typeof LeapWordStatus === "undefined" || !LeapWordStatus.countStatuses) return 0;
+      return LeapWordStatus.countStatuses(u.wordStats).mastered;
+    }
     // Partごとの解答済み単語の割合（0〜1）
     function _partCoverage(u, partId) {
       const part = LEAP_PARTS.find(p => p.id === partId);
@@ -127,6 +132,12 @@
         condition: (u) => Object.values(u.wordStats || {}).filter(s => (s.correct || 0) >= 3).length >= 50 },
       { id: "mastered_100", name: "定着した100語", icon: "🌟", category: "words", desc: "3回以上正解した単語を100語つくる", price: 1200,
         condition: (u) => Object.values(u.wordStats || {}).filter(s => (s.correct || 0) >= 3).length >= 100 },
+      { id: "both_master_10", name: "両方向の10語", icon: "🥇", category: "words", desc: "英→日と日→英の両方でマスターした単語を10語つくる", price: 300,
+        condition: (u) => _masteredCount(u) >= 10, progress: (u) => [_masteredCount(u), 10] },
+      { id: "both_master_50", name: "両方向の50語", icon: "💠", category: "words", desc: "英→日と日→英の両方でマスターした単語を50語つくる", price: 900,
+        condition: (u) => _masteredCount(u) >= 50, progress: (u) => [_masteredCount(u), 50] },
+      { id: "both_master_100", name: "両方向の100語", icon: "👑", category: "words", desc: "英→日と日→英の両方でマスターした単語を100語つくる", price: 1800,
+        condition: (u) => _masteredCount(u) >= 100, progress: (u) => [_masteredCount(u), 100] },
 
       // === 苦手復習・忘却曲線 ===
       { id: "weak_first", name: "弱点発見", icon: "🔍", category: "review", desc: "初めて苦手単語が記録される", price: 50,

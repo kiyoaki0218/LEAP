@@ -147,4 +147,23 @@ test("lifetimeAnswers は dailyLog / wordStats / totalAnswers の最大を返す
   assert.strictEqual(WS.lifetimeAnswers({}), 0);
 });
 
+test("countStatuses は5段階の件数を返す", () => {
+  const counts = WS.countStatuses({
+    1: stat({ correct: 0, total: 0 }),
+    2: stat({ correct: 1, total: 4 }),
+    3: stat({ correct: 1, total: 1 }),
+    4: stat({ correct: 3, total: 3 }),
+    5: stat({
+      correct: 6, total: 6,
+      byStyle: {
+        normal: { correct: 3, total: 3 },
+        ja_to_en: { correct: 3, total: 3 }
+      }
+    }),
+    6: stat({ correct: 9, total: 10 })
+  });
+  assert.deepStrictEqual(counts, { unlearned: 1, weak: 1, learning: 1, settled: 2, mastered: 1 });
+  assert.deepStrictEqual(WS.countStatuses(undefined), { unlearned: 0, weak: 0, learning: 0, settled: 0, mastered: 0 });
+});
+
 console.log("\n" + passed + " tests passed");
