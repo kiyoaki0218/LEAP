@@ -1,6 +1,6 @@
 /* 古文単語330 データ
-   出典: 古文単語データ/【全訳】古文単語1~50.xlsx, 【全訳】古文単語51~150.xlsx, 151_188.txt, 189_225.txt, 226_260.txt, 261_293.txt
-   id = 10000 + 冊内番号 / 101=1章(1-50) 102=2章(51-150) 103=3章(151-180) 104=4章(181-280)
+   出典: 古文単語データ/【全訳】古文単語1~50.xlsx, 【全訳】古文単語51~150.xlsx, 151_188.txt 〜 313_330.txt
+   id = 10000 + 冊内番号 / 101=1章(1-50) 102=2章(51-150) 103=3章(151-180) 104=4章(181-280) 105=5章(281-330)
 */
 const KOBUN_WORDS_DATA = [
   {"id": 10001, "num": 1, "word": "おどろく", "reading": "おどろく", "meaning": "（はっと）気づく。、（ふと）目を覚ます。", "part": 101, "subject": "kobun"},
@@ -295,7 +295,44 @@ const KOBUN_WORDS_DATA = [
   {"id":10290,"num":290,"word":"おほけなし【負気無し】","reading":"おほけなし【負気無し】","meaning":"身の程知らずだ、不相応だ","part":105,"subject":"kobun"},
   {"id":10291,"num":291,"word":"いぶせし【鬱せし】","reading":"いぶせし【鬱せし】","meaning":"気が晴れない、気になる","part":105,"subject":"kobun"},
   {"id":10292,"num":292,"word":"しるし【著し】","reading":"しるし【著し】","meaning":"明白だ、明瞭だ、〔「～もしるく」の形で〕～もそのとおりに、～もてきめんに","part":105,"subject":"kobun"},
-  {"id":10293,"num":293,"word":"こよなし【此上無し】","reading":"こよなし【此上無し】","meaning":"格段である、格段の差がある、格段に劣っている","part":105,"subject":"kobun"}
+  {"id":10293,"num":293,"word":"こよなし【此上無し】","reading":"こよなし【此上無し】","meaning":"格段である、格段の差がある、格段に劣っている","part":105,"subject":"kobun"},
+  {"id":10294,"num":294,"word":"くやし【悔し】","reading":"くやし【悔し】","meaning":"悔やまれる。後悔される","part":105,"subject":"kobun"},
+  {"id":10295,"num":295,"word":"たのし【楽し】","reading":"たのし【楽し】","meaning":"裕福だ。豊かだ","part":105,"subject":"kobun"},
+  {"id":10296,"num":296,"word":"おもはずなり【思はずなり】","reading":"おもはずなり【思はずなり】","meaning":"思いがけない。意外だ","part":105,"subject":"kobun"},
+  {"id":10297,"num":297,"word":"ことなり【異なり】","reading":"ことなり【異なり】","meaning":"別である。ほかと違う、〔「こと＋名詞」の形で〕違う～。異なる～、格別に","part":105,"subject":"kobun"},
+  {"id":10298,"num":298,"word":"いろ【色】","reading":"いろ【色】","meaning":"情趣。風情、恋愛。異性","part":105,"subject":"kobun"},
+  {"id":10299,"num":299,"word":"こころ【心】","reading":"こころ【心】","meaning":"情趣を解する心。風流心","part":105,"subject":"kobun"},
+  {"id":10300,"num":300,"word":"ゆゑ【故】","reading":"ゆゑ【故】","meaning":"理由。わけ、品格。由緒、風情。趣","part":105,"subject":"kobun"},
+  {"id":10301,"num":301,"word":"あない【案内】","reading":"あない【案内】","meaning":"事情。内情","part":105,"subject":"kobun"},
+  {"id":10302,"num":302,"word":"さた【沙汰】","reading":"さた【沙汰】","meaning":"評議。評定、指図。命令、処置。始末","part":105,"subject":"kobun"},
+  {"id":10303,"num":303,"word":"やう【様】","reading":"やう【様】","meaning":"わけ。事情、手段。方法、様子。ようす、〔「〜やうなり」の形で〕〜のようだ","part":105,"subject":"kobun"},
+  {"id":10304,"num":304,"word":"あらまし","reading":"あらまし","meaning":"計画。予定、願い","part":105,"subject":"kobun"},
+  {"id":10305,"num":305,"word":"いそぎ【急ぎ】","reading":"いそぎ【急ぎ】","meaning":"準備。用意","part":105,"subject":"kobun"},
+  {"id":10306,"num":306,"word":"つま【端・褄】","reading":"つま【端・褄】","meaning":"先。端、きっかけ。糸口","part":105,"subject":"kobun"},
+  {"id":10307,"num":307,"word":"はらから【同胞】","reading":"はらから【同胞】","meaning":"兄弟姉妹","part":105,"subject":"kobun"},
+  {"id":10308,"num":308,"word":"けぢめ","reading":"けぢめ","meaning":"区別。違い","part":105,"subject":"kobun"},
+  {"id":10309,"num":309,"word":"そのかみ【其の上】","reading":"そのかみ【其の上】","meaning":"その時、その昔","part":105,"subject":"kobun"},
+  {"id":10310,"num":310,"word":"ただびと【徒人・凡人】","reading":"ただびと【徒人・凡人】","meaning":"臣下、普通の貴族","part":105,"subject":"kobun"},
+  {"id":10311,"num":311,"word":"をりふし【折節】","reading":"をりふし【折節】","meaning":"ちょうどその時。折も折、〔名詞として〕その時々。折々。季節","part":105,"subject":"kobun"},
+  {"id":10312,"num":312,"word":"はやく【早く】","reading":"はやく【早く】","meaning":"以前。昔、すでに。とっくに、〔「はやく〜けり」の形で〕なんとまあ。実は","part":105,"subject":"kobun"},
+  {"id":10313,"num":313,"word":"つくづくと【尽く尽くと】","reading":"つくづくと【尽く尽くと】","meaning":"しんみりと。しみじみと","part":105,"subject":"kobun"},
+  {"id":10314,"num":314,"word":"せめて【迫めて】","reading":"せめて【迫めて】","meaning":"無理やり。しいて、非常に。きわめて","part":105,"subject":"kobun"},
+  {"id":10315,"num":315,"word":"さりとも【然りとも】","reading":"さりとも【然りとも】","meaning":"いくらなんでも。それにしても","part":105,"subject":"kobun"},
+  {"id":10316,"num":316,"word":"さて【然て】","reading":"さて【然て】","meaning":"そのまま。そのような状態で、〔「さての」の形で〕そのほかの。それ以外の","part":105,"subject":"kobun"},
+  {"id":10317,"num":317,"word":"かまへて【構へて】","reading":"かまへて【構へて】","meaning":"注意して。気をつけて、ぜひとも、決して","part":105,"subject":"kobun"},
+  {"id":10318,"num":318,"word":"おほかた〜打消【大方〜打消】","reading":"おほかた〜打消【大方〜打消】","meaning":"まったく〜ない。少しも〜ない","part":105,"subject":"kobun"},
+  {"id":10319,"num":319,"word":"させる【然せる】","reading":"させる【然せる】","meaning":"たいした。これといった","part":105,"subject":"kobun"},
+  {"id":10320,"num":320,"word":"さはれ【然はあれ】","reading":"さはれ【然はあれ】","meaning":"どうにでもなれ。ままよ","part":105,"subject":"kobun"},
+  {"id":10321,"num":321,"word":"いとしもなし","reading":"いとしもなし","meaning":"たいしたことはない","part":105,"subject":"kobun"},
+  {"id":10322,"num":322,"word":"かずならず【数ならず】","reading":"かずならず【数ならず】","meaning":"取るに足りない。物の数ではない","part":105,"subject":"kobun"},
+  {"id":10323,"num":323,"word":"いかにぞや【如何にぞや】","reading":"いかにぞや【如何にぞや】","meaning":"あまり感心しない。どんなものか","part":105,"subject":"kobun"},
+  {"id":10324,"num":324,"word":"さればよ・さればこそ【然ればよ・然ればこそ】","reading":"さればよ・さればこそ【然ればよ・然ればこそ】","meaning":"思ったとおりだ。案の定","part":105,"subject":"kobun"},
+  {"id":10325,"num":325,"word":"よのつねなり【世の常なり】","reading":"よのつねなり【世の常なり】","meaning":"月並みな表現だ、ありきたりだ。普通だ","part":105,"subject":"kobun"},
+  {"id":10326,"num":326,"word":"ただならず【唯ならず・徒ならず】","reading":"ただならず【唯ならず・徒ならず】","meaning":"様子が普通ではない、妊娠する。懐妊する、〔「ただならずなる」の形で〕心が平静ではない","part":105,"subject":"kobun"},
+  {"id":10327,"num":327,"word":"ものもおぼえず【物も覚えず】","reading":"ものもおぼえず【物も覚えず】","meaning":"呆然としている。われを失っている、道理をわきまえない","part":105,"subject":"kobun"},
+  {"id":10328,"num":328,"word":"ひとやりならず【人遣りならず】","reading":"ひとやりならず【人遣りならず】","meaning":"他のせいではなく、自分の心からする","part":105,"subject":"kobun"},
+  {"id":10329,"num":329,"word":"またのひ【又の日】","reading":"またのひ【又の日】","meaning":"翌日。次の日","part":105,"subject":"kobun"},
+  {"id":10330,"num":330,"word":"〜あへず【〜敢へず】","reading":"〜あへず【〜敢へず】","meaning":"最後まで〜しきれない","part":105,"subject":"kobun"}
 ];
 
 const KOBUN_PARTS = [
