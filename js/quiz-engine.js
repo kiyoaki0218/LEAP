@@ -1402,6 +1402,22 @@
           return;
         }
       }
+      if (style === "chunk") {
+        if (typeof LEAP_CHUNK_DATA === "undefined" || typeof LeapChunkQuiz === "undefined") {
+          showAlert({ title: "チャンクデータがありません", message: "チャンク（コロケーション）のデータを読み込めませんでした。ページを再読み込みしてください。", icon: "🧩" });
+          return;
+        }
+        const index = chunkIndexByWord();
+        candidates = candidates.filter(w => !!LeapChunkQuiz.pick(index[w.id]));
+        if (candidates.length === 0) {
+          showAlert({
+            title: "この範囲には頻出コラムがありません",
+            message: "チャンクは「頻出：〜」のコラムがある単語だけを出題します。\n別のPartや範囲を選んでお試しください。",
+            icon: "🧩"
+          });
+          return;
+        }
+      }
       if (candidates.length === 0) {
         showAlert({ title: "単語が見つかりません", message: "指定された範囲に単語が存在しません。", icon: "🔍" });
         return;
@@ -1442,6 +1458,7 @@
       const blockedWords = new Set(selectedWords.map(w => String(w.word || "")));
 
       quizState.questions = selectedWords.map(targetWord => {
+        if (style === "chunk") return buildChunkQuestion(targetWord);
         const contextData = style === "context" ? getContextData(targetWord, true) : null;
         // 和英4択は「日本語の語義 → 英単語」なので、選択肢も英単語（word）にする
         const optionMode = (contextData || style === "ja_to_en") ? "word" : "meaning";
@@ -1493,6 +1510,7 @@
           : style === "listening" ? " ・ 🎧音声"
           : style === "spelling" ? " ・ 🔤スペル"
           : style === "ja_to_en" ? " ・ 🇯🇵和英"
+          : style === "chunk" ? " ・ 🧩チャンク"
           : "";
         const examLabel = examRun
           ? (mockRun ? (mockExamCurrent && mockExamCurrent.title ? mockExamCurrent.title : "全国一斉模試") : examRangeLabel())
@@ -1785,6 +1803,78 @@
       });
     }
 
+    // ===== チャンク特化クイズ（コロケーション穴埋め） =====
+    let chunkIndexCache = null;
+
+    function chunkIndexByWord() {
+      if (!chunkIndexCache) {
+        chunkIndexCache = (typeof LeapChunkQuiz !== "undefined")
+          ? LeapChunkQuiz.indexByWord(LEAP_CHUNK_DATA)
+          : {};
+      }
+      return chunkIndexCache;
+    }
+
+    // 1問分のチャンク問題。空欄の選択肢（正解＋ダミー3つ）を作る。
+    // opt.word は付けない（語義や見出し語が選択肢に漏れないようにする）。
+    function buildChunkQuestion(targetWord) {
+      const chunk = LeapChunkQuiz.pick(chunkIndexByWord()[targetWord.id]);
+      const options = LeapChunkQuiz.buildOptions(chunk, LEAP_CHUNK_DATA, 3)
+        .map(o => ({ text: o.text, isCorrect: o.isCorrect }));
+      return {
+        word: targetWord,
+        type: "chunk",
+        chunk: chunk,
+        sentence: chunk.pre + " ___ " + chunk.post,
+        sentenceEn: chunk.en,
+        sentenceJa: chunk.ja,
+        sentenceJaMark: "",
+        sentenceSource: "",
+        sentenceMarked: chunk.pre + " " + chunk.answer + " " + chunk.post,
+        pos: inferPos(targetWord),
+        options: shuffleArray(options)
+      };
+    }
+
+    function chunkSentenceHtml(q, reveal) {
+      const chunk = (q && q.chunk) || {};
+      const pre = escapeHtml(chunk.pre || "");
+      const post = escapeHtml(chunk.post || "");
+      const mid = reveal
+        ? `<span class="text-emerald-700 underline decoration-emerald-400 decoration-2">${escapeHtml(chunk.answer || "")}</span>`
+        : `<span class="inline-block min-w-[3.5rem] bg-indigo-100 text-indigo-700 font-extrabold px-2 rounded">＿＿＿</span>`;
+      return `${pre} ${mid} ${post}`.replace(/\s+/g, " ").trim();
+    }
+
+    function renderChunkQuestion(q) {
+      const s = document.getElementById("quiz-chunk-sentence");
+      if (s) s.innerHTML = chunkSentenceHtml(q, false);
+      const ja = document.getElementById("quiz-chunk-ja");
+      if (ja) { ja.textContent = ""; ja.classList.add("hidden"); }
+      const prompt = document.getElementById("quiz-chunk-prompt");
+      if (prompt) prompt.textContent = "🧩 空欄に入る語を選べ";
+      applyPosBadge(document.getElementById("quiz-chunk-pos"), q.word);
+    }
+
+    function revealChunkAnswer(q) {
+      const wordRow = document.getElementById("quiz-word-row");
+      if (wordRow) wordRow.classList.remove("hidden");
+      const wordEl = document.getElementById("quiz-word");
+      if (wordEl) wordEl.textContent = q.word.word;
+      const s = document.getElementById("quiz-chunk-sentence");
+      if (s) s.innerHTML = chunkSentenceHtml(q, true);
+      const ja = document.getElementById("quiz-chunk-ja");
+      if (ja) {
+        ja.textContent = q.chunk.ja || "";
+        ja.classList.toggle("hidden", !q.chunk.ja);
+      }
+      const prompt = document.getElementById("quiz-chunk-prompt");
+      if (prompt) prompt.textContent = "✅ 正解";
+      const pos = document.getElementById("quiz-chunk-pos");
+      if (pos) pos.classList.add("hidden");
+      applyWordIpa(document.getElementById("quiz-word-ipa"), q.word);
+    }
+
     // 例文クイズの例文をすべて丸番号付きで描画する（isAnswered で正文/空欄を切替）
     function renderContextExamples(q, isAnswered) {
       const container = document.getElementById("quiz-context-examples");
@@ -1879,6 +1969,11 @@
     function showAnswerFeedback(q) {
       const el = document.getElementById("quiz-answer-feedback");
       if (!el || !q || !q.word) return;
+      if (q.type === "chunk") {
+        el.textContent = `正解: ${q.chunk.answer} ／ ${q.chunk.en}`;
+        el.classList.remove("hidden");
+        return;
+      }
       if (currentSubject === "kobun") {
         const reading = String(q.word.reading || q.word.yomi || "");
         el.textContent = `正解: ${q.word.word}（${reading && reading !== q.word.word ? reading + " / " : ""}${formatKobunMeaning(q.word.meaning)}）`;
@@ -2072,11 +2167,15 @@
         const isListening = activeStyle === "listening";
         const isSpelling = activeStyle === "spelling";
         const isJaToEn = activeStyle === "ja_to_en";
+        const isChunk = q.type === "chunk";
         const wordRow = document.getElementById("quiz-word-row");
         const contextBox = document.getElementById("quiz-context-box");
         const listeningBox = document.getElementById("quiz-listening-box");
         const spellingBox = document.getElementById("quiz-spelling-box");
-        if (wordRow) wordRow.classList.toggle("hidden", isContext || isListening || isSpelling || isJaToEn);
+        const chunkBox = document.getElementById("quiz-chunk-box");
+        if (wordRow) wordRow.classList.toggle("hidden", isContext || isListening || isSpelling || isJaToEn || isChunk);
+        if (chunkBox) chunkBox.classList.toggle("hidden", !isChunk);
+        if (isChunk) renderChunkQuestion(q);
         if (contextBox) contextBox.classList.toggle("hidden", !isContext);
         if (listeningBox) listeningBox.classList.toggle("hidden", !isListening);
         if (isListening) {
@@ -2181,8 +2280,8 @@
           if (isContext) {
             // 例文クイズも通常クイズと同じタイミングで自動読み上げ（設定ON時のみ）
             if (userData.voiceEnabled) setTimeout(() => { try { speakQuizExample(); } catch (e) {} }, 60);
-          } else if (!isListening && !isJaToEn) {
-            // 和英4択では見出し語の読み上げが答えになるため、出題時には読み上げない
+          } else if (!isListening && !isJaToEn && !isChunk) {
+            // 和英4択・チャンクでは見出し語の読み上げが答えになるため、出題時には読み上げない
             setTimeout(() => { try { speakWord(); } catch (e) {} }, 30);
           }
         }, brainFirstDelayMs());
@@ -2419,6 +2518,8 @@
         if (userData.voiceEnabled) {
           setTimeout(() => { try { if (typeof speakQuizWord === "function") speakQuizWord(q.word); else speakEnglish(q.word.word); } catch (e) {} }, 260);
         }
+      } else if (q.type === "chunk") {
+        revealChunkAnswer(q);
       } else if (q.type === "word") {
         revealContextAnswer(q);
         // 例文クイズでは答えの単語も自動で読み上げる（古文は現代仮名遣いで読む）
@@ -2658,6 +2759,7 @@
               + (quizState.style === "listening" ? " ・ 🎧音声"
                 : quizState.style === "spelling" ? " ・ 🔤スペル"
                 : quizState.style === "ja_to_en" ? " ・ 🇯🇵和英"
+                : quizState.style === "chunk" ? " ・ 🧩チャンク"
                 : "")
               + (quizState.style === "context" && quizState.questions[0] && quizState.questions[0].type === "word" ? " ・ 📝例文" : "")
         });
@@ -2684,6 +2786,7 @@
         else if (quizState.style === "spelling") rHead.textContent = "🔤 SPELLING RESULT";
         else if (quizState.style === "listening") rHead.textContent = "🎧 LISTENING RESULT";
         else if (quizState.style === "ja_to_en") rHead.textContent = "🇯🇵→🇺🇸 JA→EN RESULT";
+        else if (quizState.style === "chunk") rHead.textContent = "🧩 CHUNK RESULT";
         else if (quizState.questions[0] && quizState.questions[0].type === "word") rHead.textContent = "📝 CONTEXT TEST RESULT";
         else rHead.textContent = "QUIZ RESULT";
       }

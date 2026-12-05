@@ -385,25 +385,27 @@
     function loadUiModes() {
       try {
         const s = localStorage.getItem(QUIZ_STYLE_KEY);
-        if (s === "context" || s === "listening" || s === "spelling" || s === "ja_to_en" || s === "normal") quizStyle = s;
+        if (s === "context" || s === "listening" || s === "spelling" || s === "ja_to_en" || s === "chunk" || s === "normal") quizStyle = s;
         const g = localStorage.getItem(GAME_MODE_KEY);
         if (GAME_MODES[g]) gameMode = g;
       } catch (e) {}
       syncModeUi();
     }
 
-    const QUIZ_STYLES = ["normal", "context", "listening", "spelling", "ja_to_en"];
+    const QUIZ_STYLES = ["normal", "context", "listening", "spelling", "ja_to_en", "chunk"];
 
     function setQuizStyle(style) {
-      if ((style === "listening" || style === "spelling" || style === "ja_to_en") && currentSubject === "kobun") {
+      if ((style === "listening" || style === "spelling" || style === "ja_to_en" || style === "chunk") && currentSubject === "kobun") {
         showAlert({
           title: "このモードはLEAP専用です",
           message: style === "listening"
             ? "古文単語は読み上げの音声だけで出題する設計にしていないため、通常4択モードで出題します。"
             : style === "spelling"
               ? "古文単語はスペル入力の対象外のため、通常4択モードで出題します。"
-              : "古文単語は和英4択（日本語→古語）の対象外のため、通常4択モードで出題します。",
-          icon: style === "listening" ? "🎧" : style === "spelling" ? "🔤" : "🇯🇵"
+              : style === "chunk"
+                ? "古文単語はコロケーション（チャンク）の対象外のため、通常4択モードで出題します。"
+                : "古文単語は和英4択（日本語→古語）の対象外のため、通常4択モードで出題します。",
+          icon: style === "listening" ? "🎧" : style === "spelling" ? "🔤" : style === "chunk" ? "🧩" : "🇯🇵"
         });
         return;
       }
@@ -431,6 +433,7 @@
       const listeningBtn = document.getElementById("style-btn-listening");
       const spellingBtn = document.getElementById("style-btn-spelling");
       const jaToEnBtn = document.getElementById("style-btn-ja-to-en");
+      const chunkBtn = document.getElementById("style-btn-chunk");
       const style = effectiveQuizStyle();
       const isKobun = currentSubject === "kobun";
       if (normalBtn) normalBtn.className = style === "normal" ? activeCls : idleCls;
@@ -456,6 +459,11 @@
         jaToEnBtn.disabled = isKobun;
         jaToEnBtn.classList.toggle("opacity-40", isKobun);
       }
+      if (chunkBtn) {
+        chunkBtn.className = style === "chunk" ? activeCls : idleCls;
+        chunkBtn.disabled = isKobun;
+        chunkBtn.classList.toggle("opacity-40", isKobun);
+      }
       document.querySelectorAll("[data-game-mode]").forEach(btn => {
         const on = btn.dataset.gameMode === gameMode;
         btn.className = "py-2 text-[11px] font-bold border rounded-lg transition cursor-pointer " +
@@ -477,6 +485,13 @@
           badge.className = "text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-md";
         } else if (style === "ja_to_en") {
           badge.textContent = `和英4択 ${ALL_WORDS.length} 語`;
+          badge.className = "text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-md";
+        } else if (style === "chunk") {
+          const total = (typeof LEAP_CHUNK_DATA !== "undefined" && Array.isArray(LEAP_CHUNK_DATA)) ? LEAP_CHUNK_DATA.length : 0;
+          const words = (typeof LeapChunkQuiz !== "undefined")
+            ? Object.keys(LeapChunkQuiz.indexByWord(LEAP_CHUNK_DATA)).length
+            : 0;
+          badge.textContent = `チャンク ${total} / ${words} 語`;
           badge.className = "text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 rounded-md";
         } else {
           const total = ALL_WORDS.length;
@@ -501,7 +516,9 @@
               ? "日本語の語義を見て英単語を入力するスペルモード。大文字・小文字は区別しません。正解・不正解の記録は4択と共通です。"
               : style === "ja_to_en"
                 ? "日本語の語義から英単語を選ぶ和英4択（使える語彙にする）モード。正解・不正解は4択と共通で、和英の正答率は単語詳細にも出ます。"
-                : "英単語を見て日本語の語義を選ぶ通常モード。選択肢が出る前に“自力想起”の時間があります。";
+                : style === "chunk"
+                  ? "頻出のコロケーション（前置詞・語法）の空欄を埋めるモード。頻出コラムのある単語だけを出題します。解答後にパターン全体と日本語訳が出ます。"
+                  : "英単語を見て日本語の語義を選ぶ通常モード。選択肢が出る前に“自力想起”の時間があります。";
       }
       const gameHint = document.getElementById("game-mode-hint");
       if (gameHint) {

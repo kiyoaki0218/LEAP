@@ -13,20 +13,22 @@
    旧データ（byStyle が無い）は「和英だけ jaToEnStats で分離し、残りは通常4択」とみなす。
    ============================================================ */
 (function (root) {
-  const STYLES = ["normal", "context", "listening", "spelling", "ja_to_en"];
+  const STYLES = ["normal", "context", "listening", "spelling", "ja_to_en", "chunk"];
   const STYLE_LABELS = {
     normal: "通常4択（英→日）",
     context: "例文",
     listening: "リスニング",
     spelling: "スペル",
-    ja_to_en: "和英（日→英）"
+    ja_to_en: "和英（日→英）",
+    chunk: "チャンク（語法）"
   };
   const STYLE_SHORT = {
     normal: "通常",
     context: "例文",
     listening: "音声",
     spelling: "スペル",
-    ja_to_en: "和英"
+    ja_to_en: "和英",
+    chunk: "チャンク"
   };
 
   // 旧マスター相当（この条件を満たすと「定着」以上）
@@ -77,6 +79,7 @@
   function directionStats(stat) {
     const by = byStyleOf(stat);
     const enToJa = { correct: 0, total: 0 };
+    // チャンクは英単語の綴りを問わない語法問題なので、英→日/日→英のどちらにも数えない
     ["normal", "context", "listening", "spelling"].forEach((s) => {
       enToJa.correct += by[s].correct;
       enToJa.total += by[s].total;

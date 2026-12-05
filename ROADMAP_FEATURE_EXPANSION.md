@@ -82,9 +82,9 @@ Phase 0 の残り（現在はすべて実装済み。次は Phase 1）：
 | ID | 機能名 | 備考 |
 |---|---|---|
 | ② | 和→英4択（Active語彙化）モード | ✅ 実装済み（`ja_to_en` スタイル・`wordStats[id].jaToEnStats`・`leap-v76-ja-to-en`） |
-| ① | チャンク特化クイズ | `chunks_data.js` 生成・`chunk` スタイル追加 |
-| R2 | 全ユーザーランキング | `get_leaderboard` RPC |
-| R3 | 学科・Part別ランキング | R2の `scope` 拡張 |
+| ① | チャンク特化クイズ | ✅ 実装済み（`chunks_data.js` 455語642パターン・`chunk` スタイル・`js/chunk-quiz.js`・`patches/build_chunk_data.js`） |
+| R2 | 全ユーザーランキング | ✅ 実装済み（`supabase/migration_leaderboard.sql` の `get_leaderboard`・`js/leaderboard.js`・ランキングタブの「🌏 全国」）。**SQL適用が必要** |
+| R3 | 学科・Part別ランキング | ✅ 実装済み（Part セレクタで `p_part` を切替え。通算正解数で順位付け） |
 | B3 | 週間対戦リーグ | B1の週次集計 |
 | ⑦ | デイリー＆ウィークリークエスト | ✅ 実装済み（`js/quests.js`・`userData.quests` / `quizLog`・`leap-v75-quests`） |
 
@@ -115,7 +115,9 @@ Phase 0 の残り（現在はすべて実装済み。次は Phase 1）：
 
 ---
 
-### ① チャンク特化クイズ
+### ① チャンク特化クイズ ✅ 実装済み（`chunk` スタイル / `leap-v85-chunk-quiz`）
+
+実装済みの内容: `patches/build_chunk_data.js` が「頻出：…」コラムを解析して `chunks_data.js`（455語・642パターン）を生成し、`js/chunk-quiz.js`（`LeapChunkQuiz`）が空欄の決定と選択肢の組み立てを担う。出題は範囲選択の「🧩 チャンク」から（1語1パターン固定）。以下は当初の構想メモ。
 
 LEAPの「頻出：〜」コラムと例文からコロケーション（前置詞・語法）を抽出した穴埋めクイズ。
 
@@ -494,6 +496,8 @@ create table if not exists public.rank_seasons (
 
 | 日付 | 内容 |
 |---|---|
+| 2026-12-05 | Phase 2 の R2/R3（全国・Part別ランキング）を実装済みに更新。`profiles.quick_stats` に exp/週間EXP/月間EXP/Part別正誤を追加し、security definer の `get_leaderboard()` で順位付け。`leap-v88-leaderboard` / `leap-v112`。**既存プロジェクトは `supabase/migration_leaderboard.sql` の実行が必要** |
+| 2026-12-05 | Phase 2 の ①（チャンク特化クイズ）を実装済みに更新。`chunks_data.js`（455語・642パターン）＋`js/chunk-quiz.js`＋`chunk` スタイル。`leap-v85-chunk-quiz` / `leap-v108` |
 | 2026-12-05 | Phase 3 の ⑨（ワンタップ誤字脱字報告）を実装済みに更新。単語詳細・本誌ビュー・結果の間違い一覧に 🚩 を置き、種別＋コメントを `submit_feedback`（`category=bug`・`page=word:<id>`・`subject=content:<種別>`）で送る。DB スキーマ変更なし。`js/content-report.js`・`tests/content-report.test.js`・`leap-v84-content-report` / `leap-v107` |
 | 2026-12-04 | 直近8要望の総合計画 `docs/総合計画_2026-12.md` を追加（実装は未着手）。判定・集計を `js/word-status.js` に一元化する方針を提示 |
 | 2026-12-03 | Phase 2 の ②（和→英4択）を実装済みに更新（`ja_to_en` スタイル・`#quiz-ja-box`・`wordStats[id].jaToEnStats`・`leap-v76-ja-to-en`）。DBスキーマ変更なし |

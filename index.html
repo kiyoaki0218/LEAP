@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v84-content-report";
+      const APP_VER = "leap-v88-leaderboard";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -68,6 +68,8 @@
   <script src="./kobun/kobun_words_data.js"></script>
   <!-- 古文単語の詳細（例文・解説・活用など。古文単語データ/ から生成） -->
   <script src="./kobun/kobun_details_data.js"></script>
+  <!-- 頻出コラムから生成したチャンク（コロケーション）データ -->
+  <script src="./chunks_data.js"></script>
   <!-- 古文総まとめ・実戦問題・付録（code_artifact.txt より変換） -->
   <script src="./kobun/kobun_reference_data.js"></script>
   <!-- Supabase の公開設定（index.html と admin.html で共有。anon key は公開前提） -->
@@ -439,6 +441,7 @@
           <button type="button" id="style-btn-listening" onclick="setQuizStyle('listening')" class="flex-1 min-w-[56px] py-2 px-1 text-[10px] leading-tight font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all cursor-pointer">🎧 リスニング</button>
           <button type="button" id="style-btn-spelling" onclick="setQuizStyle('spelling')" class="flex-1 min-w-[56px] py-2 px-1 text-[10px] leading-tight font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all cursor-pointer">🔤 スペル</button>
           <button type="button" id="style-btn-ja-to-en" onclick="setQuizStyle('ja_to_en')" class="flex-1 min-w-[56px] py-2 px-1 text-[10px] leading-tight font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all cursor-pointer">🇯🇵 和英</button>
+          <button type="button" id="style-btn-chunk" onclick="setQuizStyle('chunk')" class="flex-1 min-w-[56px] py-2 px-1 text-[10px] leading-tight font-bold rounded-lg text-slate-500 hover:text-slate-800 transition-all cursor-pointer">🧩 チャンク</button>
         </div>
         <p id="style-hint" class="text-[11px] text-slate-400 leading-relaxed">英単語を見て日本語の語義を選ぶ通常モード。選択肢が出る前に“自力想起”の時間があります。</p>
       </div>
@@ -605,6 +608,16 @@
           <div id="quiz-context-examples" class="w-full space-y-2 text-left"></div>
           <div id="quiz-context-ja-wrap" class="hidden w-full space-y-1.5"></div>
           <p id="quiz-context-ja" class="hidden w-full text-left text-sm text-slate-600 leading-relaxed bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"></p>
+        </div>
+
+        <!-- チャンク穴埋め（コロケーション） -->
+        <div id="quiz-chunk-box" class="hidden w-full space-y-2 py-1">
+          <div class="flex items-center justify-center gap-1.5 flex-wrap">
+            <span id="quiz-chunk-prompt" class="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full inline-block">🧩 空欄に入る語を選べ</span>
+            <span id="quiz-chunk-pos" class="hidden"></span>
+          </div>
+          <p id="quiz-chunk-sentence" class="text-lg sm:text-xl font-bold leading-relaxed text-slate-900 text-center break-words"></p>
+          <p id="quiz-chunk-ja" class="hidden w-full text-left text-sm text-slate-600 leading-relaxed bg-slate-50 border border-slate-200 rounded-xl px-3 py-2"></p>
         </div>
 
         <div id="quiz-word-row" class="flex flex-col items-center gap-1">
@@ -824,13 +837,18 @@
 
         <div id="social-panel-ranking" class="hidden space-y-3">
           <div class="flex bg-slate-200/70 p-1 rounded-xl gap-1">
+            <button type="button" id="ranking-scope-friends" onclick="switchRankingScope('friends')" class="flex-1 py-2 text-[11px] font-bold rounded-lg transition cursor-pointer">👥 フレンド</button>
+            <button type="button" id="ranking-scope-global" onclick="switchRankingScope('global')" class="flex-1 py-2 text-[11px] font-bold rounded-lg transition cursor-pointer">🌏 全国</button>
+          </div>
+          <div id="ranking-period-row" class="flex bg-slate-200/70 p-1 rounded-xl gap-1">
             <button type="button" id="ranking-period-week" onclick="switchRankingPeriod('week')" class="flex-1 py-2 text-[11px] font-bold rounded-lg transition cursor-pointer">今週</button>
             <button type="button" id="ranking-period-month" onclick="switchRankingPeriod('month')" class="flex-1 py-2 text-[11px] font-bold rounded-lg transition cursor-pointer">今月</button>
           </div>
-          <div class="flex bg-slate-200/70 p-1 rounded-xl gap-1">
+          <div id="ranking-metric-row" class="flex bg-slate-200/70 p-1 rounded-xl gap-1">
             <button type="button" id="ranking-metric-exp" onclick="switchRankingMetric('exp')" class="flex-1 py-2 text-[11px] font-bold rounded-lg transition cursor-pointer">EXP</button>
             <button type="button" id="ranking-metric-correct" onclick="switchRankingMetric('correct')" class="flex-1 py-2 text-[11px] font-bold rounded-lg transition cursor-pointer">正解数</button>
           </div>
+          <select id="ranking-part-select" onchange="switchRankingPart(this.value)" class="hidden w-full py-2 px-2 text-[11px] font-bold text-slate-600 bg-white border border-slate-200 rounded-xl cursor-pointer"></select>
           <div id="ranking-mvp" class="hidden items-center gap-2.5 bg-gradient-to-r from-amber-50 to-yellow-50 border border-amber-300 rounded-2xl px-3 py-2.5"></div>
           <div class="flex items-center justify-between px-1">
             <p id="ranking-week-label" class="text-[11px] font-bold text-slate-500"></p>
@@ -2424,7 +2442,8 @@
   <script src="./js/mock-score.js"></script>
   <script src="./js/mock-exam.js"></script>
   <script src="./js/cloud-merge.js"></script>
-  <script src="./js/cloud-sync.js"></script>
+  <script src="./js/leaderboard.js"></script>
+  <script src="./js/cloud-sync.js?v=leap-v88"></script>
   <script src="./js/quiz-resume.js"></script>
   <!-- 忘却曲線（SM-2）の純粋ロジック -->
   <script src="./js/sm2.js"></script>
@@ -2438,6 +2457,7 @@
   <script src="./js/kobun-reading.js"></script>
   <!-- データの誤り報告（本文の組み立て。送信は意見箱の RPC を使う） -->
   <script src="./js/content-report.js"></script>
+  <script src="./js/chunk-quiz.js"></script>
   <script src="./js/quiz-engine.js"></script>
   <script src="./js/roadmap.js"></script>
   <script src="./js/dict-book.js"></script>

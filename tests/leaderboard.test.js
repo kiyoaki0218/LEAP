@@ -1,0 +1,105 @@
+/* ============================================================
+   js/leaderboard.js（全国ランキング用の公開集計）の単体テスト
+   実行: node tests/leaderboard.test.js
+   ============================================================ */
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const assert = require("assert");
+
+vm.runInThisContext(fs.readFileSync(path.join(__dirname, "..", "js", "leaderboard.js"), "utf8"), { filename: "js/leaderboard.js" });
+const L = globalThis.LeapLeaderboard;
+
+let passed = 0;
+function test(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log("ok - " + name);
+  } catch (e) {
+    console.error("FAIL - " + name);
+    throw e;
+  }
+}
+
+test("weekStart は月曜はじまり", () => {
+  assert.strictEqual(L.weekStart("2026-12-05"), "2026-11-30"); // 土曜 → 月曜
+  assert.strictEqual(L.weekStart("2026-11-30"), "2026-11-30");
+  assert.strictEqual(L.weekStart(""), "");
+});
+
+test("monthStart は月初", () => {
+  assert.strictEqual(L.monthStart("2026-12-05"), "2026-12-01");
+  assert.strictEqual(L.monthStart("bad"), "");
+});
+
+test("weekExpOf / monthExpOf は期間内のEXPだけを合計する", () => {
+  const log = {
+    "2026-11-01": 100,
+    "2026-11-30": 50,
+    "2026-12-01": 20,
+    "2026-12-05": 30,
+    "2026-12-06": 999
+  };
+  assert.strictEqual(L.weekExpOf(log, "2026-12-05"), 100); // 11-30 + 12-01 + 12-05（未来は数えない）
+  assert.strictEqual(L.monthExpOf(log, "2026-12-05"), 50); // 12-01 + 12-05
+  assert.strictEqual(L.weekExpOf(null, "2026-12-05"), 0);
+});
+
+test("partStatsOf は学科・Partごとに正誤を集計する", () => {
+  const words = L.indexWords([
+    { id: 1, part: 1, subject: "leap" },
+    { id: 2, part: 1, subject: "leap" },
+    { id: 101, part: 2, subject: "leap" },
+    { id: 10001, part: 101, subject: "kobun" }
+  ]);
+  const stats = L.partStatsOf({
+    1: { correct: 3, total: 5 },
+    2: { correct: 4, total: 4 },
+    101: { correct: 1, total: 2 },
+    10001: { correct: 2, total: 6 },
+    9999: { correct: 9, total: 9 } // 索引に無いIDは無視
+  }, words);
+  assert.deepStrictEqual(stats["leap:1"], { answered: 9, correct: 7 });
+  assert.deepStrictEqual(stats["leap:2"], { answered: 2, correct: 1 });
+  assert.deepStrictEqual(stats["kobun:101"], { answered: 6, correct: 2 });
+  assert.strictEqual(Object.keys(stats).length, 3);
+});
+
+test("correctFromExp はEXPを正解数に換算する", () => {
+  assert.strictEqual(L.correctFromExp(100), 10);
+  assert.strictEqual(L.correctFromExp(95), 9);
+  assert.strictEqual(L.correctFromExp(null), 0);
+});
+
+test("quickStatsExtras は公開してよい集計だけを返す", () => {
+  const words = L.indexWords([{ id: 1, part: 1, subject: "leap" }]);
+  const extras = L.quickStatsExtras({
+    exp: 1234,
+    expLog: { "2026-12-05": 100 },
+    wordStats: { 1: { correct: 2, total: 3 } }
+  }, words, "2026-12-05");
+  assert.strictEqual(extras.exp, 1234);
+  assert.strictEqual(extras.weekExp, 100);
+  assert.strictEqual(extras.monthExp, 100);
+  assert.strictEqual(extras.weekCorrect, 10); // 100 EXP ÷ 10
+  assert.strictEqual(extras.monthCorrect, 10);
+  assert.deepStrictEqual(extras.partStats["leap:1"], { answered: 3, correct: 2 });
+  assert.deepStrictEqual(
+    Object.keys(extras).sort(),
+    ["exp", "monthCorrect", "monthExp", "partStats", "weekCorrect", "weekExp"]
+  );
+});
+
+test("partScopes は全体＋LEAP＋古文の選択肢を返す", () => {
+  const scopes = L.partScopes(
+    [{ id: 1, desc: "重要・基礎単語" }],
+    [{ id: 101, name: "1章 読解必修語" }]
+  );
+  assert.deepStrictEqual(scopes.map((s) => s.key), ["", "leap:1", "kobun:101"]);
+  assert.ok(scopes[1].label.indexOf("Part") >= 0);
+  // 引数なしのときは LEAP Part 1〜5 のフォールバック
+  assert.strictEqual(L.partScopes().length, 6);
+});
+
+console.log("\n" + passed + " tests passed");

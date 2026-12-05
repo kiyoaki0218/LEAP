@@ -105,7 +105,7 @@ test("summaryOf は既プレイ分野の単純平均と最弱分野を返す", (
   assert.deepStrictEqual(sum.played, ["normal", "context"]);
   assert.strictEqual(sum.avg, 88); // (100 + 75) / 2
   assert.strictEqual(sum.weakest.style, "context");
-  assert.deepStrictEqual(sum.unplayed, ["listening", "spelling", "ja_to_en"]);
+  assert.deepStrictEqual(sum.unplayed, ["listening", "spelling", "ja_to_en", "chunk"]);
 });
 
 test("summaryOf は未プレイのみなら avg=null", () => {

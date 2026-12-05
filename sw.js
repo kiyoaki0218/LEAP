@@ -1,4 +1,4 @@
-const CACHE = "leap-v107";
+const CACHE = "leap-v112";
 const ASSETS = [
   "./",
   "./index.html",
@@ -11,7 +11,7 @@ const ASSETS = [
   "./js/dict-book.js",
   "./js/notification.js",
   "./js/cloud-merge.js",
-  "./js/cloud-sync.js",
+  "./js/cloud-sync.js?v=leap-v88",
   "./js/quiz-resume.js",
   "./js/sm2.js",
   "./js/word-status.js",
@@ -19,6 +19,9 @@ const ASSETS = [
   "./js/quests.js",
   "./js/kobun-reading.js",
   "./js/content-report.js",
+  "./js/chunk-quiz.js",
+  "./js/leaderboard.js",
+  "./chunks_data.js",
   "./js/quiz-engine.js",
   "./js/ui-stats-dict.js",
   "./js/classic-mode.js",

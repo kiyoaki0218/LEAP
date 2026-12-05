@@ -51,6 +51,12 @@
       socialTab: "friends",
       rankingMetric: "exp",
       rankingPeriod: "week",
+      rankingScope: "friends",
+      rankingPart: "",
+      globalRows: [],
+      globalKey: "",
+      globalLoading: false,
+      globalError: "",
       praiseReady: false,
       myPraises: [],
       friends: [],
@@ -158,6 +164,15 @@
       };
     }
 
+    // 全国ランキング用の語→Part索引（ALL_WORDS から1回だけ作る）
+    let wordPartIndexCache = null;
+    function wordPartIndex() {
+      if (!wordPartIndexCache && typeof LeapLeaderboard !== "undefined") {
+        wordPartIndexCache = LeapLeaderboard.indexWords(typeof ALL_WORDS !== "undefined" ? ALL_WORDS : []);
+      }
+      return wordPartIndexCache || {};
+    }
+
     function buildCloudQuickStats(data, ach) {
       const d = data || {};
       const summary = computeProgressSummary(d);
@@ -168,7 +183,11 @@
       const itemsTotal = PREFIX_TITLES.length + SUFFIX_TITLES.length + FRAME_ITEMS.length + AVATAR_ITEMS.length;
       const itemsOwned = prefixCount + suffixCount + frameCount + avatarCount;
       const achievements = Array.isArray(ach) ? ach.length : 0;
-      return {
+      // 全国ランキングで使う公開集計（EXP・週間/月間EXP・学科/Part別の正誤）
+      const extras = (typeof LeapLeaderboard !== "undefined")
+        ? LeapLeaderboard.quickStatsExtras(d, wordPartIndex(), (typeof getTodayString === "function") ? getTodayString() : "")
+        : {};
+      return Object.assign({
         level: getLevelState(cloudNum(d.exp)).level,
         streak: cloudNum(d.streak),
         masterRate: summary.masterRate,
@@ -187,7 +206,7 @@
         itemRate: itemsTotal ? Math.round((itemsOwned / itemsTotal) * 100) : 0,
         coins: cloudNum(d.coins),
         updatedAt: new Date().toISOString()
-      };
+      }, extras);
     }
 
     function localHasProgress() {
@@ -736,6 +755,7 @@
     }
     function refreshSocial() {
       if (!supabaseClient || !cloudState.user) return;
+      if (cloudState.rankingScope === "global") loadGlobalRanking(true);
       loadSocialData().then(() => { renderCloudAccount(); renderSocial(); showToast("最新の情報に更新しました"); }).catch(() => {
         showToast("更新できませんでした");
       });
@@ -888,6 +908,7 @@
       else if (FRIENDS_TABS.indexOf(cloudState.socialTab) < 0) cloudState.socialTab = "friends";
       navigate("screen-friends");
       renderSocial();
+      if (cloudState.rankingScope === "global") loadGlobalRanking(false);
       if (supabaseClient && cloudState.user) {
         loadSocialData().then(() => { renderCloudAccount(); renderSocial(); }).catch(() => {});
       }
@@ -1018,12 +1039,155 @@
     // 集計は js/weekly-ranking.js。今月表示では1位を「今月のMVP」として称賛できる。
     function switchRankingMetric(metric) {
       cloudState.rankingMetric = metric === "correct" ? "correct" : "exp";
-      renderFriendsRanking();
+      if (cloudState.rankingScope === "global") loadGlobalRanking(true);
+      else renderFriendsRanking();
     }
 
     function switchRankingPeriod(period) {
       cloudState.rankingPeriod = period === "month" ? "month" : "week";
-      renderFriendsRanking();
+      if (cloudState.rankingScope === "global") loadGlobalRanking(true);
+      else renderFriendsRanking();
+    }
+
+    function switchRankingScope(scope) {
+      const next = scope === "global" ? "global" : "friends";
+      if (next === cloudState.rankingScope) return;
+      cloudState.rankingScope = next;
+      if (next === "global") loadGlobalRanking(false);
+      else renderFriendsRanking();
+    }
+
+    function switchRankingPart(key) {
+      cloudState.rankingPart = String(key || "");
+      if (cloudState.rankingScope === "global") loadGlobalRanking(true);
+      else renderFriendsRanking();
+    }
+
+    function partScopeList() {
+      if (typeof LeapLeaderboard === "undefined") return [{ key: "", label: "全体" }];
+      return LeapLeaderboard.partScopes(
+        (typeof PARTS !== "undefined") ? PARTS : null,
+        (typeof KOBUN_PARTS !== "undefined") ? KOBUN_PARTS : null
+      );
+    }
+
+    // スコープ（フレンド/全国）と Part 絞り込みの見た目を揃える
+    function renderRankingControls() {
+      const activeCls = "flex-1 py-2 text-[11px] font-bold rounded-lg bg-white shadow-sm text-slate-900 transition cursor-pointer";
+      const idleCls = "flex-1 py-2 text-[11px] font-bold rounded-lg text-slate-500 hover:text-slate-800 transition cursor-pointer";
+      const isGlobal = cloudState.rankingScope === "global";
+      ["friends", "global"].forEach((key) => {
+        const el = document.getElementById("ranking-scope-" + key);
+        if (el) el.className = (key === cloudState.rankingScope) ? activeCls : idleCls;
+      });
+      const sel = document.getElementById("ranking-part-select");
+      if (sel) {
+        const html = partScopeList().map((o) => `<option value="${o.key}">${escapeHtml(o.label)}</option>`).join("");
+        if (sel.innerHTML !== html) sel.innerHTML = html;
+        sel.value = cloudState.rankingPart || "";
+        sel.classList.toggle("hidden", !isGlobal);
+      }
+      const partOn = isGlobal && !!cloudState.rankingPart;
+      const periodWrap = document.getElementById("ranking-period-row");
+      if (periodWrap) periodWrap.classList.toggle("opacity-40", partOn);
+      const metricWrap = document.getElementById("ranking-metric-row");
+      if (metricWrap) metricWrap.classList.toggle("opacity-40", partOn);
+    }
+
+    // 全国ランキング: サーバーの get_leaderboard() が返した公開集計をそのまま並べる
+    function renderGlobalRanking() {
+      const wrap = document.getElementById("ranking-list");
+      if (!wrap) return;
+      renderRankingControls();
+      const mvp = document.getElementById("ranking-mvp");
+      if (mvp) {
+        mvp.classList.add("hidden");
+        mvp.classList.remove("flex");
+        mvp.innerHTML = "";
+      }
+      const signedIn = !!cloudState.user;
+      const unit = (cloudState.rankingPart || cloudState.rankingMetric === "correct") ? "問" : " EXP";
+      const rows = cloudState.globalRows || [];
+      if (!signedIn) {
+        wrap.innerHTML = `<div class="bg-white border border-slate-200 rounded-2xl px-4 py-6 text-center"><p class="text-xl">🌏</p><p class="text-xs font-bold text-slate-600 mt-1">ログインすると全国の順位が見られます</p><p class="text-[11px] text-slate-400 mt-1 leading-relaxed">ログイン中のユーザーの公開スコア（EXP・正解数）で集計します。</p></div>`;
+      } else if (cloudState.globalLoading) {
+        wrap.innerHTML = `<p class="text-center text-[11px] text-slate-400 py-6">読み込み中…</p>`;
+      } else if (cloudState.globalError) {
+        wrap.innerHTML = `<div class="bg-white border border-amber-200 rounded-2xl px-4 py-4 text-center"><p class="text-[11px] font-bold text-amber-800 leading-relaxed">${escapeHtml(cloudState.globalError)}</p></div>`;
+      } else if (!rows.length) {
+        wrap.innerHTML = `<div class="bg-white border border-slate-200 rounded-2xl px-4 py-6 text-center"><p class="text-xs font-bold text-slate-600">まだランキングがありません</p><p class="text-[11px] text-slate-400 mt-1 leading-relaxed">クイズを遊んで同期すると、ここに順位が出ます。</p></div>`;
+      } else {
+        wrap.innerHTML = rows.map((r) => {
+          const name = `${r.prefix || ""}${r.display_name || "LEAPユーザー"}${r.suffix || ""}`;
+          const avatar = friendAvatarHtml({ equipped_frame: r.equipped_frame, equipped_avatar: r.equipped_avatar }, "w-9 h-9");
+          const medal = (typeof LeapWeeklyRanking !== "undefined") ? LeapWeeklyRanking.medal(r.rank) : String(r.rank);
+          return `<div class="bg-white border ${r.is_me ? "border-sky-300 ring-1 ring-sky-200" : "border-slate-200"} rounded-2xl px-3 py-2.5 flex items-center gap-2.5 shadow-sm">
+            <span class="w-6 text-center text-sm font-extrabold ${r.rank <= 3 ? "" : "text-slate-400"}">${medal}</span>
+            ${avatar}
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(name)}${r.is_me ? " <span class=\"text-[9px] text-sky-600 font-extrabold\">あなた</span>" : ""}</p>
+              <p class="text-[10px] text-slate-400 tabular-nums">Lv.${Number(r.level) || 1}</p>
+            </div>
+            <p class="text-sm font-extrabold text-slate-900 tabular-nums shrink-0">${Math.round(Number(r.value) || 0)}${unit}</p>
+          </div>`;
+        }).join("");
+      }
+      const label = document.getElementById("ranking-week-label");
+      if (label) {
+        const part = partScopeList().filter((o) => o.key === (cloudState.rankingPart || ""))[0];
+        const periodName = cloudState.rankingPeriod === "month" ? "今月" : "今週";
+        const metricName = cloudState.rankingMetric === "correct" ? "正解数" : "EXP";
+        label.textContent = cloudState.rankingPart
+          ? `全国 ・ ${part ? part.label : "Part"} ・ 正解数（通算）`
+          : `全国 ・ ${periodName} ・ ${metricName}`;
+      }
+      const hint = document.getElementById("ranking-hint");
+      if (hint) {
+        const text = signedIn
+          ? "全国ランキングは、ログイン中のユーザーが同期した公開スコアで集計します（Part別は通算の正解数）。"
+          : "";
+        hint.textContent = text;
+        hint.classList.toggle("hidden", !text);
+      }
+    }
+
+    async function loadGlobalRanking(force) {
+      if (!supabaseClient || !cloudState.user) {
+        cloudState.globalRows = [];
+        cloudState.globalKey = "";
+        renderGlobalRanking();
+        return;
+      }
+      const key = [cloudState.rankingMetric, cloudState.rankingPeriod, cloudState.rankingPart || ""].join("|");
+      if (!force && cloudState.globalKey === key && cloudState.globalRows.length) {
+        renderGlobalRanking();
+        return;
+      }
+      cloudState.globalLoading = true;
+      cloudState.globalError = "";
+      renderGlobalRanking();
+      const metric = cloudState.rankingPart ? "part" : cloudState.rankingMetric;
+      try {
+        const { data, error } = await supabaseClient.rpc("get_leaderboard", {
+          p_metric: metric,
+          p_period: cloudState.rankingPeriod === "month" ? "month" : "week",
+          p_part: cloudState.rankingPart || null,
+          p_limit: 50
+        });
+        if (error) throw error;
+        cloudState.globalRows = Array.isArray(data) ? data : [];
+        cloudState.globalKey = key;
+      } catch (err) {
+        const msg = String((err && (err.message || err.details)) || "");
+        console.warn("[cloud] leaderboard", err);
+        cloudState.globalRows = [];
+        cloudState.globalError = /PGRST202|Could not find the function|does not exist/i.test(msg)
+          ? "全国ランキングのSQLが未適用です。管理者は supabase/migration_leaderboard.sql を実行してください。"
+          : "全国ランキングを取得できませんでした。時間をおいて「↻ 更新」をお試しください。";
+      } finally {
+        cloudState.globalLoading = false;
+        renderGlobalRanking();
+      }
     }
 
     function rankingPeriodArg() {
@@ -1045,6 +1209,15 @@
     }
 
     function renderFriendsRanking() {
+      renderRankingControls();
+      if (cloudState.rankingScope === "global") {
+        renderGlobalRanking();
+        return;
+      }
+      renderFriendRanking();
+    }
+
+    function renderFriendRanking() {
       const wrap = document.getElementById("ranking-list");
       if (!wrap || typeof LeapWeeklyRanking === "undefined") return;
       const activeCls = "flex-1 py-2 text-[11px] font-bold rounded-lg bg-white shadow-sm text-slate-900 transition cursor-pointer";

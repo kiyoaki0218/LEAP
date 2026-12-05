@@ -21,9 +21,9 @@
 - **構成**: ビルド不要の**静的サイト**。`index.html` に HTML（マークアップ）とアプリ本体のインライン JS を持ち、基盤 JS は `js/core.js`、全国一斉模試は `js/mock-exam.js`、クラウド同期・フレンドは `js/cloud-sync.js`、出題エンジン（範囲選択・採点・タイマー・到達度テスト・デイリーチャレンジ）は `js/quiz-engine.js`、辞典・実績・ショップは `js/ui-stats-dict.js`、アプリ固有 CSS は `assets/css/app.css`（いずれも外部ファイル）、データは `*_data.js` の JS 定数。
 - **バックエンドは任意**: 基本は **localStorage** のみでオフライン動作。`supabase_config.js` に URL / anon key を設定すると **Supabase**（Auth / Postgres / RLS）によるクラウド同期・相互フレンド・お知らせ・意見箱が有効になる。未設定なら従来どおりローカルのみで正常動作する（お知らせは非表示、意見箱は文面コピーのみ）。
 - **収録**: 英単語 2,300 語（Part 1〜5）／例文・単語詳細 2,300 語分・例文クイズ 2,000 語分／参考資料 5 章／接辞 32 グループ・132 語根／古文単語 330 語（5 章・全語収録）・古文詳細 330 語分（例文 698 件）。
-- **主な遊び**: 通常4択・例文穴埋め・リスニング4択・スペル入力・和英4択（日本語→英単語）・60秒スプリント・サドンデス、到達度テスト（50問・25分・S〜D判定）、**全国一斉模試（日時指定の時間割制・ハイブリッド偏差値・志望校判定）**、デイリーチャレンジ、忘却曲線の苦手復習、学習カレンダー/Part別マスター率の振り返り、コイン/EXP/レベル、称号・フレーム・アバター、実績 118 種（進捗バー・「あと少しで解除」付き）、共有URL（挑戦状）、任意ログインによるクラウド同期・相互フレンドの詳細ステータス閲覧。運営向けに **お知らせ**（ホーム表示）と **意見箱**（匿名可）、管理者用の `admin.html`（模試管理・新規模試作成・過去成績集約・お知らせ CRUD・意見トリアージ）を持つ。
+- **主な遊び**: 通常4択・例文穴埋め・リスニング4択・スペル入力・和英4択（日本語→英単語）・チャンク穴埋め（コロケーション）・60秒スプリント・サドンデス、到達度テスト（50問・25分・S〜D判定）、**全国一斉模試（日時指定の時間割制・ハイブリッド偏差値・志望校判定）**、デイリーチャレンジ、忘却曲線の苦手復習、学習カレンダー/Part別マスター率の振り返り、コイン/EXP/レベル、称号・フレーム・アバター、実績 118 種（進捗バー・「あと少しで解除」付き）、共有URL（挑戦状）、任意ログインによるクラウド同期・相互フレンドの詳細ステータス閲覧。運営向けに **お知らせ**（ホーム表示）と **意見箱**（匿名可）、管理者用の `admin.html`（模試管理・新規模試作成・過去成績集約・お知らせ CRUD・意見トリアージ）を持つ。
 - **ホスティング**: 静的ホスティング（Vercel 想定。`vercel.json` なし、`.vercel/` は gitignore）。
-- **主要ファイル**: `index.html`（アプリ本体）、`js/core.js`（称号・ゾーン・画面遷移の基盤）、`js/mock-exam.js`（全国一斉模試）、`js/cloud-sync.js`（Supabase 認証・クラウド同期・フレンド）、`js/quiz-engine.js`（出題エンジン・到達度テスト・タイマー）、`js/quiz-resume.js`（つづきからの保存データ）、`js/cloud-merge.js`（苦手単語・克服記録のクラウド統合）、`js/content-report.js`（データの誤り報告の本文組み立て）、`js/effects.js`（紙吹雪・演出 ON/OFF・コンボ効果音の音程）、`tests/`（`resume` / `cloud-merge` / `effects` などの単体テスト）、`js/ui-stats-dict.js`（辞典・単語詳細・参考資料・実績・ショップ）、`js/classic-mode.js`（初期版UI＝クラシック表示モード）、`assets/css/app.css`（アプリ固有 CSS）、`admin.html` ＋ `js/admin.js`（管理者ダッシュボード）、`supabase_config.js`（Supabase 公開設定の共有）、`words_data.js`、`examples_data.js`、`reference_data.js`、`affix_data.js`、`mock_schools_data.js`（模試の志望校マスタ）、`difficulty_data.js`（Part別の難易度）、`updates_data.js`（アプリ内の更新履歴）、`kobun/kobun_words_data.js`、`kobun/kobun_details_data.js`、`sw.js`、`manifest.json`、`supabase/schema.sql`（DB/RLS・模試集計RPC・意見箱RPC）、`supabase/admin_roles.sql`（管理者の一覧・付与・解除RPC）、`supabase/migration_mock_public.sql`（模試の公開スケジュールRPC）、`LEAP単語データ/`・`古文単語データ/`（元データ）、`patches/`（データ生成・一括改修スクリプト）。
+- **主要ファイル**: `index.html`（アプリ本体）、`js/core.js`（称号・ゾーン・画面遷移の基盤）、`js/mock-exam.js`（全国一斉模試）、`js/cloud-sync.js`（Supabase 認証・クラウド同期・フレンド）、`js/quiz-engine.js`（出題エンジン・到達度テスト・タイマー）、`js/quiz-resume.js`（つづきからの保存データ）、`js/cloud-merge.js`（苦手単語・克服記録のクラウド統合）、`js/content-report.js`（データの誤り報告の本文組み立て）、`js/chunk-quiz.js`（チャンク問題の生成・選択肢）、`js/leaderboard.js`（全国ランキング用の公開集計）、`js/effects.js`（紙吹雪・演出 ON/OFF・コンボ効果音の音程）、`tests/`（`resume` / `cloud-merge` / `effects` などの単体テスト）、`js/ui-stats-dict.js`（辞典・単語詳細・参考資料・実績・ショップ）、`js/classic-mode.js`（初期版UI＝クラシック表示モード）、`assets/css/app.css`（アプリ固有 CSS）、`admin.html` ＋ `js/admin.js`（管理者ダッシュボード）、`supabase_config.js`（Supabase 公開設定の共有）、`words_data.js`、`examples_data.js`、`chunks_data.js`（頻出コラムから生成したチャンク）、`reference_data.js`、`affix_data.js`、`mock_schools_data.js`（模試の志望校マスタ）、`difficulty_data.js`（Part別の難易度）、`updates_data.js`（アプリ内の更新履歴）、`kobun/kobun_words_data.js`、`kobun/kobun_details_data.js`、`sw.js`、`manifest.json`、`supabase/schema.sql`（DB/RLS・模試集計RPC・意見箱RPC）、`supabase/migration_leaderboard.sql`（全国ランキングRPC `get_leaderboard`）、`supabase/admin_roles.sql`（管理者の一覧・付与・解除RPC）、`supabase/migration_mock_public.sql`（模試の公開スケジュールRPC）、`LEAP単語データ/`・`古文単語データ/`（元データ）、`patches/`（データ生成・一括改修スクリプト）。
 
 ---
 
@@ -305,14 +305,16 @@ const MOCK_TIER_LABELS = { 1: "最難関", 2: "難関", 3: "中堅", 4: "チャ�
 | `listening`（リスニング4択） | 見出し語を隠し、音声だけを聞いて日本語の語義を4択で選ぶ。解答後に見出し語・IPAを開示 | 英単語ゾーンのみ（古文は押すと案内を表示）。音声は `voiceEnabled` に関係なく出題時に自動再生（🔊で再再生） |
 | `spelling`（スペル入力） | 日本語の語義（＋品詞バッジ）を見て英単語を入力する。大文字・小文字は区別しない | 英単語ゾーンのみ（古文は押すと案内を表示）。選択肢は表示しない |
 | `ja_to_en`（和英4択） | 日本語の語義（＋品詞バッジ）を見て英単語を4択で選ぶ。解答後に見出し語・IPAを開示 | 英単語ゾーンのみ（古文は押さえると案内を表示）。音声は出題時に自動再生しない（答えが見えるため） |
+| `chunk`（🧩 チャンク） | 「頻出」コラムのコロケーションを穴埋めする。空欄の前後を英文で見せ、前置詞・動詞・名詞の4択を選ぶ。解答後にパターン全体と日本語訳を表示 | 英単語ゾーンのみ（古文は案内を表示）。頻出コラムのある単語だけを出題（455語・642パターン） |
 
-- 出題スタイルは `LEAP_QUIZ_STYLE_V1` に保存（`normal` / `context` / `listening` / `spelling` / `ja_to_en`。未知の値は `normal` にフォールバック）。
-- 古文ゾーンではスタイルボタンの文言を「📝 例文」に切り替える（ボタンの 4 列レイアウトは LEAP と共通）。
+- 出題スタイルは `LEAP_QUIZ_STYLE_V1` に保存（`normal` / `context` / `listening` / `spelling` / `ja_to_en` / `chunk`。未知の値は `normal` にフォールバック）。
+- 古文ゾーンではスタイルボタンの文言を「📝 例文」に切り替える（スタイルボタンは `flex-wrap` の折り返しレイアウトで LEAP と共通。古文ではチャンク・音声・スペル・和英を無効化）。
 - スペル入力では `quiz-spelling-box`（語義＋入力欄＋決定）を表示し、見出し語と選択肢を隠す。採点は `submitSpellingAnswer()` が入力値を突き合わせ、**コイン・EXP・苦手登録・実績・学習状況は4択と同じ `handleAnswer()` に委譲**する（学習記録の整合性を保つため）。解答後は見出し語・IPAを開示し、誤答時は「あなたの解答 / 正解」を表示する。
 - **入力補助**: 出題時に `focusSpellingInput()` で入力欄を自動フォーカスし、毎問の「入力欄タップ」を省く（`renderQuestion()` のスペル分岐から `requestAnimationFrame` + 40ms で呼ぶ。スペルボックスの余白をタップしてもフォーカスされる）。端末キーボードはそのまま使う（`lang="en"` / `autocapitalize="off"` / `enterkeyhint="go"`）。スマホではキーボードを英字（ABC）に切り替える必要がある旨を入力欄下に明記する。**アプリ内キーボード（`quiz-spelling-pad`）は 2026-11-28 に廃止**（端末標準キーボードで十分との判断）。出題語の文字数（`n文字`）を入力欄の横に表示する（`#quiz-spelling-length`）。リスニングでも `#quiz-listening-length` に同じ文字数ヒントを出す。
 
 
-- 和英4択では `quiz-ja-box`（語義＋品詞バッジ）を表示し、`quiz-word-row`（見出し語・IPA）を隠す。選択肢は `buildQuizQuestion(targetWord, "word", …)` で英単語を作り、解答後に `revealJaToEnAnswer()` が見出し語・IPAを開示して読み上げる。出題時の自動読み上げは答えが分かってしまうため行わない。正誤は `wordStats[id]` の共通記録に加えて `wordStats[id].jaToEnStats`（`{ correct, total }`）にも別枠で残す（2026-12 以降は `wordStats[id].byStyle.ja_to_en` と同じ値を維持）。単語詳細シートの「分野別の学習状況」（和英を含む5分野の表）に表示する。ダミー選択肢は共通の `pickDistractorWords()`（同品詞・苦手・似た綴り優先）。
+- チャンク（`chunk`）は、`chunks_data.js` の `LEAP_CHUNK_DATA`（`patches/build_chunk_data.js` が「頻出：…」コラムから生成）を使う。1語につき前置詞タイプを優先して1パターンを出題し、`quiz-chunk-box`（`#quiz-chunk-sentence` に空欄つき英文、`#quiz-chunk-ja` に和訳）を表示して見出し語は隠す。選択肢は `LeapChunkQuiz.buildOptions()` が「正解＋同じ種類の空欄語→全体→前置詞プール」の順で3つ補充する（チャンクの選択肢には `opt.word` を付けない＝語義が漏れない）。解答後は `revealChunkAnswer()` が空欄を緑で埋め、和訳と見出し語・IPAを開示する。出題時の自動読み上げは答えが見えるため行わない。正誤は `wordStats[id].byStyle.chunk` に記録し、英→日/日→英のマスター判定（`directionStats`）には数えない。範囲に頻出コラムが無い場合は案内を出して開始しない。「つづきから」でも同じ問題に戻れるよう、語ごとの出題パターンは固定（`LeapChunkQuiz.pick()`）。
+- 和英4択では `quiz-ja-box`（語義＋品詞バッジ）を表示し、`quiz-word-row`（見出し語・IPA）を隠す。選択肢は `buildQuizQuestion(targetWord, "word", …)` で英単語を作り、解答後に `revealJaToEnAnswer()` が見出し語・IPAを開示して読み上げる。出題時の自動読み上げは答えが分かってしまうため行わない。正誤は `wordStats[id]` の共通記録に加えて `wordStats[id].jaToEnStats`（`{ correct, total }`）にも別枠で残す（2026-12 以降は `wordStats[id].byStyle.ja_to_en` と同じ値を維持）。単語詳細シートの「分野別の学習状況」（和英・チャンクを含む6分野の表）に表示する。ダミー選択肢は共通の `pickDistractorWords()`（同品詞・苦手・似た綴り優先）。
 - リスニングでは `quiz-listening-box` を表示し、`quiz-word-row`（見出し語・IPA）を隠す。出題直後に `speakListeningWord()` で再生し、選択肢の自力想起マスクは他スタイルと同じく `brainFirstDelayMs()` だけ待つ。解答後は `revealListeningAnswer()` が見出し語を開示する。古文の読み上げは、表示の歴史的仮名遣いではなく `js/kobun-reading.js`（`LeapKobunReading`）で現代仮名遣いに直した読みを `ja-JP` で読む（例:「あはれなり」→「あわれなり」）。
 - 例文クイズは `LEAP_WORD_DETAILS` の `examples[].prompt`（空所化済み）を優先。無ければ `LEAP_EXAMPLE_DATA` から `buildCloze()` で空所化。
 - 例文があるのは ID 1〜2000。範囲に例文付き単語が無い場合は UI が「例文あり 0 語」と警告。
@@ -815,6 +817,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
   - 苦手単語セットで自分がクイズに挑戦する導線（`startFriendWeakQuiz`）。
 - **公開範囲**: `user_progress.share_detailed_logs`。`false` のときフレンドには集計率・バッジのみ表示し、履歴・苦手単語はロック表示。設定は「設定」タブから切替。
 - **自分の詳細**: ホームの「⚙️ 設定・その他」→「📊 自分の詳細」、および「☁️ アカウント・同期」画面右上の「📊 自分の詳細」から、フレンド詳細と同じシート（`friend-detail-modal` + `renderFriendDetail`）を自分のローカルデータで表示する（`openSelfDetail`。ログイン不要）。このとき「解除」ボタンは隠す。
+- **全国ランキング（R2 / R3）**: ランキングタブのスコープ切替（👥 フレンド / 🌏 全国）。全国は `get_leaderboard()` RPC の結果を並べ、期間（今週 / 今月）と EXP で順位を出す。Part セレクタ（全体＋LEAP Part 1〜5＋古文 1〜5章）を選ぶと「その Part の通算正解数」で並ぶ。順位付けは **`profiles.quick_stats` の公開集計だけ**を使い、`user_progress` の生データは返さない。集計項目は `exp` / `weekExp` / `monthExp` / `partStats`（`{ "leap:1": {answered, correct} }`）で、同期時に `js/leaderboard.js`（`LeapLeaderboard.quickStatsExtras`）が計算して `buildCloudQuickStats()` に渡す。未ログイン時はログイン導線、SQL未適用時は適用案内を出す。**既存プロジェクトでは `supabase/migration_leaderboard.sql` の実行が必要**。
 - **サービス内の結果共有**: 結果画面の「👥 フレンドに共有」→ フレンド選択シート（`share-result-modal`）→ `sendResultShare` で `userData.sharedResults` に追加し `cloudPush("share")`。受信側は「📥 共有」タブに一覧表示し、未読バッジ（`LEAP_SHARED_RESULTS_SEEN_V1`）と「⚔️ 同じ範囲で挑戦する」（`startSharedResultChallenge`）を提供。未ログイン時はログイン導線を表示。
 
 ### 12.5 DB / RLS（`supabase/schema.sql`）
@@ -976,6 +979,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 
 1. Supabase でプロジェクト作成 → **SQL Editor** で `supabase/schema.sql` を実行。
    **既存プロジェクトに Phase 1 だけを追加する場合は、`schema.sql` 全体ではなく `supabase/migration_community.sql` を実行する**（既存テーブルのロックを取らず、デッドロックを避けられる）。
+   全国ランキングを使う場合は **`supabase/migration_leaderboard.sql`** も実行する（`get_leaderboard()` を作成。何度実行しても可）。
 2. **Project Settings → API** の Project URL と anon / publishable key を **`supabase_config.js`** に設定（`index.html` と `admin.html` が共有。`service_role` は使わない）。
 3. **Authentication → URL Configuration** に Site URL（本番）と Redirect URLs（`https://本番/**`, `https://*.vercel.app/**`, `http://localhost:8000/**`）を登録。
 4. **Authentication → Sign In / Providers → Google** を有効化。Google Cloud の OAuth クライアント（Web）で Authorized redirect URI に `https://<project-ref>.supabase.co/auth/v1/callback` を登録し、Client ID / Secret を貼る。
@@ -1008,11 +1012,13 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 │   ├── mock-exam.js          全国一斉模試（スケジュール・エントリー・受験・成績表・共有リンク・端末内保存）
 │   ├── cloud-merge.js        苦手単語・克服記録のマージ規則（DOM 非依存）
 │   ├── cloud-sync.js         Supabase 認証・クラウド同期・フレンド・共有・お知らせ／意見箱（クライアント側）
+│   ├── leaderboard.js        全国ランキング用の公開集計（EXP・週間/月間EXP・Part別／DOM 非依存）
 │   ├── quiz-resume.js        「つづきから」の保存データ（形式・検証・上書き可否）を扱う DOM 非依存モジュール
 │   ├── quiz-engine.js        出題エンジン（範囲・Part選択、クイズ本体、採点、タイマー、到達度テスト、デイリーチャレンジ、忘却曲線、学習記録の集計）
 │   ├── ui-stats-dict.js      単語辞典・単語詳細・参考資料・実績・ショップの描画と操作
 │   ├── dict-book.js          単語辞典の本誌ビュー（見開き・ページめくり）
 │   ├── content-report.js     データの誤り報告の本文組み立て（DOM 非依存・submit_feedback を利用）
+│   ├── chunk-quiz.js         チャンク特化クイズの生成・選択肢（DOM 非依存・「頻出」コラムを解析）
 │   ├── notification.js       学習リマインダー通知（Web Notification・定期チェック・権限管理）
 │   └── admin.js              管理画面のロジック（Auth・announcements・feedback）
 ├── assets/
@@ -1047,7 +1053,8 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 ├── supabase/
 │   ├── schema.sql             Supabase のテーブル・RLS・トリガー（新規プロジェクトはこれを実行）
 │   ├── migration_community.sql  既存プロジェクト向け Phase 1 追加分のみの移行SQL
-│   └── migration_mock_public.sql  模試の公開スケジュールRPC（未ログイン受験用）
+│   ├── migration_mock_public.sql  模試の公開スケジュールRPC（未ログイン受験用）
+│   └── migration_leaderboard.sql  全国・Part別ランキングRPC（get_leaderboard）
 ├── patches/                   データ生成・一括改修スクリプト（開発用、実行は任意）
 ├── favicon.png / icon.svg / icon-192.png / icon-512.png / apple-touch-icon.png
 └── SERVICE.md                 このファイル（サービス全体仕様・更新履歴）
@@ -1139,6 +1146,9 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-05 | 🌏 **全国ランキングの「正解数」がEXP順になっていた不具合を修正**。`get_leaderboard()` に `p_metric='correct'` の分岐が無く、ELSE（累計EXP）に落ちていた。`quick_stats` に `weekCorrect` / `monthCorrect`（EXP÷10。EXPは正解時のみ加算）を追加し、RPC は 週間/月間/通算（`correct`）で正解数を返すようにした。クライアントは `p_metric` をそのまま渡し（`correct` を `exp` に丸めない）、全国リストの単位も「正解数なら問」に修正してラベルと一致させた。`supabase/migration_leaderboard.sql` は再実行が必要。`tests/leaderboard.test.js` に換算のテストを追加（7件）。`APP_VER=leap-v88-leaderboard` / `CACHE=leap-v112`。|
+| 2026-12-05 | 🌏 **全国ランキング（Phase 2 の R2 / R3）を追加**。ランキングタブにスコープ切替（👥 フレンド / 🌏 全国）と Part セレクタ（全体＋LEAP Part 1〜5＋古文 1〜5章）を追加した。全国は新規 RPC `get_leaderboard(p_metric, p_period, p_part, p_limit)`（`supabase/migration_leaderboard.sql`・security definer）が `profiles.quick_stats` の公開集計だけを読んで順位を返す（`user_progress` の生データは返さない）。公開集計は新規 `js/leaderboard.js`（`LeapLeaderboard`、DOM 非依存）が計算し、`js/cloud-sync.js` の `buildCloudQuickStats()` が `exp` / `weekExp` / `monthExp` / `partStats`（`{"leap:1":{answered,correct}}`）を追加する。期間は今週/今月（週は月曜はじまり、未来日は数えない）、Part を選ぶとその Part の通算正解数で並ぶ。未ログインはログイン導線、RPC未作成（PGRST202）は SQL 適用案内を表示。`tests/leaderboard.test.js`（6件）を追加。`js/cloud-sync.js` の読み込みに `?v=leap-v88` を付与。`sw.js` の `ASSETS` に `js/leaderboard.js` を追加。`APP_VER=leap-v88-leaderboard` / `CACHE=leap-v112`。|
+| 2026-12-05 | 🧩 **チャンク特化クイズ（Phase 2 の ①）を追加**。出題スタイルに `chunk` を加え、範囲選択に「🧩 チャンク」ボタン（`#style-btn-chunk`）、問題画面に `quiz-chunk-box` を追加した。データは新規 `chunks_data.js`（`LEAP_CHUNK_DATA`、**455語・642パターン**）で、生成は `patches/build_chunk_data.js`（再実行可能・単語ID＋英文で重複排除）。生成ロジックは `js/chunk-quiz.js`（`LeapChunkQuiz`、DOM 非依存）に置き、`examples_data.js` の `notes[]` にある「頻出：…」コラムを「英語パターン＋「和訳」」に分解して空欄を決める（前置詞は括弧の外側を優先、前置詞が無ければ動詞・名詞）。`agree with ～ / that SV「訳」` のように訳が次の区画に付くものは継続語（that/to/do…）のときだけ前のパターンに結びつける。正解の選択肢は `buildOptions()` が同種の空欄語→全体→前置詞プールの順で補充。出題は頻出コラムのある単語のみ（1語1パターン固定で「つづきから」も同じ問題）。解答後は `revealChunkAnswer()` が空欄を正解で埋めてパターン全体・和訳・IPAを表示する。正誤は `wordStats[id].byStyle.chunk` に記録し、`js/word-status.js` の `STYLES` に `chunk` を追加（英→日/日→英のマスター判定には数えない）。古文では案内を出して通常4択に固定。`tests/chunk-quiz.test.js`（8件）を追加し、`tests/word-status.test.js` の未プレイ分野の期待値を更新。`sw.js` の `ASSETS` に `chunks_data.js` と `js/chunk-quiz.js` を追加。`APP_VER=leap-v85-chunk-quiz` / `CACHE=leap-v108`。|
 | 2026-12-05 | 🚩 **データの誤り報告（ワンタップ報告）を追加**（ロードマップ Phase 3 の ⑨）。単語詳細シートの 🚩・本誌ビューの各単語カード・結果画面の誤答一覧から `content-report-modal` を開き、種別（語義／例文／読み・表記／その他）と任意コメントで送れる。送信は意見箱と同じ `submit_feedback` RPC を使い、`category=bug`・`page=word:<単語ID>`・`subject=content:<種別>` を自動付与（**DB 変更なし**）。本文の組み立ては新規 `js/content-report.js`（`LeapContentReport`、DOM 非依存）に切り出し、単語名・章/Part・種別・コメントを1つの本文にする。オフライン時はコピー→ご意見箱にフォールバック。`tests/content-report.test.js`（6件）を追加。`sw.js` の `ASSETS` に `js/content-report.js` を追加。`APP_VER=leap-v84-content-report` / `CACHE=leap-v107`。|
 | 2026-12-05 | 🥇 **両方向マスターの実績を追加**（`docs/総合計画_2026-12.md` で未追加としていた分）。`js/ui-stats-dict.js` の `ACHIEVEMENTS` に `both_master_10` / `both_master_50` / `both_master_100`（「両方向の10語／50語／100語」、カテゴリ `words`、報酬 300/900/1800、進捗バー付き）を追加し、実績は 115 → **118 種**。条件は「英→日・日→英の両方でマスター」で、判定は `js/word-status.js` に新しく置いた `LeapWordStatus.countStatuses(wordStats)`（`statusOf` の集計）を `_masteredCount()` 経由で使う。既存の `mastered_*`（定着＝3回以上正解）は解除済みを維持するためそのまま。`tests/word-status.test.js` に `countStatuses` のテストを追加。`APP_VER=leap-v83-both-master` / `CACHE=leap-v106`。|
 | 2026-12-05 | 📜 **古文単語 294〜330 を追加し、5章330語が完成**。`古文単語データ/294_312.txt`・`313_330.txt` から `kobun/kobun_words_data.js`（ID 10294〜10330・part 105）と `kobun/kobun_details_data.js`（330語・例文698件、うち例文クイズ対象666件）を生成した。生成は新規 `patches/build_kobun_294_330.js`（追記専用・何度実行しても同じ結果。1〜293 の手直し済み解説は読み込んでそのまま書き戻す）。単語と例文の対応は、前回のずれの原因だった「番号と見出しの食い違い」を避けるため、同じ txt の見出し番号から `num` / `id` / `word` / 訳語 / 例文を一括生成し、全37語で例文の空所がその語の活用形になっていることを確認した。OCR 崩れの手当ては No.303 ③の例文削除（原文に「やう」が無い）、No.312 ②の原文補完（「はやう」欠落）、No.311 の `form` 空化（副詞・名詞の二品詞）。`updates_data.js` に利用者向け告知を追加。`APP_VER=leap-v82-kobun330` / `CACHE=leap-v105`。|
