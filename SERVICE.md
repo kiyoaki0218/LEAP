@@ -11,7 +11,7 @@
 > 4. このルールは `AGENTS.md` にも記載している。
 > 5. 開発の鉄則（更新情報への追記・`APP_VER`/`CACHE`・検証手順など）は `docs/鉄則.md` にまとめている。
 
-最終更新: 2026-12-05
+最終更新: 2026-12-06
 
 ---
 
@@ -79,7 +79,7 @@
 
 ### キャッシュ更新の仕組み
 
-- `index.html` 冒頭の `APP_VER`（現在 `leap-v33-mobile-header`）が `localStorage.LEAP_APP_CACHE_VER` と違えば、全 Cache を削除。
+- `index.html` 冒頭の `APP_VER`（現在 `leap-v91-studysync-banner`）が `localStorage.LEAP_APP_CACHE_VER` と違えば、全 Cache を削除。
 - `sw.js` は `install` で `skipWaiting()`、`activate` で旧キャッシュ削除＋`clients.claim()`。
 - 新しい Service Worker が `installed` になったときは**勝手にリロードせず**、画面下に「✨ 新しいバージョンがあります / 更新する」バナー（`#app-update-banner`、`showAppUpdateBanner` / `applyAppUpdate`）を出す。
 - 取得は Network-First（HTML は常に最新、オフライン時のみキャッシュ）。
@@ -91,7 +91,7 @@
 
 | id | 画面 | 役割 |
 |---|---|---|
-| `screen-home` | ホーム | ゾーン切替、お知らせ（模試のお知らせは模試ページへの直リンク付き）、次回模試バナー（開催中は残り時間）、はじめてガイド（学習履歴ゼロの人だけ）、クイズ／デイリーの主導線、**プレイヤーカード＋今日の目標リング**（`DAILY_GOAL_COUNT`=20問／日、`dailyLog` で進捗、達成でトースト。1枚に統合）、連続学習、苦手バナー、**常時表示の準メニュー**（3列のコンパクトタイル＝テスト［到達度テスト／全国模試］・学習記録・語源ラッシュ・コレクション［ショップ／実績］・フレンド、3列のツール＝辞典・ご意見・設定、その下にアップデート情報）、つづきからバナー（`LEAP_QUIZ_RESUME_V1`）、前回の到達度テストカード（`examHistory`）、**要約＋展開のカード**（今日のクエスト＝デイリー3件・ウィークリー3件・全達成で紙吹雪、志望校ロードマップ。既定は閉じ、開閉状態は `LEAP_HOME_LAYOUT_V1`）、最近の学習履歴 |
+| `screen-home` | ホーム | ゾーン切替、お知らせ（模試のお知らせは模試ページへの直リンク付き）、次回模試バナー（開催中は残り時間）、姉妹アプリ StudySync の案内バナー（`#home-studysync-banner`、通知許可バナーの直後・PWA バナーの前。「あとで」で閉じると `LEAP_STUDYSYNC_BANNER_V1` に案内バージョン `2026-12` を保存し、一致する間は非表示）、はじめてガイド（学習履歴ゼロの人だけ）、クイズ／デイリーの主導線、**プレイヤーカード＋今日の目標リング**（`DAILY_GOAL_COUNT`=20問／日、`dailyLog` で進捗、達成でトースト。1枚に統合）、連続学習、苦手バナー、**常時表示の準メニュー**（3列のコンパクトタイル＝テスト［到達度テスト／全国模試］・学習記録・語源ラッシュ・コレクション［ショップ／実績］・フレンド、3列のツール＝辞典・ご意見・設定、その下にアップデート情報）、つづきからバナー（`LEAP_QUIZ_RESUME_V1`）、前回の到達度テストカード（`examHistory`）、**要約＋展開のカード**（今日のクエスト＝デイリー3件・ウィークリー3件・全達成で紙吹雪、志望校ロードマップ。既定は閉じ、開閉状態は `LEAP_HOME_LAYOUT_V1`）、最近の学習履歴 |
 | `screen-select` | 出題範囲＆設定 | スタイル／ゲームモード／Part・カスタム範囲／出題数／学習状況フィルタ |
 | `screen-quiz` | クイズ | 問題カード、4択、タイマー、コンボ、次へ |
 | `screen-result` | 結果 | スコア、正答率、間違い一覧、共有・画像保存・再挑戦 |
@@ -707,6 +707,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 | `LEAP_DICT_FILTER_OPEN_V1` | 辞典フィルタパネルの開閉 |
 | `LEAP_AFFIX_TYPE_V1` | 語源ラッシュの接頭辞/接尾辞 |
 | `LEAP_PWA_BANNER_DISMISSED_V1` | PWA バナーを閉じたか |
+| `LEAP_STUDYSYNC_BANNER_V1` | ホームの StudySync 案内バナーを閉じたときの案内バージョン（例 `2026-12`。保存値と一致する間は非表示、バージョンを上げると再表示） |
 | `LEAP_APP_CACHE_VER` | アプリのキャッシュバージョン（`APP_VER` と比較） |
 | `LEAP_CLOUD_META_V1` | 直近にクラウドへ保存した `client_updated_at`（初回ログイン時の競合判定用） |
 | `LEAP_CLOUD_SHARE_DETAILS_V1` | 詳細ログ公開フラグ（`"1"` = 公開 / `"0"` = 集計とバッジのみ） |
@@ -1146,6 +1147,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-06 | ⏱ **ホーム画面に姉妹アプリ「StudySync」の案内カードを追加**。通知許可バナー（`#home-notification-banner`）の直後・PWA バナーの前に `#home-studysync-banner` を追加した（初期は `hidden`）。見出し・本文・補足・主ボタン（`<a href="https://studysync-iota-ten.vercel.app/timer" target="_blank" rel="noopener">`）・副ボタン「あとで」を持ち、ログイン状態に関係なく表示する。表示制御は `index.html` の `renderHomeStudySyncBanner()` / `dismissHomeStudySyncBanner()`（`renderHomeResumeBanner()` の隣、ホーム描画時に通知バナーと並べて呼ぶ）。閉じた案内バージョン（定数 `STUDYSYNC_BANNER_VERSION = "2026-12"`）を `LEAP_STUDYSYNC_BANNER_V1` に try/catch 付きで保存し、一致する間だけ隠す（バージョンを上げれば再表示）。見た目は通知バナーと同じ `rounded-2xl` カードで淡い sky→indigo のグラデーション＋`dark:` クラス、ボタンは `flex-wrap` で折り返し対応。外部サイトのため SW のキャッシュ対象外（`ASSETS` 追加なし）。`updates_data.js` に利用者向け告知（v84）を追加。`APP_VER=leap-v91-studysync-banner` / `CACHE=leap-v115`。|
 | 2026-12-05 | 🌏 **全国ランキングの期間に「通算」を追加**。期間ボタンに `ranking-period-all`（通算）を加え、全国スコープのときだけ表示する。`p_period='all'` を送ると RPC の ELSE 分岐で累計EXP（指標が正解数なら累計正解数）が返るため、**SQLの変更は不要**。フレンドに戻すと「通算」は隠れ、選択中なら今週に寄せる（フレンドは週/月の期間集計のみ）。ラベルは「全国 ・ 通算 ・ EXP」「全国 ・ 通算 ・ 正解数」と表示。`APP_VER=leap-v90-leaderboard` / `CACHE=leap-v114`。|
 | 2026-12-05 | 🌏 **全国ランキングで期間・指標を切り替えても選択状態が変わらない不具合を修正**。`renderRankingControls()` がスコープボタンしか更新しておらず、期間・指標のハイライトはフレンド一覧の描画時（`renderFriendRanking()`）にしか適用されていなかった。そのため全国表示では押したボタンが白くならず、フレンドへ戻ると反映されて見えていた。期間・指標のクラス適用を `renderRankingControls()` に移して両スコープ共通にし、あわせて全国の案内カード（未ログイン・データなし）にも現在の条件（例:「全国 ・ 今月 ・ 正解数」）を表示するようにした。`APP_VER=leap-v89-leaderboard` / `CACHE=leap-v113`。|
 | 2026-12-05 | 🌏 **全国ランキングの「正解数」がEXP順になっていた不具合を修正**。`get_leaderboard()` に `p_metric='correct'` の分岐が無く、ELSE（累計EXP）に落ちていた。`quick_stats` に `weekCorrect` / `monthCorrect`（EXP÷10。EXPは正解時のみ加算）を追加し、RPC は 週間/月間/通算（`correct`）で正解数を返すようにした。クライアントは `p_metric` をそのまま渡し（`correct` を `exp` に丸めない）、全国リストの単位も「正解数なら問」に修正してラベルと一致させた。`supabase/migration_leaderboard.sql` は再実行が必要。`tests/leaderboard.test.js` に換算のテストを追加（7件）。`APP_VER=leap-v88-leaderboard` / `CACHE=leap-v112`。|
