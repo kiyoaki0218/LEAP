@@ -79,7 +79,7 @@
 
 ### キャッシュ更新の仕組み
 
-- `index.html` 冒頭の `APP_VER`（現在 `leap-v91-studysync-banner`）が `localStorage.LEAP_APP_CACHE_VER` と違えば、全 Cache を削除。
+- `index.html` 冒頭の `APP_VER`（現在 `leap-v92-studysync-link`）が `localStorage.LEAP_APP_CACHE_VER` と違えば、全 Cache を削除。
 - `sw.js` は `install` で `skipWaiting()`、`activate` で旧キャッシュ削除＋`clients.claim()`。
 - 新しい Service Worker が `installed` になったときは**勝手にリロードせず**、画面下に「✨ 新しいバージョンがあります / 更新する」バナー（`#app-update-banner`、`showAppUpdateBanner` / `applyAppUpdate`）を出す。
 - 取得は Network-First（HTML は常に最新、オフライン時のみキャッシュ）。
@@ -1147,6 +1147,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-06 | 🔗 **ホームに StudySync への常設リンクと管理画面への相互リンクを追加**。ホームのメニュー下部（アップデート情報の直下）に「⏱ StudySync（集中タイマー）を開く ↗」リンク（README §3-4 の snippet）を追加。管理画面（`admin.html`）のヘッダーに StudySync の意見箱・お知らせ管理画面へのリンクを追加した。`APP_VER=leap-v92-studysync-link` / `CACHE=leap-v116`。|
 | 2026-12-06 | ⏱ **ホーム画面に姉妹アプリ「StudySync」の案内カードを追加**。通知許可バナー（`#home-notification-banner`）の直後・PWA バナーの前に `#home-studysync-banner` を追加した（初期は `hidden`）。見出し・本文・補足・主ボタン（`<a href="https://studysync-iota-ten.vercel.app/timer" target="_blank" rel="noopener">`）・副ボタン「あとで」を持ち、ログイン状態に関係なく表示する。表示制御は `index.html` の `renderHomeStudySyncBanner()` / `dismissHomeStudySyncBanner()`（`renderHomeResumeBanner()` の隣、ホーム描画時に通知バナーと並べて呼ぶ）。閉じた案内バージョン（定数 `STUDYSYNC_BANNER_VERSION = "2026-12"`）を `LEAP_STUDYSYNC_BANNER_V1` に try/catch 付きで保存し、一致する間だけ隠す（バージョンを上げれば再表示）。見た目は通知バナーと同じ `rounded-2xl` カードで淡い sky→indigo のグラデーション＋`dark:` クラス、ボタンは `flex-wrap` で折り返し対応。外部サイトのため SW のキャッシュ対象外（`ASSETS` 追加なし）。`updates_data.js` に利用者向け告知（v84）を追加。`APP_VER=leap-v91-studysync-banner` / `CACHE=leap-v115`。|
 | 2026-12-05 | 🌏 **全国ランキングの期間に「通算」を追加**。期間ボタンに `ranking-period-all`（通算）を加え、全国スコープのときだけ表示する。`p_period='all'` を送ると RPC の ELSE 分岐で累計EXP（指標が正解数なら累計正解数）が返るため、**SQLの変更は不要**。フレンドに戻すと「通算」は隠れ、選択中なら今週に寄せる（フレンドは週/月の期間集計のみ）。ラベルは「全国 ・ 通算 ・ EXP」「全国 ・ 通算 ・ 正解数」と表示。`APP_VER=leap-v90-leaderboard` / `CACHE=leap-v114`。|
 | 2026-12-05 | 🌏 **全国ランキングで期間・指標を切り替えても選択状態が変わらない不具合を修正**。`renderRankingControls()` がスコープボタンしか更新しておらず、期間・指標のハイライトはフレンド一覧の描画時（`renderFriendRanking()`）にしか適用されていなかった。そのため全国表示では押したボタンが白くならず、フレンドへ戻ると反映されて見えていた。期間・指標のクラス適用を `renderRankingControls()` に移して両スコープ共通にし、あわせて全国の案内カード（未ログイン・データなし）にも現在の条件（例:「全国 ・ 今月 ・ 正解数」）を表示するようにした。`APP_VER=leap-v89-leaderboard` / `CACHE=leap-v113`。|

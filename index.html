@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v91-studysync-banner";
+      const APP_VER = "leap-v92-studysync-link";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -430,6 +430,10 @@
         <span>📣 アップデート情報</span>
         <span id="updates-home-badge" class="hidden text-[9px] font-extrabold bg-rose-500 text-white px-1.5 py-0.5 rounded-full">NEW</span>
       </button>
+
+      <a href="https://studysync-iota-ten.vercel.app/timer" target="_blank" rel="noopener noreferrer" class="w-full py-2 hover:bg-slate-100/70 rounded-xl text-[10px] font-bold text-emerald-600 transition cursor-pointer flex items-center justify-center gap-1.5">
+        <span>⏱ StudySync（集中タイマー）を開く ↗</span>
+      </a>
 
       </div>
 
