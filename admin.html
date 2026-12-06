@@ -31,8 +31,6 @@
       <div class="flex items-center gap-2 shrink-0">
         <span id="admin-user" class="hidden text-[10px] text-slate-300 max-w-[160px] truncate"></span>
         <a href="./index.html" class="text-[10px] font-bold text-slate-300 hover:text-white px-2 py-1.5 rounded-lg border border-white/20">公開サイト</a>
-        <a href="https://studysync-iota-ten.vercel.app/admin/feedback" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold text-slate-300 hover:text-white px-2 py-1.5 rounded-lg border border-white/20">StudySync 意見箱 ↗</a>
-        <a href="https://studysync-iota-ten.vercel.app/admin/announcements" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold text-slate-300 hover:text-white px-2 py-1.5 rounded-lg border border-white/20">StudySync お知らせ ↗</a>
         <button type="button" id="admin-logout" class="hidden text-[10px] font-bold bg-white/10 hover:bg-white/20 px-2.5 py-1.5 rounded-lg transition cursor-pointer">ログアウト</button>
       </div>
     </div>
@@ -79,6 +77,11 @@
         <button type="button" class="admin-tab flex-1 py-2 text-[11px] font-bold rounded-lg border border-transparent text-slate-600 hover:text-slate-900 transition cursor-pointer" data-admin-tab="members">👤 管理者</button>
       </nav>
 
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="text-[10px] font-bold text-slate-400">姉妹アプリ StudySync の管理:</span>
+        <a href="https://studysync-iota-ten.vercel.app/admin/feedback" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1.5 rounded-lg transition">意見箱 ↗</a>
+        <a href="https://studysync-iota-ten.vercel.app/admin/announcements" target="_blank" rel="noopener noreferrer" class="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1.5 rounded-lg transition">お知らせ ↗</a>
+      </div>
       <p id="admin-global-message" class="hidden text-[11px] font-bold rounded-xl px-3 py-2"></p>
 
       <!-- お知らせ -->
