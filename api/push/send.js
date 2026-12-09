@@ -4,7 +4,13 @@
    必須の環境変数: VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY / SUPABASE_SERVICE_ROLE_KEY
    任意: VAPID_SUBJECT / SUPABASE_URL / CRON_SECRET
 */
-const webpush = require("web-push");
+// web-push v4 は ESM 専用のため、CommonJS の require() では読み込めない
+// （Node 26 では ERR_REQUIRE_ESM で関数が落ちる）。dynamic import を使う。
+let webpushModule = null;
+async function getWebpush() {
+  if (!webpushModule) webpushModule = await import("web-push");
+  return webpushModule;
+}
 
 const DEFAULT_SUPABASE_URL = "https://eqyksnvfkjgyjutcixqs.supabase.co";
 const TABLE = "leap_push_subscriptions";
@@ -72,6 +78,7 @@ async function sb(path, init) {
 }
 
 async function sendTo(row, payload) {
+  const webpush = await getWebpush();
   const subscription = { endpoint: row.endpoint, keys: { p256dh: row.p256dh, auth: row.auth } };
   return webpush.sendNotification(subscription, JSON.stringify(payload), {
     // Android(FCM) / iOS(APNs) で遅延・集約されないよう高優先度で送る
@@ -98,6 +105,7 @@ module.exports = async (req, res) => {
     return;
   }
 
+  const webpush = await getWebpush();
   webpush.setVapidDetails(vapidSubject, vapidPublic, vapidPrivate);
 
   const now = new Date();
