@@ -1149,7 +1149,9 @@
         wrap.innerHTML = `<div class="bg-white border border-slate-200 rounded-2xl px-4 py-6 text-center"><p class="text-xs font-bold text-slate-600">まだランキングがありません</p><p class="text-[10px] font-bold text-slate-400 mt-1">${escapeHtml(globalConditionLabel())}</p><p class="text-[11px] text-slate-400 mt-1 leading-relaxed">クイズを遊んで同期すると、ここに順位が出ます。</p></div>`;
       } else {
         wrap.innerHTML = rows.map((r) => {
-          const name = `${r.prefix || ""}${r.display_name || "LEAPユーザー"}${r.suffix || ""}`;
+          const name = (typeof LeapLeaderboard !== "undefined" && LeapLeaderboard.displayNameOf)
+            ? LeapLeaderboard.displayNameOf(r)
+            : `${r.prefix || ""}${r.display_name || "LEAPユーザー"}${r.suffix || ""}`;
           const avatar = friendAvatarHtml({ equipped_frame: r.equipped_frame, equipped_avatar: r.equipped_avatar }, "w-9 h-9");
           const medal = (typeof LeapWeeklyRanking !== "undefined") ? LeapWeeklyRanking.medal(r.rank) : String(r.rank);
           return `<div class="bg-white border ${r.is_me ? "border-sky-300 ring-1 ring-sky-200" : "border-slate-200"} rounded-2xl px-3 py-2.5 flex items-center gap-2.5 shadow-sm">

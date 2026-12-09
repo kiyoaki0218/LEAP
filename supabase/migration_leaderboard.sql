@@ -3,6 +3,8 @@
 -- ------------------------------------------------------------
 -- 前提: supabase/schema.sql 適用済み（profiles / user_progress が存在する）
 -- 使い方: Supabase の SQL Editor でこのファイルを丸ごと実行する（何度でも可）
+-- 注意: この関数を更新したら必ず本番DBへ再実行する。古い版のままだと
+--       p_metric='correct' が ELSE に落ちて累計EXPが「正解数」として返る。
 --
 -- 仕組み:
 --   クライアント（js/cloud-sync.js）が同期時に profiles.quick_stats へ

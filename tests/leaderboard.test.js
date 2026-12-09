@@ -102,4 +102,21 @@ test("partScopes は全体＋LEAP＋古文の選択肢を返す", () => {
   assert.strictEqual(L.partScopes().length, 6);
 });
 
+test("displayNameOf は称号つきの表示名を二重にしない", () => {
+  // 表示名未設定のユーザーは display_name に称号がそのまま入る
+  assert.strictEqual(
+    L.displayNameOf({ prefix: "京都の", suffix: "京大志望", display_name: "京都の京大志望" }),
+    "京都の京大志望"
+  );
+  // 自分の表示名を決めているユーザーは前称号＋表示名＋後称号
+  assert.strictEqual(
+    L.displayNameOf({ prefix: "京都の", suffix: "京大志望", display_name: "Masatensai" }),
+    "京都のMasatensai京大志望"
+  );
+  // 表示名が空でも称号だけで表示する
+  assert.strictEqual(L.displayNameOf({ prefix: "眠れる", suffix: "戦士", display_name: "" }), "眠れる戦士");
+  assert.strictEqual(L.displayNameOf({}), "LEAPユーザー");
+  assert.strictEqual(L.displayNameOf(null), "LEAPユーザー");
+});
+
 console.log("\n" + passed + " tests passed");

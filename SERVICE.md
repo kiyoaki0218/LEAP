@@ -73,7 +73,7 @@
 | 永続化 | localStorage（＋任意で Supabase） | キー一覧は §11 |
 | クラウド（任意） | Supabase JS v2（CDN） / Postgres / Auth / RLS | `supabase_config.js` が未設定なら初期化しない。anon / publishable key のみ使用（service_role は使わない） |
 | 管理画面 | `admin.html` ＋ `js/admin.js`（別ページ・`noindex`） | Supabase Auth ＋ `admin_users` 許可リスト。`admin.html` と `js/admin.js` は SW のキャッシュ対象外（Network-First）。`js/admin.js` は `?v=` 付きで読み込む |
-| オフライン | `sw.js`（Cache API） | キャッシュ名 `leap-v59`、Network-First。Supabase・認証コールバック・`admin.html`・`js/admin.js` は Network-Only |
+| オフライン | `sw.js`（Cache API） | キャッシュ名 `leap-v117`、Network-First。Supabase・認証コールバック・`admin.html`・`js/admin.js` は Network-Only |
 | PWA | `manifest.json`、アイコン各種 | standalone 表示、theme `#059669` |
 | ビルド | なし | `.js` データは `<script>` で直接読む |
 
@@ -818,7 +818,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
   - 苦手単語セットで自分がクイズに挑戦する導線（`startFriendWeakQuiz`）。
 - **公開範囲**: `user_progress.share_detailed_logs`。`false` のときフレンドには集計率・バッジのみ表示し、履歴・苦手単語はロック表示。設定は「設定」タブから切替。
 - **自分の詳細**: ホームの「⚙️ 設定・その他」→「📊 自分の詳細」、および「☁️ アカウント・同期」画面右上の「📊 自分の詳細」から、フレンド詳細と同じシート（`friend-detail-modal` + `renderFriendDetail`）を自分のローカルデータで表示する（`openSelfDetail`。ログイン不要）。このとき「解除」ボタンは隠す。
-- **全国ランキング（R2 / R3）**: ランキングタブのスコープ切替（👥 フレンド / 🌏 全国）。全国は `get_leaderboard()` RPC の結果を並べ、期間（今週 / 今月）と EXP で順位を出す。Part セレクタ（全体＋LEAP Part 1〜5＋古文 1〜5章）を選ぶと「その Part の通算正解数」で並ぶ。順位付けは **`profiles.quick_stats` の公開集計だけ**を使い、`user_progress` の生データは返さない。集計項目は `exp` / `weekExp` / `monthExp` / `partStats`（`{ "leap:1": {answered, correct} }`）で、同期時に `js/leaderboard.js`（`LeapLeaderboard.quickStatsExtras`）が計算して `buildCloudQuickStats()` に渡す。未ログイン時はログイン導線、SQL未適用時は適用案内を出す。**既存プロジェクトでは `supabase/migration_leaderboard.sql` の実行が必要**。
+- **全国ランキング（R2 / R3）**: ランキングタブのスコープ切替（👥 フレンド / 🌏 全国）。全国は `get_leaderboard()` RPC の結果を並べ、期間（今週 / 今月）と EXP で順位を出す。Part セレクタ（全体＋LEAP Part 1〜5＋古文 1〜5章）を選ぶと「その Part の通算正解数」で並ぶ。順位付けは **`profiles.quick_stats` の公開集計だけ**を使い、`user_progress` の生データは返さない。集計項目は `exp` / `weekExp` / `monthExp` / `partStats`（`{ "leap:1": {answered, correct} }`）で、同期時に `js/leaderboard.js`（`LeapLeaderboard.quickStatsExtras`）が計算して `buildCloudQuickStats()` に渡す。未ログイン時はログイン導線、SQL未適用時は適用案内を出す。**既存プロジェクトでは `supabase/migration_leaderboard.sql` の実行が必要**。関数を更新したら必ず本番DBへ再実行する（古い版のままだと `p_metric='correct'` が ELSE に落ち、正解数の欄に累計EXPが出る）。全国一覧の名前は `LeapLeaderboard.displayNameOf()` で組み立て、`display_name` に称号が入っている旧データでも二重表示しない。
 - **サービス内の結果共有**: 結果画面の「👥 フレンドに共有」→ フレンド選択シート（`share-result-modal`）→ `sendResultShare` で `userData.sharedResults` に追加し `cloudPush("share")`。受信側は「📥 共有」タブに一覧表示し、未読バッジ（`LEAP_SHARED_RESULTS_SEEN_V1`）と「⚔️ 同じ範囲で挑戦する」（`startSharedResultChallenge`）を提供。未ログイン時はログイン導線を表示。
 
 ### 12.5 DB / RLS（`supabase/schema.sql`）
@@ -1147,6 +1147,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-09 | 🌏 **全国ランキングの名前二重表示と「正解数」欄にEXPが出る不具合を修正**。① 名前: 表示名を決めていないユーザーは `profiles.display_name` に「前称号＋後称号」が入る（`cloudDisplayName()`）。`renderGlobalRanking()` が `prefix + display_name + suffix` を連結していたため、名前が2倍になっていた（例: 京都の京都の京大志望京大志望）。純粋関数 `LeapLeaderboard.displayNameOf(row)` を追加し、`display_name` が称号だけ（`prefix+suffix` / `prefix` / `suffix`）ならそのまま、それ以外は `prefix+表示名+suffix` を返す。`tests/leaderboard.test.js` にテストを追加。② 正解数: リポジトリの `supabase/migration_leaderboard.sql` には `weekCorrect` / `monthCorrect` / `correct` の分岐があるが、**本番DBの `get_leaderboard()` は古い版のままで、`p_metric='correct'` が ELSE に落ちて累計EXPを返していた**（正解数のタブに大きなEXPが並ぶ）。同ファイルを SQL Editor で再実行して関数を更新する必要がある（コード変更なしで直る）。`APP_VER=leap-v93-ranking-fix` / `CACHE=leap-v117`。|
 | 2026-12-06 | 🔗 **ホームに StudySync への常設リンクと管理画面への相互リンクを追加**。ホームのメニュー下部（アップデート情報の直下）に「⏱ StudySync（集中タイマー）を開く ↗」リンク（README §3-4 の snippet）を追加。管理画面（`admin.html`）のヘッダーに StudySync の意見箱・お知らせ管理画面へのリンクを追加した。`APP_VER=leap-v92-studysync-link` / `CACHE=leap-v116`。|
 | 2026-12-06 | ⏱ **ホーム画面に姉妹アプリ「StudySync」の案内カードを追加**。通知許可バナー（`#home-notification-banner`）の直後・PWA バナーの前に `#home-studysync-banner` を追加した（初期は `hidden`）。見出し・本文・補足・主ボタン（`<a href="https://studysync-iota-ten.vercel.app/timer" target="_blank" rel="noopener">`）・副ボタン「あとで」を持ち、ログイン状態に関係なく表示する。表示制御は `index.html` の `renderHomeStudySyncBanner()` / `dismissHomeStudySyncBanner()`（`renderHomeResumeBanner()` の隣、ホーム描画時に通知バナーと並べて呼ぶ）。閉じた案内バージョン（定数 `STUDYSYNC_BANNER_VERSION = "2026-12"`）を `LEAP_STUDYSYNC_BANNER_V1` に try/catch 付きで保存し、一致する間だけ隠す（バージョンを上げれば再表示）。見た目は通知バナーと同じ `rounded-2xl` カードで淡い sky→indigo のグラデーション＋`dark:` クラス、ボタンは `flex-wrap` で折り返し対応。外部サイトのため SW のキャッシュ対象外（`ASSETS` 追加なし）。`updates_data.js` に利用者向け告知（v84）を追加。`APP_VER=leap-v91-studysync-banner` / `CACHE=leap-v115`。|
 | 2026-12-05 | 🌏 **全国ランキングの期間に「通算」を追加**。期間ボタンに `ranking-period-all`（通算）を加え、全国スコープのときだけ表示する。`p_period='all'` を送ると RPC の ELSE 分岐で累計EXP（指標が正解数なら累計正解数）が返るため、**SQLの変更は不要**。フレンドに戻すと「通算」は隠れ、選択中なら今週に寄せる（フレンドは週/月の期間集計のみ）。ラベルは「全国 ・ 通算 ・ EXP」「全国 ・ 通算 ・ 正解数」と表示。`APP_VER=leap-v90-leaderboard` / `CACHE=leap-v114`。|

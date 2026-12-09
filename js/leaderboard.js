@@ -137,6 +137,20 @@
     return metric === "exp" ? " EXP" : "問";
   }
 
+  // 全国ランキングの表示名。
+  // 表示名を決めていないユーザーは profiles.display_name に「前称号＋後称号」が入る
+  // （cloudDisplayName）。そのまま前称号・後称号を足すと名前が2倍になるため、
+  // すでに称号だけが入っている場合はそのまま返す。
+  function displayNameOf(row) {
+    const r = (row && typeof row === "object") ? row : {};
+    const pre = String(r.prefix || "");
+    const suf = String(r.suffix || "");
+    const raw = String(r.display_name || "");
+    if (!raw) return (pre || suf) ? (pre + suf) : "LEAPユーザー";
+    if (raw === pre + suf || raw === pre || raw === suf) return raw;
+    return pre + raw + suf;
+  }
+
   root.LeapLeaderboard = {
     EXP_PER_CORRECT: EXP_PER_CORRECT,
     weekStart: weekStart,
@@ -149,6 +163,7 @@
     partStatsOf: partStatsOf,
     quickStatsExtras: quickStatsExtras,
     partScopes: partScopes,
-    unitOf: unitOf
+    unitOf: unitOf,
+    displayNameOf: displayNameOf
   };
 })(typeof window !== "undefined" ? window : globalThis);
