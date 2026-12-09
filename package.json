@@ -1,0 +1,9 @@
+{
+  "name": "leap-quiz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LEAP 4択英単語クイズ（ビルド不要の静的サイト＋Web Push 送信用の関数）",
+  "dependencies": {
+    "web-push": "^4.0.0"
+  }
+}

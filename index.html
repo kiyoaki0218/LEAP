@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v93-ranking-fix";
+      const APP_VER = "leap-v95-web-push";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -2132,6 +2132,8 @@
           <p id="notif-test-msg" class="text-[11px]"></p>
         </div>
 
+        <p id="notif-push-status" class="text-[11px] text-slate-400 leading-relaxed px-1"></p>
+
         <div class="text-[11px] text-slate-400 leading-relaxed px-1">
           ※ スマートフォン（iPhone/Android）やPCのブラウザで通知を許可することで利用できます。iPhone（iOS 16.4以降）の場合は、Safariで共有ボタンから「ホーム画面に追加」して起動すると通知を受け取れます。
         </div>
@@ -2490,7 +2492,7 @@
   <script src="./js/quiz-engine.js"></script>
   <script src="./js/roadmap.js"></script>
   <script src="./js/dict-book.js"></script>
-  <script src="./js/notification.js"></script>
+  <script src="./js/notification.js?v=leap-v95"></script>
   <script src="./js/ui-stats-dict.js"></script>
   <!-- クラシックUI（初期版のシンプル画面）。表示モードの切替とクラシック版の各画面 -->
   <script src="./js/classic-mode.js"></script>

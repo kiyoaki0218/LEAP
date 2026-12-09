@@ -197,14 +197,23 @@
   }
 
   /**
+   * 設定時刻から graceMinutes 分以内かどうかを判定
+   * （1分間隔のチェックはタイマー遅延で分をまたぐことがあるため、猶予を持たせる）
+   */
+  function isReminderDue(targetTimeStr, now = new Date(), graceMinutes = 180) {
+    if (!targetTimeStr || !/^\d{2}:\d{2}$/.test(targetTimeStr)) return false;
+    const [th, tm] = targetTimeStr.split(":").map(Number);
+    const target = th * 60 + tm;
+    const current = now.getHours() * 60 + now.getMinutes();
+    const diff = current - target;
+    return diff >= 0 && diff <= graceMinutes;
+  }
+
+  /**
    * 現在時刻と設定時刻が一致するか判定
    */
   function isTimeToNotify(targetTimeStr, now = new Date()) {
-    if (!targetTimeStr || !/^\d{2}:\d{2}$/.test(targetTimeStr)) return false;
-    const [th, tm] = targetTimeStr.split(":").map(Number);
-    const ch = now.getHours();
-    const cm = now.getMinutes();
-    return ch === th && cm === tm;
+    return isReminderDue(targetTimeStr, now, 0);
   }
 
   /**
@@ -261,8 +270,8 @@
         // 本日すでに通知済み
         return false;
       }
-      if (!isTimeToNotify(cfg.time)) {
-        // まだその時間ではない
+      if (!isReminderDue(cfg.time)) {
+        // まだその時間ではない（設定時刻から3時間は遅延しても送る）
         return false;
       }
     }
@@ -296,6 +305,203 @@
     checkIntervalId = setInterval(() => {
       checkAndTriggerReminder(false);
     }, 60000);
+  }
+
+  // タブが再表示されたときにもチェックする（スリープ中はタイマーが止まるため）
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        checkAndTriggerReminder(false);
+      }
+    });
+  }
+
+  // ============================================================
+  // Web Push（アプリを閉じていても届く通知）
+  //  - ブラウザの購読情報を Supabase の leap_push_subscriptions に保存する
+  //  - 送信は api/push/send.js（Vercel の cron・1分ごと）が行う
+  //  - LEAP_PUSH_CONFIG.publicKey が空のときは無効（従来どおりアプリ内の通知のみ）
+  // ============================================================
+
+  const PUSH_CONFIG =
+    typeof global.LEAP_PUSH_CONFIG === "object" && global.LEAP_PUSH_CONFIG ? global.LEAP_PUSH_CONFIG : {};
+  const PUSH_SYNC_KEY = "LEAP_PUSH_SYNCED_TIME_V1";
+
+  function getPushPublicKey() {
+    return typeof PUSH_CONFIG.publicKey === "string" ? PUSH_CONFIG.publicKey.trim() : "";
+  }
+
+  function isPushSupported() {
+    return (
+      typeof navigator !== "undefined" &&
+      "serviceWorker" in navigator &&
+      typeof window !== "undefined" &&
+      "PushManager" in window &&
+      !!getPushPublicKey()
+    );
+  }
+
+  function urlBase64ToUint8Array(base64String) {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = atob(base64);
+    const output = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; i += 1) {
+      output[i] = raw.charCodeAt(i);
+    }
+    return output;
+  }
+
+  function getTimezone() {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Tokyo";
+    } catch (e) {
+      return "Asia/Tokyo";
+    }
+  }
+
+  function getSupabaseSettings() {
+    const cfg =
+      typeof global.LEAP_SUPABASE_CONFIG === "object" && global.LEAP_SUPABASE_CONFIG
+        ? global.LEAP_SUPABASE_CONFIG
+        : {};
+    if (!cfg.url || !cfg.anonKey) return null;
+    return { url: String(cfg.url).replace(/\/+$/, ""), anonKey: cfg.anonKey };
+  }
+
+  function supabaseHeaders(settings, extra) {
+    return {
+      apikey: settings.anonKey,
+      Authorization: `Bearer ${settings.anonKey}`,
+      "Content-Type": "application/json",
+      ...(extra || {})
+    };
+  }
+
+  async function getPushSubscription() {
+    if (!isPushSupported()) return null;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      return await reg.pushManager.getSubscription();
+    } catch (e) {
+      return null;
+    }
+  }
+
+  async function savePushSubscriptionToServer(sub, reminderTime) {
+    const settings = getSupabaseSettings();
+    if (!settings) return false;
+    const json = sub && typeof sub.toJSON === "function" ? sub.toJSON() : {};
+    const keys = json.keys || {};
+    if (!json.endpoint || !keys.p256dh || !keys.auth) return false;
+    try {
+      const res = await fetch(
+        `${settings.url}/rest/v1/leap_push_subscriptions?on_conflict=endpoint`,
+        {
+          method: "POST",
+          headers: supabaseHeaders(settings, {
+            Prefer: "resolution=merge-duplicates,return=minimal"
+          }),
+          body: JSON.stringify({
+            endpoint: json.endpoint,
+            p256dh: keys.p256dh,
+            auth: keys.auth,
+            reminder_time: reminderTime,
+            timezone: getTimezone(),
+            enabled: true,
+            updated_at: new Date().toISOString()
+          })
+        }
+      );
+      return res.ok;
+    } catch (e) {
+      console.warn("[notification] push subscription save failed:", e);
+      return false;
+    }
+  }
+
+  /**
+   * 設定に合わせて Web Push の購読を登録・更新・解除する
+   */
+  async function syncPushSubscription(cfg = getConfig()) {
+    if (!isPushSupported()) return { ok: false, reason: "unsupported" };
+    if (!getSupabaseSettings()) return { ok: false, reason: "no_supabase" };
+
+    if (!cfg.enabled || getPermission() !== "granted") {
+      return unsubscribePush();
+    }
+
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(getPushPublicKey())
+        });
+      }
+      const saved = await savePushSubscriptionToServer(sub, cfg.time);
+      if (!saved) return { ok: false, reason: "save_failed" };
+      try {
+        localStorage.setItem(PUSH_SYNC_KEY, cfg.time);
+      } catch (e) {}
+      return { ok: true, reason: null };
+    } catch (e) {
+      console.warn("[notification] push subscribe failed:", e);
+      return { ok: false, reason: "subscribe_failed" };
+    }
+  }
+
+  /**
+   * Web Push の購読をやめる（サーバー側も無効にする）
+   */
+  async function unsubscribePush() {
+    if (!isPushSupported()) return { ok: false, reason: "unsupported" };
+    const settings = getSupabaseSettings();
+    try {
+      const sub = await getPushSubscription();
+      if (sub) {
+        if (settings) {
+          await fetch(
+            `${settings.url}/rest/v1/leap_push_subscriptions?endpoint=eq.${encodeURIComponent(sub.endpoint)}`,
+            {
+              method: "PATCH",
+              headers: supabaseHeaders(settings),
+              body: JSON.stringify({ enabled: false, updated_at: new Date().toISOString() })
+            }
+          );
+        }
+        await sub.unsubscribe();
+      }
+      try {
+        localStorage.removeItem(PUSH_SYNC_KEY);
+      } catch (e) {}
+      return { ok: true, reason: null };
+    } catch (e) {
+      console.warn("[notification] push unsubscribe failed:", e);
+      return { ok: false, reason: "error" };
+    }
+  }
+
+  /**
+   * サーバー経由のテスト通知（アプリを閉じていても届く経路の確認）
+   */
+  async function sendPushTestNotification() {
+    if (!isPushSupported()) return { success: false, reason: "unsupported" };
+    const sub = await getPushSubscription();
+    if (!sub) return { success: false, reason: "not_subscribed" };
+    const endpoint = PUSH_CONFIG.sendEndpoint || "/api/push/send";
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint: sub.endpoint })
+      });
+      if (!res.ok) return { success: false, reason: `http_${res.status}` };
+      return { success: true, reason: null };
+    } catch (e) {
+      return { success: false, reason: "network" };
+    }
   }
 
   // ============================================================
@@ -356,6 +562,21 @@
     if (reviewToggle) reviewToggle.checked = cfg.review;
     if (streakToggle) streakToggle.checked = cfg.streak;
 
+    // Web Push（アプリを閉じていても届く通知）の状態
+    const pushEl = document.getElementById("notif-push-status");
+    if (pushEl) {
+      if (!isPushSupported()) {
+        pushEl.textContent = "※ この環境では「アプリを閉じている間の通知」が未設定です。通知はアプリを開いている間だけ届きます。";
+        pushEl.className = "text-[11px] text-slate-400 leading-relaxed px-1";
+      } else if (cfg.enabled && perm === "granted") {
+        pushEl.textContent = "✓ アプリを閉じていても届く通知が有効です。";
+        pushEl.className = "text-[11px] text-emerald-600 font-bold leading-relaxed px-1";
+      } else {
+        pushEl.textContent = "通知をONにすると、アプリを閉じていても設定時刻に届きます。";
+        pushEl.className = "text-[11px] text-slate-500 leading-relaxed px-1";
+      }
+    }
+
     if (optionsSection) {
       if (cfg.enabled && perm === "granted") {
         optionsSection.classList.remove("opacity-50", "pointer-events-none");
@@ -386,6 +607,8 @@
       const cfg = getConfig();
       cfg.enabled = true;
       saveConfig(cfg);
+      // アプリを閉じていても届くように購読を登録する
+      syncPushSubscription(getConfig());
     }
     refreshNotificationModalUI();
   }
@@ -404,12 +627,15 @@
     } else {
       saveConfig({ enabled: false });
     }
+    syncPushSubscription(getConfig());
     refreshNotificationModalUI();
   }
 
   function handleTimeChange(val) {
     if (/^\d{2}:\d{2}$/.test(val)) {
       saveConfig({ time: val });
+      // サーバーの送信時刻も新しい値に合わせる
+      syncPushSubscription(getConfig());
     }
   }
 
@@ -431,12 +657,17 @@
     }
 
     const res = await sendTestNotification();
+    // サーバー送信（アプリを閉じていても届く経路）も試す
+    const pushRes = res.success ? await sendPushTestNotification() : { success: false, reason: "skipped" };
 
     if (btn) btn.disabled = false;
     if (msgEl) {
-      if (res.success) {
+      if (res.success && pushRes.success) {
         msgEl.className = "text-[11px] text-emerald-600 font-bold mt-1";
-        msgEl.textContent = "✓ テスト通知を送信しました！画面端または通知センターをご確認ください。";
+        msgEl.textContent = "✓ 通知を送信しました（アプリ内＋サーバー送信）。数秒以内に届かなければ、端末の通知設定をご確認ください。";
+      } else if (res.success) {
+        msgEl.className = "text-[11px] text-emerald-600 font-bold mt-1";
+        msgEl.textContent = "✓ テスト通知を送信しました（アプリ内）。アプリを閉じている間の通知は未設定です。";
       } else if (res.reason === "permission_denied") {
         msgEl.className = "text-[11px] text-rose-600 font-bold mt-1";
         msgEl.textContent = "✕ 通知が許可されていません。「通知を許可する」ボタンを押してください。";
@@ -488,6 +719,7 @@
 
     if (perm === "granted") {
       saveConfig({ enabled: true });
+      syncPushSubscription(getConfig());
       if (typeof showToast === "function") {
         showToast("🔔 学習リマインダー通知をONにしました！");
       }
@@ -500,6 +732,7 @@
     const res = await requestPermission();
     if (res === "granted") {
       saveConfig({ enabled: true });
+      syncPushSubscription(getConfig());
       if (typeof showToast === "function") {
         showToast("🔔 学習リマインダー通知をONにしました！");
       }
@@ -583,10 +816,16 @@
     showNotification,
     sendTestNotification,
     isTimeToNotify,
+    isReminderDue,
     getStudyContext,
     checkAndTriggerReminder,
     startReminderTimer,
     isNotificationActive,
+    isPushSupported,
+    getPushSubscription,
+    syncPushSubscription,
+    unsubscribePush,
+    sendPushTestNotification,
     dismissNotificationPrompt,
     enableNotificationFromHome,
     renderHomeNotificationBanner,
@@ -619,6 +858,10 @@
     const init = () => {
       startReminderTimer();
       renderHomeNotificationBanner();
+      // ログイン端末では、購読と送信時刻をサーバーに合わせておく
+      if (getConfig().enabled && getPermission() === "granted") {
+        syncPushSubscription(getConfig());
+      }
     };
     if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", init);

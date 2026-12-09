@@ -1,4 +1,4 @@
-const CACHE = "leap-v117";
+const CACHE = "leap-v119";
 const ASSETS = [
   "./",
   "./index.html",
@@ -9,7 +9,7 @@ const ASSETS = [
   "./js/mock-exam.js",
   "./js/roadmap.js",
   "./js/dict-book.js",
-  "./js/notification.js",
+  "./js/notification.js?v=leap-v95",
   "./js/cloud-merge.js",
   "./js/cloud-sync.js?v=leap-v90",
   "./js/quiz-resume.js",
@@ -116,6 +116,50 @@ self.addEventListener("fetch", (e) => {
       }).catch(() => cached);
       return cached || fetchPromise;
     })
+  );
+});
+
+// サーバーからの Web Push（アプリを閉じていても届く）
+self.addEventListener("push", (e) => {
+  let payload = {
+    title: "📖 今日のLEAP単語学習の時間です！",
+    body: "少しずつ継続して、着実にボキャブラリーを増やしましょう。",
+    url: "./",
+    tag: "leap-study-reminder"
+  };
+  try {
+    if (e.data) payload = { ...payload, ...e.data.json() };
+  } catch (err) {
+    try {
+      payload.body = e.data.text();
+    } catch (err2) {}
+  }
+  e.waitUntil(
+    (async () => {
+      const options = {
+        body: payload.body || "",
+        icon: "./icon-192.png",
+        badge: "./icon-192.png",
+        data: { url: payload.url || "./", type: "reminder" },
+        tag: payload.tag || "leap-study-reminder",
+        renotify: true
+      };
+      try {
+        await self.registration.showNotification(payload.title || "LEAP", options);
+      } catch (err) {
+        // 一部のブラウザは renotify などを拒否する。最小構成で再試行する。
+        try {
+          await self.registration.showNotification(payload.title || "LEAP", {
+            body: options.body,
+            icon: options.icon,
+            data: options.data,
+            tag: options.tag
+          });
+        } catch (err2) {
+          console.error("[sw] showNotification failed", err, err2);
+        }
+      }
+    })()
   );
 });
 

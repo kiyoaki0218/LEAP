@@ -8,6 +8,15 @@ window.LEAP_SUPABASE_CONFIG = {
   anonKey: "sb_publishable_ubwPgv7b6RejCSSqRYwamQ_QPSqZ_hp"
 };
 
+/* Web Push（アプリを閉じていても届く通知）の公開設定
+   - publicKey は VAPID の「公開鍵」です。公開してよい値です（秘密鍵は絶対に書かない）。
+   - publicKey が空のとき、Web Push は無効で、これまでどおりアプリを開いている間だけ通知します。
+   - 値を入れたら、Vercel にも同じ鍵を環境変数として設定してください（docs/PUSH_SETUP.md）。 */
+window.LEAP_PUSH_CONFIG = {
+  publicKey: "BMkoigwchJanHQqw20E1TpKf0w0g1go0TETerwEO_W1MiR_F8UqHhqNQ4YQKZMkPvio7g2pTWR049nUvA0nbpOA",
+  sendEndpoint: "/api/push/send"
+};
+
 /* 管理画面の許可リスト（admin_users）への追加手順:
    1. supabase/admin_roles.sql を SQL Editor で実行する（管理者用の RPC が作成される）
    2. admin.html を開き、メール＋パスワード または LINE でログインする

@@ -22,7 +22,7 @@
 - **バックエンドは任意**: 基本は **localStorage** のみでオフライン動作。`supabase_config.js` に URL / anon key を設定すると **Supabase**（Auth / Postgres / RLS）によるクラウド同期・相互フレンド・お知らせ・意見箱が有効になる。未設定なら従来どおりローカルのみで正常動作する（お知らせは非表示、意見箱は文面コピーのみ）。
 - **収録**: 英単語 2,300 語（Part 1〜5）／例文・単語詳細 2,300 語分・例文クイズ 2,000 語分／参考資料 5 章／接辞 32 グループ・132 語根／古文単語 330 語（5 章・全語収録）・古文詳細 330 語分（例文 698 件）。
 - **主な遊び**: 通常4択・例文穴埋め・リスニング4択・スペル入力・和英4択（日本語→英単語）・チャンク穴埋め（コロケーション）・60秒スプリント・サドンデス、到達度テスト（50問・25分・S〜D判定）、**全国一斉模試（日時指定の時間割制・ハイブリッド偏差値・志望校判定）**、デイリーチャレンジ、忘却曲線の苦手復習、学習カレンダー/Part別マスター率の振り返り、コイン/EXP/レベル、称号・フレーム・アバター、実績 118 種（進捗バー・「あと少しで解除」付き）、共有URL（挑戦状）、任意ログインによるクラウド同期・相互フレンドの詳細ステータス閲覧。運営向けに **お知らせ**（ホーム表示）と **意見箱**（匿名可）、管理者用の `admin.html`（模試管理・新規模試作成・過去成績集約・お知らせ CRUD・意見トリアージ）を持つ。
-- **ホスティング**: 静的ホスティング（Vercel 想定。`vercel.json` なし、`.vercel/` は gitignore）。
+- **ホスティング**: 静的ホスティング（Vercel 想定）。Web Push の送信は Vercel の関数 `api/push/send.js`。1 分ごとの呼び出しは外部の cron-job.org が行う（Vercel の cron は Hobby プランで 1 日 1 回までなので使わない）。`.vercel/` は gitignore。
 - **主要ファイル**: `index.html`（アプリ本体）、`js/core.js`（称号・ゾーン・画面遷移の基盤）、`js/mock-exam.js`（全国一斉模試）、`js/cloud-sync.js`（Supabase 認証・クラウド同期・フレンド）、`js/quiz-engine.js`（出題エンジン・到達度テスト・タイマー）、`js/quiz-resume.js`（つづきからの保存データ）、`js/cloud-merge.js`（苦手単語・克服記録のクラウド統合）、`js/content-report.js`（データの誤り報告の本文組み立て）、`js/chunk-quiz.js`（チャンク問題の生成・選択肢）、`js/leaderboard.js`（全国ランキング用の公開集計）、`js/effects.js`（紙吹雪・演出 ON/OFF・コンボ効果音の音程）、`tests/`（`resume` / `cloud-merge` / `effects` などの単体テスト）、`js/ui-stats-dict.js`（辞典・単語詳細・参考資料・実績・ショップ）、`js/classic-mode.js`（初期版UI＝クラシック表示モード）、`assets/css/app.css`（アプリ固有 CSS）、`admin.html` ＋ `js/admin.js`（管理者ダッシュボード）、`supabase_config.js`（Supabase 公開設定の共有）、`words_data.js`、`examples_data.js`、`chunks_data.js`（頻出コラムから生成したチャンク）、`reference_data.js`、`affix_data.js`、`mock_schools_data.js`（模試の志望校マスタ）、`difficulty_data.js`（Part別の難易度）、`updates_data.js`（アプリ内の更新履歴）、`kobun/kobun_words_data.js`、`kobun/kobun_details_data.js`、`sw.js`、`manifest.json`、`supabase/schema.sql`（DB/RLS・模試集計RPC・意見箱RPC）、`supabase/migration_leaderboard.sql`（全国ランキングRPC `get_leaderboard`）、`supabase/admin_roles.sql`（管理者の一覧・付与・解除RPC）、`supabase/migration_mock_public.sql`（模試の公開スケジュールRPC）、`LEAP単語データ/`・`古文単語データ/`（元データ）、`patches/`（データ生成・一括改修スクリプト）。
 
 ---
@@ -665,7 +665,14 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 
 ### 10.1 学習リマインダー通知（Web Notification）
 
-ブラウザ標準の Web Notification API および Service Worker（`sw.js`）の `showNotification` / `notificationclick` を利用したプッシュ・ローカル通知機能（`js/notification.js`）。
+ブラウザ標準の Web Notification API と Service Worker（`sw.js`）による学習リマインダー通知（`js/notification.js`）。**2つの経路**がある。
+
+1. **アプリ内通知（従来）**: アプリを開いている間、1分ごとのタイマーで `showNotification` を呼ぶ（設定時刻から 3 時間の猶予、同日は `LEAP_NOTIF_LAST_DATE` で 1 回）。
+2. **Web Push（アプリを閉じていても届く）**: Service Worker の購読（`pushManager.subscribe`）を Supabase の `leap_push_subscriptions` に保存し、Vercel の関数 `api/push/send.js` が 1 分ごとに送る。設定時刻から 10 分の猶予、同じ日は `last_sent_on` で 1 回。404/410 の購読は自動で無効化。
+
+- **Web Push の設定**: `supabase_config.js` の `window.LEAP_PUSH_CONFIG.publicKey` に VAPID 公開鍵が入っている（空ならアプリ内通知のみ）。関数の環境変数は `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `SUPABASE_SERVICE_ROLE_KEY` / `VAPID_SUBJECT` / `CRON_SECRET`（Vercel に設定済み）。公開鍵と秘密鍵は同じ組で使う。鍵を作り直すと既存の購読は無効になる。手順は `docs/PUSH_SETUP.md`。
+- **サーバー送信のテスト**: 設定モーダルの「📢 テスト通知を送信」はアプリ内通知と `POST /api/push/send`（本文 `{"endpoint":"..."}`）の両方を試す。
+- **通知モーダルの状態表示**: `#notif-push-status` に Web Push の有効・未設定を表示する。
 
 - **機能**:
   - **ホーム画面の許可案内バナー**: 通知が OFF（未許可または無効化）のとき、ホーム画面に通知許可案内カード（`#home-notification-banner`）を常設。「🔔 通知をONにする」をタップするとブラウザの権限要求を経て即座に通知が有効化され、バナーは自動で非表示となる。
@@ -1147,6 +1154,8 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-09 | 🔔 **Web Push を追加し、アプリを閉じていても設定時刻に通知が届くようにした**（従来はアプリを開いている間だけ）。① **クライアント**（`js/notification.js`）: `isPushSupported` / `getPushSubscription` / `syncPushSubscription` / `unsubscribePush` / `sendPushTestNotification` を追加。通知をONにしたとき・時刻を変えたとき・OFFにしたときに購読を Supabase の `leap_push_subscriptions` へ upsert（`on_conflict=endpoint`、anon キーの REST）／無効化する。`supabase_config.js` に `window.LEAP_PUSH_CONFIG`（`publicKey`・`sendEndpoint`）を追加し、公開鍵が空なら従来どおりアプリ内通知のみで動く。② **Service Worker**（`sw.js`）: `push` イベントで `showNotification`（失敗時は最小構成で再試行）。③ **送信**（新規 `api/push/send.js`＋`package.json`＋`vercel.json`）: Vercel の関数が 1 分ごとに動き、タイムゾーン別の時刻判定（設定時刻〜10分の猶予）、`urgency: high` と `TTL 6h`、同日 1 回（`last_sent_on`）、404/410 の自動無効化、`GET` は一括送信・`POST` はテスト送信。④ **DB**（新規 `supabase/migration_push_subscriptions.sql`）: `leap_push_subscriptions`（RLS は anon の insert/update/delete のみ許可、SELECT なし）。⑤ 手順書 `docs/PUSH_SETUP.md` を追加。`tests/notification.test.js` に非対応環境のテストを追加（9件）。`APP_VER=leap-v95-web-push` / `CACHE=leap-v119`。|
+| 2026-12-09 | ⏰ **学習リマインダーの判定を「分の完全一致」から「猶予付き」に修正**（`js/notification.js`）。1分ごとのタイマーは遅延で分をまたぐことがあり、設定時刻ちょうどのチェックを外すとその日は通知されなかった。`isReminderDue(time, now, graceMinutes)` を追加し、設定時刻から 0〜180 分の間なら送る（同日 1 回は従来どおり）。`isTimeToNotify` は猶予 0 の別名として残した。タブが再表示されたとき（`visibilitychange`）にもチェックする。`tests/notification.test.js` に猶予のテストを追加。`APP_VER=leap-v94-reminder-window` / `CACHE=leap-v118`。|
 | 2026-12-09 | 🌏 **全国ランキングの名前二重表示と「正解数」欄にEXPが出る不具合を修正**。① 名前: 表示名を決めていないユーザーは `profiles.display_name` に「前称号＋後称号」が入る（`cloudDisplayName()`）。`renderGlobalRanking()` が `prefix + display_name + suffix` を連結していたため、名前が2倍になっていた（例: 京都の京都の京大志望京大志望）。純粋関数 `LeapLeaderboard.displayNameOf(row)` を追加し、`display_name` が称号だけ（`prefix+suffix` / `prefix` / `suffix`）ならそのまま、それ以外は `prefix+表示名+suffix` を返す。`tests/leaderboard.test.js` にテストを追加。② 正解数: リポジトリの `supabase/migration_leaderboard.sql` には `weekCorrect` / `monthCorrect` / `correct` の分岐があるが、**本番DBの `get_leaderboard()` は古い版のままで、`p_metric='correct'` が ELSE に落ちて累計EXPを返していた**（正解数のタブに大きなEXPが並ぶ）。同ファイルを SQL Editor で再実行して関数を更新する必要がある（コード変更なしで直る）。`APP_VER=leap-v93-ranking-fix` / `CACHE=leap-v117`。|
 | 2026-12-06 | 🔗 **ホームに StudySync への常設リンクと管理画面への相互リンクを追加**。ホームのメニュー下部（アップデート情報の直下）に「⏱ StudySync（集中タイマー）を開く ↗」リンク（README §3-4 の snippet）を追加。管理画面（`admin.html`）のヘッダーに StudySync の意見箱・お知らせ管理画面へのリンクを追加した。`APP_VER=leap-v92-studysync-link` / `CACHE=leap-v116`。|
 | 2026-12-06 | ⏱ **ホーム画面に姉妹アプリ「StudySync」の案内カードを追加**。通知許可バナー（`#home-notification-banner`）の直後・PWA バナーの前に `#home-studysync-banner` を追加した（初期は `hidden`）。見出し・本文・補足・主ボタン（`<a href="https://studysync-iota-ten.vercel.app/timer" target="_blank" rel="noopener">`）・副ボタン「あとで」を持ち、ログイン状態に関係なく表示する。表示制御は `index.html` の `renderHomeStudySyncBanner()` / `dismissHomeStudySyncBanner()`（`renderHomeResumeBanner()` の隣、ホーム描画時に通知バナーと並べて呼ぶ）。閉じた案内バージョン（定数 `STUDYSYNC_BANNER_VERSION = "2026-12"`）を `LEAP_STUDYSYNC_BANNER_V1` に try/catch 付きで保存し、一致する間だけ隠す（バージョンを上げれば再表示）。見た目は通知バナーと同じ `rounded-2xl` カードで淡い sky→indigo のグラデーション＋`dark:` クラス、ボタンは `flex-wrap` で折り返し対応。外部サイトのため SW のキャッシュ対象外（`ASSETS` 追加なし）。`updates_data.js` に利用者向け告知（v84）を追加。`APP_VER=leap-v91-studysync-banner` / `CACHE=leap-v115`。|
