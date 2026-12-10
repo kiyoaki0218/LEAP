@@ -46,7 +46,7 @@
 | Advanced → Headers | `Authorization` に `Bearer <CRON_SECRET の値>`（Bearer の後ろは半角スペース 1 つ） |
 
 `CRON_SECRET` の値は Vercel の **Settings → Environment Variables → CRON_SECRET** で
-「Edit」を押すと入れ直せます（今の値は画面に出ません）。StudySync と同じ値を使うと楽です。
+「Edit」を押すと入れ直せます（今の値は画面に出ません）。
 
 **cron-job.org の TEST RUN で応答本文を見て切り分けます。**
 

@@ -79,7 +79,7 @@
 
 ### キャッシュ更新の仕組み
 
-- `index.html` 冒頭の `APP_VER`（現在 `leap-v92-studysync-link`）が `localStorage.LEAP_APP_CACHE_VER` と違えば、全 Cache を削除。
+- `index.html` 冒頭の `APP_VER`（現在 `leap-v96-disclaimer`）が `localStorage.LEAP_APP_CACHE_VER` と違えば、全 Cache を削除。
 - `sw.js` は `install` で `skipWaiting()`、`activate` で旧キャッシュ削除＋`clients.claim()`。
 - 新しい Service Worker が `installed` になったときは**勝手にリロードせず**、画面下に「✨ 新しいバージョンがあります / 更新する」バナー（`#app-update-banner`、`showAppUpdateBanner` / `applyAppUpdate`）を出す。
 - 取得は Network-First（HTML は常に最新、オフライン時のみキャッシュ）。
@@ -91,7 +91,7 @@
 
 | id | 画面 | 役割 |
 |---|---|---|
-| `screen-home` | ホーム | ゾーン切替、お知らせ（模試のお知らせは模試ページへの直リンク付き）、次回模試バナー（開催中は残り時間）、姉妹アプリ StudySync の案内バナー（`#home-studysync-banner`、通知許可バナーの直後・PWA バナーの前。「あとで」で閉じると `LEAP_STUDYSYNC_BANNER_V1` に案内バージョン `2026-12` を保存し、一致する間は非表示）、はじめてガイド（学習履歴ゼロの人だけ）、クイズ／デイリーの主導線、**プレイヤーカード＋今日の目標リング**（`DAILY_GOAL_COUNT`=20問／日、`dailyLog` で進捗、達成でトースト。1枚に統合）、連続学習、苦手バナー、**常時表示の準メニュー**（3列のコンパクトタイル＝テスト［到達度テスト／全国模試］・学習記録・語源ラッシュ・コレクション［ショップ／実績］・フレンド、3列のツール＝辞典・ご意見・設定、その下にアップデート情報）、つづきからバナー（`LEAP_QUIZ_RESUME_V1`）、前回の到達度テストカード（`examHistory`）、**要約＋展開のカード**（今日のクエスト＝デイリー3件・ウィークリー3件・全達成で紙吹雪、志望校ロードマップ。既定は閉じ、開閉状態は `LEAP_HOME_LAYOUT_V1`）、最近の学習履歴 |
+| `screen-home` | ホーム | ゾーン切替、お知らせ（模試のお知らせは模試ページへの直リンク付き）、次回模試バナー（開催中は残り時間）、はじめてガイド（学習履歴ゼロの人だけ）、クイズ／デイリーの主導線、**プレイヤーカード＋今日の目標リング**（`DAILY_GOAL_COUNT`=20問／日、`dailyLog` で進捗、達成でトースト。1枚に統合）、連続学習、苦手バナー、**常時表示の準メニュー**（3列のコンパクトタイル＝テスト［到達度テスト／全国模試］・学習記録・語源ラッシュ・コレクション［ショップ／実績］・フレンド、3列のツール＝辞典・ご意見・設定、その下にアップデート情報）、つづきからバナー（`LEAP_QUIZ_RESUME_V1`）、前回の到達度テストカード（`examHistory`）、**要約＋展開のカード**（今日のクエスト＝デイリー3件・ウィークリー3件・全達成で紙吹雪、志望校ロードマップ。既定は閉じ、開閉状態は `LEAP_HOME_LAYOUT_V1`）、最近の学習履歴 |
 | `screen-select` | 出題範囲＆設定 | スタイル／ゲームモード／Part・カスタム範囲／出題数／学習状況フィルタ |
 | `screen-quiz` | クイズ | 問題カード、4択、タイマー、コンボ、次へ |
 | `screen-result` | 結果 | スコア、正答率、間違い一覧、共有・画像保存・再挑戦 |
@@ -714,7 +714,6 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 | `LEAP_DICT_FILTER_OPEN_V1` | 辞典フィルタパネルの開閉 |
 | `LEAP_AFFIX_TYPE_V1` | 語源ラッシュの接頭辞/接尾辞 |
 | `LEAP_PWA_BANNER_DISMISSED_V1` | PWA バナーを閉じたか |
-| `LEAP_STUDYSYNC_BANNER_V1` | ホームの StudySync 案内バナーを閉じたときの案内バージョン（例 `2026-12`。保存値と一致する間は非表示、バージョンを上げると再表示） |
 | `LEAP_APP_CACHE_VER` | アプリのキャッシュバージョン（`APP_VER` と比較） |
 | `LEAP_CLOUD_META_V1` | 直近にクラウドへ保存した `client_updated_at`（初回ログイン時の競合判定用） |
 | `LEAP_CLOUD_SHARE_DETAILS_V1` | 詳細ログ公開フラグ（`"1"` = 公開 / `"0"` = 集計とバッジのみ） |
@@ -1154,6 +1153,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-10 | 🚫 **StudySync への導線を全撤去し、ホームに免責事項・プライバシーポリシーを追加**。① `index.html` から StudySync の案内バナー（`#home-studysync-banner`）・常設リンク・`renderHomeStudySyncBanner()` / `dismissHomeStudySyncBanner()` と描画呼び出しを削除。② `admin.html` のヘッダーから StudySync の意見箱・お知らせ管理へのリンクを削除。③ ホーム下部（最近の学習履歴の直後）に `#home-disclaimer` を追加（免責事項・プライバシーポリシーを `<details>` で表示、`dark:` 対応）。`updates_data.js` に利用者向け告知（v88）を追加。`APP_VER=leap-v96-disclaimer` / `CACHE=leap-v120`。|
 | 2026-12-09 | 🔔 **Web Push を追加し、アプリを閉じていても設定時刻に通知が届くようにした**（従来はアプリを開いている間だけ）。① **クライアント**（`js/notification.js`）: `isPushSupported` / `getPushSubscription` / `syncPushSubscription` / `unsubscribePush` / `sendPushTestNotification` を追加。通知をONにしたとき・時刻を変えたとき・OFFにしたときに購読を Supabase の `leap_push_subscriptions` へ upsert（`on_conflict=endpoint`、anon キーの REST）／無効化する。`supabase_config.js` に `window.LEAP_PUSH_CONFIG`（`publicKey`・`sendEndpoint`）を追加し、公開鍵が空なら従来どおりアプリ内通知のみで動く。② **Service Worker**（`sw.js`）: `push` イベントで `showNotification`（失敗時は最小構成で再試行）。③ **送信**（新規 `api/push/send.js`＋`package.json`＋`vercel.json`）: Vercel の関数が 1 分ごとに動き、タイムゾーン別の時刻判定（設定時刻〜10分の猶予）、`urgency: high` と `TTL 6h`、同日 1 回（`last_sent_on`）、404/410 の自動無効化、`GET` は一括送信・`POST` はテスト送信。④ **DB**（新規 `supabase/migration_push_subscriptions.sql`）: `leap_push_subscriptions`（RLS は anon の insert/update/delete のみ許可、SELECT なし）。⑤ 手順書 `docs/PUSH_SETUP.md` を追加。`tests/notification.test.js` に非対応環境のテストを追加（9件）。`APP_VER=leap-v95-web-push` / `CACHE=leap-v119`。|
 | 2026-12-09 | ⏰ **学習リマインダーの判定を「分の完全一致」から「猶予付き」に修正**（`js/notification.js`）。1分ごとのタイマーは遅延で分をまたぐことがあり、設定時刻ちょうどのチェックを外すとその日は通知されなかった。`isReminderDue(time, now, graceMinutes)` を追加し、設定時刻から 0〜180 分の間なら送る（同日 1 回は従来どおり）。`isTimeToNotify` は猶予 0 の別名として残した。タブが再表示されたとき（`visibilitychange`）にもチェックする。`tests/notification.test.js` に猶予のテストを追加。`APP_VER=leap-v94-reminder-window` / `CACHE=leap-v118`。|
 | 2026-12-09 | 🌏 **全国ランキングの名前二重表示と「正解数」欄にEXPが出る不具合を修正**。① 名前: 表示名を決めていないユーザーは `profiles.display_name` に「前称号＋後称号」が入る（`cloudDisplayName()`）。`renderGlobalRanking()` が `prefix + display_name + suffix` を連結していたため、名前が2倍になっていた（例: 京都の京都の京大志望京大志望）。純粋関数 `LeapLeaderboard.displayNameOf(row)` を追加し、`display_name` が称号だけ（`prefix+suffix` / `prefix` / `suffix`）ならそのまま、それ以外は `prefix+表示名+suffix` を返す。`tests/leaderboard.test.js` にテストを追加。② 正解数: リポジトリの `supabase/migration_leaderboard.sql` には `weekCorrect` / `monthCorrect` / `correct` の分岐があるが、**本番DBの `get_leaderboard()` は古い版のままで、`p_metric='correct'` が ELSE に落ちて累計EXPを返していた**（正解数のタブに大きなEXPが並ぶ）。同ファイルを SQL Editor で再実行して関数を更新する必要がある（コード変更なしで直る）。`APP_VER=leap-v93-ranking-fix` / `CACHE=leap-v117`。|

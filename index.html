@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v95-web-push";
+      const APP_VER = "leap-v96-disclaimer";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -351,30 +351,6 @@
         </div>
       </div>
 
-      <!-- 姉妹アプリ StudySync の案内バナー（「あとで」で閉じると LEAP_STUDYSYNC_BANNER_V1 に案内バージョンを保存） -->
-      <div id="home-studysync-banner" class="hidden bg-gradient-to-r from-sky-50 to-indigo-50 border border-sky-200 rounded-2xl p-4 shadow-sm dark:from-slate-800 dark:to-slate-800 dark:border-slate-700">
-        <div class="flex items-start gap-3">
-          <div class="w-10 h-10 rounded-xl bg-sky-500/10 text-sky-600 dark:bg-sky-500/20 dark:text-sky-300 flex items-center justify-center text-xl shrink-0">⏱</div>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-start justify-between gap-2">
-              <p class="text-sm font-bold text-slate-800 dark:text-slate-100">⏱ StudySync で勉強時間を記録しよう</p>
-              <button type="button" onclick="dismissHomeStudySyncBanner()" aria-label="案内を閉じる" title="閉じる" class="shrink-0 text-slate-400 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-200 p-1 text-sm font-bold leading-none cursor-pointer">✕</button>
-            </div>
-            <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">LEAP と同じアカウントで使える、集中タイマー＆学習記録アプリです。タイマーを押すだけで勉強時間が残り、今日の頑張りを友だちと共有できます。</p>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">ログインは LEAP のメールアドレスとパスワードをそのまま使えます。</p>
-            <div class="mt-2.5 flex flex-wrap items-center gap-2">
-              <a href="https://studysync-iota-ten.vercel.app/timer" target="_blank" rel="noopener" class="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-700 active:scale-[0.98] text-white text-xs font-bold rounded-xl shadow-sm transition inline-flex items-center gap-1.5">
-                <span>⏱</span>
-                <span>StudySync をひらく</span>
-              </a>
-              <button type="button" onclick="dismissHomeStudySyncBanner()" class="px-2.5 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 dark:bg-slate-700 dark:hover:bg-slate-600 dark:border-slate-600 dark:text-slate-200 text-[11px] font-bold rounded-xl transition cursor-pointer">
-                あとで
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
       <!-- PWA インストール案内バナー -->
       <div id="pwa-install-banner" class="hidden bg-slate-900 text-white rounded-2xl p-4 shadow-sm">
         <div class="flex items-start gap-3">
@@ -431,10 +407,6 @@
         <span id="updates-home-badge" class="hidden text-[9px] font-extrabold bg-rose-500 text-white px-1.5 py-0.5 rounded-full">NEW</span>
       </button>
 
-      <a href="https://studysync-iota-ten.vercel.app/timer" target="_blank" rel="noopener noreferrer" class="w-full py-2 hover:bg-slate-100/70 rounded-xl text-[10px] font-bold text-emerald-600 transition cursor-pointer flex items-center justify-center gap-1.5">
-        <span>⏱ StudySync（集中タイマー）を開く ↗</span>
-      </a>
-
       </div>
 
       <!-- 学習履歴（最近5回） -->
@@ -444,6 +416,36 @@
           <span id="score-history-arrow" class="text-slate-400 text-sm">▼</span>
         </button>
         <div id="score-history-list" class="hidden px-4 pb-4 space-y-2"></div>
+      </div>
+
+      <!-- 免責事項・プライバシーポリシー（ホーム下部に常時表示） -->
+      <div id="home-disclaimer" class="bg-slate-50 border border-slate-200 rounded-2xl p-4 shadow-sm dark:bg-slate-800 dark:border-slate-700">
+        <p class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5"><span>📄</span> 免責事項・プライバシーポリシー</p>
+
+        <details class="mt-2" open>
+          <summary class="text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">免責事項</summary>
+          <ul class="mt-1.5 space-y-1 text-[10px] leading-relaxed text-slate-600 dark:text-slate-300 list-disc pl-4">
+            <li>本アプリは個人が運営する学習用の非公式ツールです。英単語・古文単語などのデータは、学習を目的として作成・入力したものです。著作権の侵害や営利目的の転載を意図したものではありません。</li>
+            <li>「LEAP」などの名称・教材・問題文の権利は、それぞれの著作者・出版社・権利者に帰属します。本アプリは各社・各団体と関係のない非公式のものです。</li>
+            <li>データには入力ミスや誤りが含まれる場合があります。内容の正確性・完全性・最新性は保証しません。学習の最終的な確認は、お持ちの教材や資料で行ってください。</li>
+            <li>本アプリの利用や、利用できなかったことによって生じた損害について、運営者は責任を負いません。</li>
+            <li>権利者の方で掲載の停止・修正を希望される場合は、アプリ内の「📮 ご意見」からご連絡ください。確認のうえ速やかに対応します。</li>
+          </ul>
+        </details>
+
+        <details class="mt-2">
+          <summary class="text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">プライバシーポリシー</summary>
+          <ul class="mt-1.5 space-y-1 text-[10px] leading-relaxed text-slate-600 dark:text-slate-300 list-disc pl-4">
+            <li>学習の記録・設定は、基本的にこの端末のブラウザ内（localStorage）に保存されます。運営者のサーバーには送信しません。</li>
+            <li>アカウント連携（ログイン）を使った場合に限り、学習記録・表示名・フレンド情報をクラウド（Supabase）に保存します。連携は任意で、使わなくてもアプリは動きます。</li>
+            <li>ご意見・データの誤り報告を送った場合、その本文と送信日時を運営者が確認します。個人を特定する目的では使いません。</li>
+            <li>通知を使う場合、ブラウザの通知許可と、通知の送信に必要な購読情報を使います。通知は設定からいつでもOFFにできます。</li>
+            <li>広告・アクセス解析・第三者への個人情報の販売は行いません。</li>
+            <li>保存データは、ブラウザのデータ削除やアプリ内の設定から消せます。アカウントの削除を希望する場合は「📮 ご意見」からご連絡ください。</li>
+          </ul>
+        </details>
+
+        <p class="mt-2 text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">本方針は必要に応じて更新します。重要な変更は「📣 アップデート情報」でお知らせします。</p>
       </div>
 
     </section>
@@ -2956,24 +2958,6 @@
       if (t) t.textContent = `${st.label || "クイズ"} ・ ${next} / ${total} 問目から${when ? `（${when} 保存）` : ""}`;
     }
 
-    // ===== 姉妹アプリ StudySync の案内バナー =====
-    // 閉じた案内バージョンを保存し、同じバージョンの間だけ隠す（バージョンを上げれば再表示）
-    const STUDYSYNC_BANNER_KEY = "LEAP_STUDYSYNC_BANNER_V1";
-    const STUDYSYNC_BANNER_VERSION = "2026-12";
-    function renderHomeStudySyncBanner() {
-      const el = document.getElementById("home-studysync-banner");
-      if (!el) return;
-      let dismissed = null;
-      try { dismissed = localStorage.getItem(STUDYSYNC_BANNER_KEY); } catch (e) {}
-      if (dismissed === STUDYSYNC_BANNER_VERSION) { el.classList.add("hidden"); return; }
-      el.classList.remove("hidden");
-    }
-    function dismissHomeStudySyncBanner() {
-      try { localStorage.setItem(STUDYSYNC_BANNER_KEY, STUDYSYNC_BANNER_VERSION); } catch (e) {}
-      const el = document.getElementById("home-studysync-banner");
-      if (el) el.classList.add("hidden");
-    }
-
     // ===== アプリ更新通知 =====
     function showAppUpdateBanner() {
       const el = document.getElementById("app-update-banner");
@@ -3079,7 +3063,6 @@
       renderHomeExamCard();
       renderHomeResumeBanner();
       if (typeof renderHomeNotificationBanner === "function") renderHomeNotificationBanner();
-      if (typeof renderHomeStudySyncBanner === "function") renderHomeStudySyncBanner();
       syncFeedbackToggleUi();
 
       // デイリーチャレンジボタンの状態更新
