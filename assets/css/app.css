@@ -583,6 +583,17 @@ html[data-theme="dark"] .menu-tile--row { color: #dbe4ef; }
 .db-report:hover { color: #e11d48; border-color: #fecdd3; background: #fff1f2; }
 html.dark .db-report { background: rgba(30, 41, 59, 0.85); border-color: #334155; }
 html.dark .db-report:hover { color: #fda4af; border-color: #881337; background: #4c0519; }
+/* 本誌ビューの各単語カードにある「発音を聞く」ボタン（見出し語の隣） */
+.db-speak {
+  display: inline-flex; vertical-align: middle; margin-left: 0.35rem;
+  width: 1.5rem; height: 1.5rem; align-items: center; justify-content: center;
+  border-radius: 9999px; border: 1px solid #e2e8f0; background: rgba(255, 255, 255, 0.9);
+  color: #64748b; font-size: 0.7rem; line-height: 1; cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.db-speak:hover { color: #0284c7; border-color: #bae6fd; background: #f0f9ff; }
+html.dark .db-speak { background: rgba(30, 41, 59, 0.85); border-color: #334155; }
+html.dark .db-speak:hover { color: #38bdf8; border-color: #075985; background: #082f49; }
 html.leap-motion-off .dict-book-spread.flip-next .dict-book-page,
 html.leap-motion-off .dict-book-spread.flip-prev .dict-book-page { animation: none; }
 @media (prefers-reduced-motion: reduce) {

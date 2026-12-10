@@ -105,7 +105,9 @@
         '<div class="db-entry-cols">' +
           '<div class="db-col-left">' +
             '<span class="db-numbox">' + num + '</span>' +
-            '<h3 class="db-word">' + esc(w.word) + '</h3>' +
+            '<h3 class="db-word">' + esc(w.word) +
+              '<button type="button" class="db-speak" data-speak-word="' + w.id + '" title="発音を聞く" aria-label="' + esc(w.word) + ' の発音を聞く">🔊</button>' +
+            '</h3>' +
             (ipa ? ('<p class="db-ipa">[' + esc(ipa) + ']</p>') : "") +
             '<p class="db-pos">' + esc(posJa(w, d)) + '</p>' +
           '</div>' +
@@ -185,6 +187,13 @@
     document.body.appendChild(el);
     // 各単語カードの🚩（データの誤り報告）。ページめくりに巻き込まない
     el.addEventListener("click", (ev) => {
+      // 各単語カードの 🔊（発音を聞く）
+      const speakBtn = (ev.target && ev.target.closest) ? ev.target.closest(".db-speak") : null;
+      if (speakBtn) {
+        ev.stopPropagation();
+        root.dictBookSpeak(Number(speakBtn.getAttribute("data-speak-word")));
+        return;
+      }
       const btn = (ev.target && ev.target.closest) ? ev.target.closest(".db-report") : null;
       if (!btn) return;
       ev.stopPropagation();
@@ -278,6 +287,18 @@
       }, FLIP_MS);
     }
   }
+
+  // 各単語カードの 🔊。読み上げ本体は index.html の speakEnglish（全画面共通）を使う。
+  root.dictBookSpeak = function (id) {
+    const words = list.length ? list : allWords();
+    const w = words.find((x) => x.id === Number(id));
+    if (!w || !w.word) return;
+    if (typeof root.speakEnglish === "function") {
+      root.speakEnglish(w.word, { lang: "en-US", rate: 0.9 });
+      return;
+    }
+    if (typeof root.showToast === "function") root.showToast("この端末は読み上げに対応していません");
+  };
 
   root.dictBookStep = function (dir) {
     const total = totalPages();

@@ -24,6 +24,11 @@
     const CLOUD_NAME_KEY = "LEAP_CLOUD_DISPLAY_NAME_V1";
     const CLOUD_INVITE_KEY = "LEAP_PENDING_INVITE_V1";
     const FRIEND_CODE_RE = /^LEAP-[A-Z0-9]{4}$/;
+    // Disk IO を減らすための間引き
+    //   書き込み: 内容が変わっていなければ送らない。自動同期は最短 20 秒あける。
+    //   読み取り: フレンド一覧（大きい user_data）は 60 秒間は読み直さない。
+    const CLOUD_PUSH_MIN_INTERVAL_MS = 20000;
+    const CLOUD_SOCIAL_CACHE_MS = 60000;
 
     let supabaseClient = null;
     const SUPABASE_READY = !!(SUPABASE_CONFIG.url && SUPABASE_CONFIG.anonKey
@@ -66,12 +71,23 @@
       profileMap: {},
       activeFriendId: null,
       bootstrapFor: null,
-      pendingInvite: ""
+      pendingInvite: "",
+      lastPushAt: 0,
+      pushedFingerprint: "",
+      socialLoadedAt: 0
     };
     let cloudConflictResolver = null;
     let cloudPushTimer = null;
 
     function cloudNum(v) { return (typeof v === "number" && isFinite(v)) ? v : 0; }
+    // 送る内容の指紋。前回の書き込みと同じならネットワークを使わない。
+    function cloudPushFingerprint(input) {
+      let text = "";
+      try { text = JSON.stringify(input); } catch (e) { text = String(Date.now()); }
+      let h = 5381;
+      for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+      return text.length + ":" + h;
+    }
     // escapeHtml は js/core.js に集約（重複を解消）
     function getLocalDisplayName() { try { return (localStorage.getItem(CLOUD_NAME_KEY) || "").trim(); } catch (e) { return ""; } }
     function cloudDisplayName() {
@@ -471,10 +487,24 @@
       if (cloudState.syncing) { cloudState.pendingPush = true; return false; }
       cloudState.syncing = true;
       cloudState.lastSyncedAt = "";
+      cloudState.lastPushAt = Date.now();
       renderCloudAccount();
       const uid = cloudState.user.id;
       const clientUpdatedAt = new Date().toISOString();
       try {
+        // 前回書いた内容と同じなら、読み取りも書き込みもしない（Disk IO を減らす）。
+        // 手動同期だけは押された合図として必ず書き込む。
+        const before = cloudPushFingerprint({
+          data: userData,
+          achievements: unlockedAchievements,
+          share: cloudState.shareDetailedLogs,
+          name: cloudDisplayName(),
+          code: (cloudState.profile && cloudState.profile.friend_code) || ""
+        });
+        if (reason !== "manual" && cloudState.pushedFingerprint === before) {
+          cloudState.lastSyncedAt = new Date().toISOString();
+          return true;
+        }
         // 別端末で進めた復習を上書きしない（クラウドが新しければ先に統合する）
         await mergeNewerCloudIntoLocal(uid);
         const quick = buildCloudQuickStats(userData, unlockedAchievements);
@@ -503,6 +533,13 @@
         if (progressError) throw progressError;
 
         writeCloudMeta(uid, clientUpdatedAt);
+        cloudState.pushedFingerprint = cloudPushFingerprint({
+          data: userData,
+          achievements: unlockedAchievements,
+          share: cloudState.shareDetailedLogs,
+          name: cloudDisplayName(),
+          code: code
+        });
         cloudState.lastSyncedAt = clientUpdatedAt;
         if (cloudState.profile) {
           cloudState.profile.friend_code = code;
@@ -530,7 +567,28 @@
     function cloudPushSoon(reason) {
       if (!supabaseClient || !cloudState.user) return;
       clearTimeout(cloudPushTimer);
-      cloudPushTimer = setTimeout(() => cloudPush(reason || "auto"), 600);
+      // 連続する操作はまとめ、前回の書き込みから一定時間は空ける（Disk IO を減らす）
+      const sinceLast = Date.now() - (cloudState.lastPushAt || 0);
+      const wait = Math.max(600, CLOUD_PUSH_MIN_INTERVAL_MS - sinceLast);
+      cloudPushTimer = setTimeout(() => {
+        cloudPushTimer = null;
+        cloudPush(reason || "auto");
+      }, wait);
+    }
+
+    // タブを閉じる・裏に回すときは、待ち時間を無視して1回だけ書く（取りこぼし対策）
+    function flushCloudPush() {
+      if (!cloudPushTimer) return;
+      clearTimeout(cloudPushTimer);
+      cloudPushTimer = null;
+      if (supabaseClient && cloudState.user) cloudPush("hide");
+    }
+    if (typeof window !== "undefined" && window.addEventListener) {
+      window.addEventListener("pagehide", flushCloudPush);
+      window.addEventListener("beforeunload", flushCloudPush);
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "hidden") flushCloudPush();
+      });
     }
 
     // ---- 競合解決 ----
@@ -575,7 +633,7 @@
           applyCloudProgress(row);
         }
         await cloudPush("login");
-        await loadSocialData();
+        await loadSocialData(true);
         cleanAuthCallbackUrl();
         showToast("☁️ ログインしました。学習データを同期します");
         // OAuth リダイレクトを挟むと ?friend= が消えるため、保存しておいた招待を復元する
@@ -637,6 +695,9 @@
       cloudState.progressMap = {};
       cloudState.profileMap = {};
       cloudState.lastSyncedAt = "";
+      cloudState.socialLoadedAt = 0;
+      cloudState.pushedFingerprint = "";
+      cloudState.lastPushAt = 0;
       renderCloudAccount();
       renderSocial();
       showToast("ログアウトしました");
@@ -649,7 +710,7 @@
         return;
       }
       await cloudPush("manual");
-      await loadSocialData();
+      await loadSocialData(true);
       renderCloudAccount();
       renderSocial();
     }
@@ -756,7 +817,7 @@
     function refreshSocial() {
       if (!supabaseClient || !cloudState.user) return;
       if (cloudState.rankingScope === "global") loadGlobalRanking(true);
-      loadSocialData().then(() => { renderCloudAccount(); renderSocial(); showToast("最新の情報に更新しました"); }).catch(() => {
+      loadSocialData(true).then(() => { renderCloudAccount(); renderSocial(); showToast("最新の情報に更新しました"); }).catch(() => {
         showToast("更新できませんでした");
       });
     }
@@ -769,8 +830,12 @@
     }
 
     // ---- フレンド取得 ----
-    async function loadSocialData() {
+    // user_data は大きいので、短いあいだは読み直さない（Disk IO を減らす）。
+    // 承認・解除など、すぐ反映したい操作のあとは loadSocialData(true) で強制取得する。
+    async function loadSocialData(force) {
       if (!supabaseClient || !cloudState.user) return;
+      if (!force && cloudState.socialLoadedAt
+        && (Date.now() - cloudState.socialLoadedAt) < CLOUD_SOCIAL_CACHE_MS) return;
       const uid = cloudState.user.id;
       const { data: rows, error } = await supabaseClient.from("friendships").select("*");
       if (error) throw error;
@@ -806,6 +871,7 @@
       cloudState.friends = accepted.map(r => make(r, r.requester_id === uid ? r.addressee_id : r.requester_id));
       cloudState.incoming = incoming.map(r => make(r, r.requester_id));
       cloudState.outgoing = outgoing.map(r => make(r, r.addressee_id));
+      cloudState.socialLoadedAt = Date.now();
     }
 
     // ---- 表示 ----
@@ -1489,7 +1555,7 @@
         if (error) throw error;
         if (input) input.value = "";
         showToast(`📨 ${friendTitle(found)} さんにフレンド申請を送りました`);
-        await loadSocialData();
+        await loadSocialData(true);
         renderSocial();
       } catch (e) {
         console.warn("[cloud] sendFriendRequest", e);
@@ -1511,7 +1577,7 @@
           if (error) throw error;
           showToast("申請を削除しました");
         }
-        await loadSocialData();
+        await loadSocialData(true);
         renderCloudAccount();
         renderSocial();
       } catch (e) {
@@ -1527,7 +1593,7 @@
         const { error } = await supabaseClient.from("friendships").delete().eq("id", id);
         if (error) throw error;
         showToast("申請を取り消しました");
-        await loadSocialData();
+        await loadSocialData(true);
         renderSocial();
       } catch (e) {
         showAlert({ title: "取り消せませんでした", message: "時間をおいて再度お試しください。", icon: "☁️" });
@@ -1544,7 +1610,7 @@
         if (error) throw error;
         closeFriendDetail();
         showToast("フレンドを解除しました");
-        await loadSocialData();
+        await loadSocialData(true);
         renderSocial();
       } catch (e) {
         showAlert({ title: "解除できませんでした", message: "時間をおいて再度お試しください。", icon: "☁️" });
