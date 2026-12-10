@@ -281,7 +281,7 @@ const MOCK_TIER_LABELS = { 1: "最難関", 2: "難関", 3: "中堅", 4: "チャ�
 - **Part から選択**: Part を複数選択（`selectedRange.partIds`）。全選択／全解除あり。
 - **カスタム範囲**: 開始 ID・終了 ID を直接入力（`getCustomRangeSelection()`）。ゾーンごとに保存キーが別。
 - 出題数: 10 / 20 / 50 / 100 / 全問 / 自由入力（1〜1000）。
-- 学習状況フィルタ（複数選択・OR）: `すべて` / `未学習` / `苦手` / `学習中` / `定着` / `マスター`。各チップには現在の範囲での該当語数を表示する（`updateQuizStatusCounts`）。
+- 学習状況フィルタ（複数選択・OR）: `すべて` / `未学習` / `苦手` / `学習中` / `定着` / `マスター`。各チップには現在の範囲での該当語数を表示する（`updateQuizStatusCounts`）。**設定は出題スタイルごとに別々**に持ち、`getQuizStatusFilters()` が今のスタイル（`leap:|kobun:` ＋ `effectiveQuizStyle()`）の配列を返す。保存は `LEAP_QUIZ_STATUS_FILTER_V3`（`{"leap:normal":["weak"], ...}`）。見出しの `#quiz-status-scope` に「通常4択 の設定」のように対象スタイルを出す。
 - 例文・文脈テストでも同じ `wordStats` を更新するため、学習状況は通常4択と共通。例文モードでは「例文のある語」に絞ったうえで学習状況フィルタを適用し、ヒントに `該当 n 語 / 例文あり m 語` を表示する。
 
 学習状況の判定（`getWordStatus`）:
@@ -709,7 +709,8 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 | `LEAP_DAILY_GOAL_SEEN_V1` | 今日の目標達成トーストを出した日（`YYYY-MM-DD`） |
 | `LEAP_QUEST_ALL_DONE_V1` | 今日のクエストを全達成して紙吹雪を出した日（`YYYY-MM-DD`） |
 | `LEAP_GAME_MODE_V1` | `"normal"` / `"sprint"` / `"sudden"` |
-| `LEAP_QUIZ_STATUS_FILTER_V2` | 学習状況フィルタ（配列。V1 は旧形式） |
+| `LEAP_QUIZ_STATUS_FILTER_V3` | 出題スタイルごとの学習状況フィルタ（オブジェクト。キーは `leap:normal` / `leap:context` / `kobun:normal` など、値は状態名の配列） |
+| `LEAP_QUIZ_STATUS_FILTER_V2` / `_V1` | 旧形式（全スタイル共通の配列／単一値）。V3 が無いときだけ読み、全スタイルへコピーする |
 | `LEAP_DICTIONARY_FILTER_V1` | 辞典の Part / ID範囲 / 学習状況フィルタ |
 | `LEAP_DICT_FILTER_OPEN_V1` | 辞典フィルタパネルの開閉 |
 | `LEAP_AFFIX_TYPE_V1` | 語源ラッシュの接頭辞/接尾辞 |
@@ -1153,6 +1154,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-10 | 🎯 **学習状況フィルタを出題スタイルごとに分けた**。`js/quiz-engine.js` の `quizStatusFilters`（配列）を `quizStatusFiltersByStyle`（オブジェクト）に変え、`quizStatusStyleKey()`（`leap:` / `kobun:` ＋ `effectiveQuizStyle()`）ごとに別の配列を持つようにした。新しい `getQuizStatusFilters()` をチップ表示・語数・出題絞り込みの全箇所で使う。保存は `LEAP_QUIZ_STATUS_FILTER_V3` で、旧 `_V2`（配列）／`_V1`（単一値）しか無い場合はその値を全スタイルへコピーして引き継ぐ。`updateQuizStatusHint()` の先頭で `syncQuizStatusUi()` を呼び、スタイル切替時（`setQuizStyle` は既存の `updateQuizStatusHint()` 経由、画面遷移は `navigate()` 経由）にチップの選択状態も切り替わる。`index.html` のフィルタ欄に `#quiz-status-scope`（例: 「和英4択 の設定」）を追加し、説明文を更新。`quiz-engine.js` の読み込みに `?v=leap-v97` を付けて旧キャッシュを避ける（`sw.js` の `ASSETS` も同じ）。`APP_VER=leap-v97-style-status` / `CACHE=leap-v121`。|
 | 2026-12-10 | 🚫 **StudySync への導線を全撤去し、ホームに免責事項・プライバシーポリシーを追加**。① `index.html` から StudySync の案内バナー（`#home-studysync-banner`）・常設リンク・`renderHomeStudySyncBanner()` / `dismissHomeStudySyncBanner()` と描画呼び出しを削除。② `admin.html` のヘッダーから StudySync の意見箱・お知らせ管理へのリンクを削除。③ ホーム下部（最近の学習履歴の直後）に `#home-disclaimer` を追加（免責事項・プライバシーポリシーを `<details>` で表示、`dark:` 対応）。`updates_data.js` に利用者向け告知（v88）を追加。`APP_VER=leap-v96-disclaimer` / `CACHE=leap-v120`。|
 | 2026-12-09 | 🔔 **Web Push を追加し、アプリを閉じていても設定時刻に通知が届くようにした**（従来はアプリを開いている間だけ）。① **クライアント**（`js/notification.js`）: `isPushSupported` / `getPushSubscription` / `syncPushSubscription` / `unsubscribePush` / `sendPushTestNotification` を追加。通知をONにしたとき・時刻を変えたとき・OFFにしたときに購読を Supabase の `leap_push_subscriptions` へ upsert（`on_conflict=endpoint`、anon キーの REST）／無効化する。`supabase_config.js` に `window.LEAP_PUSH_CONFIG`（`publicKey`・`sendEndpoint`）を追加し、公開鍵が空なら従来どおりアプリ内通知のみで動く。② **Service Worker**（`sw.js`）: `push` イベントで `showNotification`（失敗時は最小構成で再試行）。③ **送信**（新規 `api/push/send.js`＋`package.json`＋`vercel.json`）: Vercel の関数が 1 分ごとに動き、タイムゾーン別の時刻判定（設定時刻〜10分の猶予）、`urgency: high` と `TTL 6h`、同日 1 回（`last_sent_on`）、404/410 の自動無効化、`GET` は一括送信・`POST` はテスト送信。④ **DB**（新規 `supabase/migration_push_subscriptions.sql`）: `leap_push_subscriptions`（RLS は anon の insert/update/delete のみ許可、SELECT なし）。⑤ 手順書 `docs/PUSH_SETUP.md` を追加。`tests/notification.test.js` に非対応環境のテストを追加（9件）。`APP_VER=leap-v95-web-push` / `CACHE=leap-v119`。|
 | 2026-12-09 | ⏰ **学習リマインダーの判定を「分の完全一致」から「猶予付き」に修正**（`js/notification.js`）。1分ごとのタイマーは遅延で分をまたぐことがあり、設定時刻ちょうどのチェックを外すとその日は通知されなかった。`isReminderDue(time, now, graceMinutes)` を追加し、設定時刻から 0〜180 分の間なら送る（同日 1 回は従来どおり）。`isTimeToNotify` は猶予 0 の別名として残した。タブが再表示されたとき（`visibilitychange`）にもチェックする。`tests/notification.test.js` に猶予のテストを追加。`APP_VER=leap-v94-reminder-window` / `CACHE=leap-v118`。|

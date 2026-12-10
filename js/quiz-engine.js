@@ -661,20 +661,57 @@
     }
 
 
-    // ===== 出題の学習状況フィルター =====
-    const QUIZ_STATUS_KEY = "LEAP_QUIZ_STATUS_FILTER_V2";
-    const QUIZ_STATUS_LEGACY_KEY = "LEAP_QUIZ_STATUS_FILTER_V1";
-    let quizStatusFilters = [];
+    // ===== 出題の学習状況フィルター（出題スタイルごとに別々の設定を持つ） =====
+    const QUIZ_STATUS_KEY = "LEAP_QUIZ_STATUS_FILTER_V3";
+    const QUIZ_STATUS_LEGACY_KEY = "LEAP_QUIZ_STATUS_FILTER_V2";
+    const QUIZ_STATUS_LEGACY_V1_KEY = "LEAP_QUIZ_STATUS_FILTER_V1";
+    // { "leap:normal": ["weak"], "leap:ja_to_en": ["mastered"], "kobun:normal": [] } の形で保存する
+    let quizStatusFiltersByStyle = {};
+    // フィルター欄の見出しに出すスタイル名
+    const QUIZ_STATUS_SCOPE_LABEL = {
+      normal: "通常4択", context: "文脈テスト", listening: "リスニング",
+      spelling: "スペル", ja_to_en: "和英4択", chunk: "チャンク"
+    };
+
+    function sanitizeQuizStatusList(arr) {
+      return Array.isArray(arr) ? arr.filter(st => WORD_STATUSES.includes(st) && st !== "all") : [];
+    }
+
+    // 古文は通常／例文だけなので、LEAP の同名スタイルとは別の設定にする
+    function quizStatusStyleKey() {
+      return `${currentSubject === "kobun" ? "kobun" : "leap"}:${effectiveQuizStyle()}`;
+    }
+
+    function getQuizStatusFilters() {
+      const list = quizStatusFiltersByStyle[quizStatusStyleKey()];
+      return Array.isArray(list) ? list : [];
+    }
 
     function loadQuizStatusFilter() {
       try {
         const saved = localStorage.getItem(QUIZ_STATUS_KEY);
-        if (saved) {
-          const arr = JSON.parse(saved);
-          if (Array.isArray(arr)) quizStatusFilters = arr.filter(st => WORD_STATUSES.includes(st) && st !== "all");
+        let parsed = null;
+        if (saved) { try { parsed = JSON.parse(saved); } catch (e) { parsed = null; } }
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          Object.keys(parsed).forEach(k => { quizStatusFiltersByStyle[k] = sanitizeQuizStatusList(parsed[k]); });
         } else {
-          const legacy = localStorage.getItem(QUIZ_STATUS_LEGACY_KEY);
-          if (legacy && legacy !== "all" && WORD_STATUSES.includes(legacy)) quizStatusFilters = [legacy];
+          // 旧形式（全スタイル共通）。保存済みなら、すべての出題スタイルへ同じ設定を引き継ぐ
+          let prev = sanitizeQuizStatusList(parsed);
+          if (prev.length === 0) {
+            const v2 = localStorage.getItem(QUIZ_STATUS_LEGACY_KEY);
+            if (v2) { try { prev = sanitizeQuizStatusList(JSON.parse(v2)); } catch (e) {} }
+          }
+          if (prev.length === 0) {
+            const legacy = localStorage.getItem(QUIZ_STATUS_LEGACY_V1_KEY);
+            if (legacy && legacy !== "all" && WORD_STATUSES.includes(legacy)) prev = [legacy];
+          }
+          if (prev.length > 0) {
+            const styles = (typeof QUIZ_STYLES !== "undefined" && Array.isArray(QUIZ_STYLES)) ? QUIZ_STYLES : ["normal"];
+            ["leap", "kobun"].forEach(subject => {
+              styles.forEach(style => { quizStatusFiltersByStyle[`${subject}:${style}`] = [...prev]; });
+            });
+            saveQuizStatusFilter();
+          }
         }
       } catch (e) {}
       syncQuizStatusUi();
@@ -682,32 +719,42 @@
     }
 
     function saveQuizStatusFilter() {
-      try { localStorage.setItem(QUIZ_STATUS_KEY, JSON.stringify(quizStatusFilters)); } catch (e) {}
+      try { localStorage.setItem(QUIZ_STATUS_KEY, JSON.stringify(quizStatusFiltersByStyle)); } catch (e) {}
     }
 
     function setQuizStatusFilter(status) {
+      const current = getQuizStatusFilters();
+      let next;
       if (status === "all" || !WORD_STATUSES.includes(status)) {
-        quizStatusFilters = [];
-      } else if (quizStatusFilters.includes(status)) {
-        quizStatusFilters = quizStatusFilters.filter(st => st !== status);
+        next = [];
+      } else if (current.includes(status)) {
+        next = current.filter(st => st !== status);
       } else {
-        quizStatusFilters = [...quizStatusFilters, status];
+        next = [...current, status];
       }
+      quizStatusFiltersByStyle[quizStatusStyleKey()] = next;
       saveQuizStatusFilter();
       syncQuizStatusUi();
       updateQuizStatusHint();
     }
 
     function syncQuizStatusUi() {
+      const filters = getQuizStatusFilters();
       document.querySelectorAll("[data-quiz-status]").forEach(btn => {
         const st = btn.dataset.quizStatus;
-        const active = st === "all" ? quizStatusFilters.length === 0 : quizStatusFilters.includes(st);
+        const active = st === "all" ? filters.length === 0 : filters.includes(st);
         btn.className = `py-2 text-[11px] font-bold border rounded-lg transition cursor-pointer ${
           active
             ? "bg-slate-900 text-white border-slate-900"
             : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
         }`;
       });
+      const scope = document.getElementById("quiz-status-scope");
+      if (scope) {
+        const style = effectiveQuizStyle();
+        const label = currentSubject === "kobun" && style === "context" ? "例文" : (QUIZ_STATUS_SCOPE_LABEL[style] || style);
+        scope.textContent = `${label} の設定`;
+      }
     }
 
     function getQuizBasePool() {
@@ -735,8 +782,11 @@
     function updateQuizStatusHint() {
       const el = document.getElementById("quiz-status-hint");
       if (!el) return;
+      // スタイルを切り替えたときもチップの選択状態をそろえる
+      syncQuizStatusUi();
+      const filters = getQuizStatusFilters();
       const base = getQuizBasePool();
-      const matched = base.filter(w => wordMatchesStatuses(w.id, quizStatusFilters)).length;
+      const matched = base.filter(w => wordMatchesStatuses(w.id, filters)).length;
       updateQuizStatusCounts(base);
 
       if (effectiveQuizStyle() === "context") {
@@ -744,11 +794,11 @@
         const withExample = currentSubject === "kobun"
           ? base.filter(w => hasKobunExample(w)).length
           : base.filter(w => getContextData(w)).length;
-        const matchedWithExample = base.filter(w => (currentSubject === "kobun" ? hasKobunExample(w) : getContextData(w)) && wordMatchesStatuses(w.id, quizStatusFilters)).length;
+        const matchedWithExample = base.filter(w => (currentSubject === "kobun" ? hasKobunExample(w) : getContextData(w)) && wordMatchesStatuses(w.id, filters)).length;
         if (withExample === 0) {
           el.textContent = `例文データのある単語がありません（0 / ${base.length} 語）`;
           el.className = "text-[11px] font-bold text-rose-600";
-        } else if (quizStatusFilters.length === 0) {
+        } else if (filters.length === 0) {
           el.textContent = `例文あり ${withExample} 語 / ${base.length} 語`;
           el.className = "text-[11px] font-bold text-emerald-600";
         } else {
@@ -758,7 +808,7 @@
         return;
       }
 
-      el.textContent = quizStatusFilters.length === 0
+      el.textContent = filters.length === 0
         ? `全 ${base.length} 語`
         : `該当 ${matched} 語 / ${base.length} 語`;
       el.className = `text-[11px] font-bold ${base.length > 0 && matched === 0 ? "text-rose-600" : "text-emerald-600"}`;
@@ -780,11 +830,12 @@
         });
         return;
       }
-      // デイリーチャレンジ以外は学習状況フィルターを適用
-      if (!isDailyMode && quizStatusFilters.length > 0) {
-        pool = pool.filter(w => wordMatchesStatuses(w.id, quizStatusFilters));
+      // デイリーチャレンジ以外は学習状況フィルターを適用（今の出題スタイルの設定を使う）
+      const statusFilters = getQuizStatusFilters();
+      if (!isDailyMode && statusFilters.length > 0) {
+        pool = pool.filter(w => wordMatchesStatuses(w.id, statusFilters));
         if (pool.length === 0) {
-          const labelText = quizStatusFilters.map(st => WORD_STATUS_LABEL[st]).join("・");
+          const labelText = statusFilters.map(st => WORD_STATUS_LABEL[st]).join("・");
           showAlert({
             title: "該当する単語がありません",
             message: `学習状況「${labelText}」に該当する単語がありません。\n条件を「すべて」に戻すか、範囲を広げてください。`,

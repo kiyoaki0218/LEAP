@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v96-disclaimer";
+      const APP_VER = "leap-v97-style-status";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -567,9 +567,12 @@
 
       <!-- 学習状況で出題を絞り込み -->
       <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-2">
-        <div class="flex items-center justify-between">
-          <label class="block text-xs font-bold text-slate-700">学習状況で絞り込み</label>
-          <span id="quiz-status-hint" class="text-[11px] font-bold text-emerald-600">全 0 語</span>
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <label class="block text-xs font-bold text-slate-700">学習状況で絞り込み</label>
+            <span id="quiz-status-scope" class="text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded-md whitespace-nowrap">通常4択 の設定</span>
+          </div>
+          <span id="quiz-status-hint" class="text-[11px] font-bold text-emerald-600 whitespace-nowrap">全 0 語</span>
         </div>
         <div class="grid grid-cols-3 gap-1.5">
           <button type="button" data-quiz-status="all" onclick="setQuizStatusFilter('all')">すべて<span class="quiz-status-count">0</span></button>
@@ -579,7 +582,7 @@
           <button type="button" data-quiz-status="settled" onclick="setQuizStatusFilter('settled')">定着<span class="quiz-status-count">0</span></button>
           <button type="button" data-quiz-status="mastered" onclick="setQuizStatusFilter('mastered')">マスター<span class="quiz-status-count">0</span></button>
         </div>
-        <p class="text-[11px] text-slate-400 leading-relaxed">未学習＝まだ出題なし／苦手＝正答率50%未満／学習中＝正答率50%以上／定着＝正解3回以上かつ正答率90%以上／マスター＝定着に加えて英→日と日→英の両方で同じ条件を満たす<br>例文・文脈テストでも同じ学習状況を記録し、例文のある単語の中から絞り込みます。</p>
+        <p class="text-[11px] text-slate-400 leading-relaxed">設定は出題スタイルごとに別々に保存されます（例: 通常4択は「未学習」、和英4択は「マスター」）。<br>未学習＝まだ出題なし／苦手＝正答率50%未満／学習中＝正答率50%以上／定着＝正解3回以上かつ正答率90%以上／マスター＝定着に加えて英→日と日→英の両方で同じ条件を満たす<br>例文・文脈テストでも共通の学習状況を記録し、例文のある単語の中から絞り込みます。</p>
       </div>
 
       <button type="button" id="start-quiz-btn" onclick="startCustomQuiz()" class="w-full py-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
@@ -2491,7 +2494,7 @@
   <!-- データの誤り報告（本文の組み立て。送信は意見箱の RPC を使う） -->
   <script src="./js/content-report.js"></script>
   <script src="./js/chunk-quiz.js"></script>
-  <script src="./js/quiz-engine.js"></script>
+  <script src="./js/quiz-engine.js?v=leap-v97"></script>
   <script src="./js/roadmap.js"></script>
   <script src="./js/dict-book.js"></script>
   <script src="./js/notification.js?v=leap-v95"></script>
