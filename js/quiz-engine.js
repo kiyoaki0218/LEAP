@@ -884,8 +884,10 @@
       // スタイルを切り替えたときもチップの選択状態をそろえる
       syncQuizStatusUi();
       const filters = getQuizStatusFilters();
+      const style = effectiveQuizStyle();
       const base = getQuizBasePool();
-      const matched = base.filter(w => wordMatchesStatuses(w.id, filters)).length;
+      // チップの語数（updateQuizStatusCounts）と同じ出題スタイル別の判定を使う
+      const matched = base.filter(w => wordMatchesStatuses(w.id, filters, style)).length;
       updateQuizStatusCounts(base);
 
       if (effectiveQuizStyle() === "context") {
@@ -893,7 +895,7 @@
         const withExample = currentSubject === "kobun"
           ? base.filter(w => hasKobunExample(w)).length
           : base.filter(w => getContextData(w)).length;
-        const matchedWithExample = base.filter(w => (currentSubject === "kobun" ? hasKobunExample(w) : getContextData(w)) && wordMatchesStatuses(w.id, filters)).length;
+        const matchedWithExample = base.filter(w => (currentSubject === "kobun" ? hasKobunExample(w) : getContextData(w)) && wordMatchesStatuses(w.id, filters, style)).length;
         if (withExample === 0) {
           el.textContent = `例文データのある単語がありません（0 / ${base.length} 語）`;
           el.className = "text-[11px] font-bold text-rose-600";
@@ -931,8 +933,9 @@
       }
       // デイリーチャレンジ以外は学習状況フィルターを適用（今の出題スタイルの設定を使う）
       const statusFilters = getQuizStatusFilters();
+      const statusStyle = effectiveQuizStyle();
       if (!isDailyMode && statusFilters.length > 0) {
-        pool = pool.filter(w => wordMatchesStatuses(w.id, statusFilters));
+        pool = pool.filter(w => wordMatchesStatuses(w.id, statusFilters, statusStyle));
         if (pool.length === 0) {
           const labelText = statusFilters.map(st => WORD_STATUS_LABEL[st]).join("・");
           showAlert({
