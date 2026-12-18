@@ -1356,13 +1356,16 @@
       const out = [];
       const leapParts = (typeof LEAP_PARTS !== "undefined" && Array.isArray(LEAP_PARTS)) ? LEAP_PARTS : [];
       const kobunParts = (typeof KOBUN_PART_DEFS !== "undefined" && Array.isArray(KOBUN_PART_DEFS)) ? KOBUN_PART_DEFS : [];
+      out.push({ value: "leap:all", label: "LEAP 全Part" });
       leapParts.forEach(p => out.push({ value: `leap:${p.id}`, label: `LEAP ${p.name}` }));
+      out.push({ value: "kobun:all", label: "古文 全範囲" });
       kobunParts.forEach(p => out.push({ value: `kobun:${p.id}`, label: `古文 ${p.name}` }));
       return out;
     }
 
     function battlePartPool(subject, partId) {
       const source = subject === "kobun" ? KOBUN_SOURCE : LEAP_SOURCE;
+      if (String(partId) === "all") return { pool: source.slice(), part: { id: "all", name: "全範囲" } };
       let parts = [];
       if (subject === "kobun") {
         parts = (typeof KOBUN_PART_DEFS !== "undefined" && Array.isArray(KOBUN_PART_DEFS)) ? KOBUN_PART_DEFS : [];
@@ -1780,7 +1783,8 @@
         let resultLine = "";
         if (state === "completed") {
           const mark = o.result === "win" ? "🏆 勝利！" : o.result === "lose" ? "😢 敗北" : "🤝 引き分け";
-          resultLine = `<p class="text-sm font-extrabold text-slate-800">${mark}</p>`;
+          const tieNote = realtimeTiebreakNote(room, o);
+          resultLine = `<p class="text-sm font-extrabold text-slate-800">${mark}</p>${tieNote ? `<p class="text-[10px] font-bold text-rose-700">${escapeHtml(tieNote)}</p>` : ""}`;
         }
         body += `<div class="bg-white border border-rose-100 rounded-lg p-2 space-y-1 text-[11px] text-slate-600">
           ${resultLine}
@@ -1799,11 +1803,13 @@
       const rangeVal = rangeEl ? rangeEl.value : "";
       if (!rangeVal || rangeVal.indexOf(":") < 0) { showToast("出題範囲を選んでください"); return; }
       const [subj, partId] = rangeVal.split(":");
+      const countEl = document.getElementById("realtime-count");
+      const count = Math.max(5, Math.min(30, Number(countEl && countEl.value) || 10));
       const picked = battlePartPool(subj === "kobun" ? "kobun" : "leap", partId);
-      if (picked.pool.length < 10) { showToast("この範囲には10語未満のため対戦できません"); return; }
-      const ids = LeapFriendBattles.pickQuestionIds(picked.pool, LeapFriendBattles.QUESTION_COUNT);
-      if (ids.length < 10) { showToast("対戦の問題を用意できませんでした"); return; }
-      const rangeLabel = `${subj === "kobun" ? "古文" : "LEAP"} ${picked.part ? picked.part.name : ""}`.trim();
+      if (picked.pool.length < count) { showToast(`この範囲には${count}語未満のため対戦できません`); return; }
+      const ids = LeapFriendBattles.pickQuestionIds(picked.pool, count);
+      if (ids.length < count) { showToast("対戦の問題を用意できませんでした"); return; }
+      const rangeLabel = `${subj === "kobun" ? "古文" : "LEAP"} ${picked.part ? picked.part.name : ""}・${count}問`.trim();
       try {
         const res = await supabaseClient.rpc("create_battle_room", {
           p_subject: subj === "kobun" ? "kobun" : "leap",
@@ -1941,6 +1947,13 @@
       });
     }
 
+    function realtimeTiebreakNote(room, o) {
+      if (!room || !o || o.myScore === null || o.oppScore === null) return "";
+      if (o.myScore !== o.oppScore) return "";
+      if (o.myElapsed === null || o.oppElapsed === null || o.myElapsed === o.oppElapsed) return "";
+      return `（同点・タイム差で判定：あなた ${o.myElapsed}秒 / 相手 ${o.oppElapsed}秒）`;
+    }
+
     function updateRealtimeResultBanner(room) {
       if (!room || !cloudState.user || typeof LeapRealtimeBattle === "undefined") return;
       const banner = document.getElementById("result-battle-banner");
@@ -1952,8 +1965,10 @@
       banner.classList.remove("hidden");
       if (o.status === "completed") {
         const mark = o.result === "win" ? "🏆 リアルタイム対戦に勝利しました！" : o.result === "lose" ? "😢 リアルタイム対戦は敗北しました" : "🤝 リアルタイム対戦は引き分けでした";
+        const timeText = o.myElapsed !== null || o.oppElapsed !== null
+          ? `・あなた ${o.myElapsed ?? "-"}秒 / 相手 ${o.oppElapsed ?? "-"}秒` : "";
         banner.className = "rounded-xl p-3 text-left space-y-1 mt-2 border bg-rose-50 border-rose-200";
-        textEl.textContent = `${mark}（あなた ${o.myScore} - ${o.oppScore} 相手）`;
+        textEl.textContent = `${mark}（あなた ${o.myScore} - ${o.oppScore} 相手${timeText}）${realtimeTiebreakNote(room, o)}`;
       } else if (o.playedMine && !o.playedOpp) {
         banner.className = "rounded-xl p-3 text-left space-y-1 mt-2 border bg-slate-50 border-slate-200";
         textEl.textContent = `🔴 結果を送信しました（あなた ${o.myScore}/${room.question_ids.length || 10}問・${o.myElapsed}秒）。相手の結果を待っています…`;

@@ -73,13 +73,13 @@
 | 永続化 | localStorage（＋任意で Supabase） | キー一覧は §11 |
 | クラウド（任意） | Supabase JS v2（CDN） / Postgres / Auth / RLS | `supabase_config.js` が未設定なら初期化しない。anon / publishable key のみ使用（service_role は使わない） |
 | 管理画面 | `admin.html` ＋ `js/admin.js`（別ページ・`noindex`） | Supabase Auth ＋ `admin_users` 許可リスト。`admin.html` と `js/admin.js` は SW のキャッシュ対象外（Network-First）。`js/admin.js` は `?v=` 付きで読み込む |
-| オフライン | `sw.js`（Cache API） | キャッシュ名 `leap-v133`、Network-First。Supabase・認証コールバック・`admin.html`・`js/admin.js` は Network-Only |
+| オフライン | `sw.js`（Cache API） | キャッシュ名 `leap-v134`、Network-First。Supabase・認証コールバック・`admin.html`・`js/admin.js` は Network-Only |
 | PWA | `manifest.json`、アイコン各種 | standalone 表示、theme `#059669` |
 | ビルド | なし | `.js` データは `<script>` で直接読む |
 
 ### キャッシュ更新の仕組み
 
-- `index.html` 冒頭の `APP_VER`（現在 `leap-v109-phase4-team-worker-split`）が `localStorage.LEAP_APP_CACHE_VER` と違えば、全 Cache を削除。
+- `index.html` 冒頭の `APP_VER`（現在 `leap-v110-realtime-options-tiebreak`）が `localStorage.LEAP_APP_CACHE_VER` と違えば、全 Cache を削除。
 - `sw.js` は `install` で `skipWaiting()`、`activate` で旧キャッシュ削除＋`clients.claim()`。
 - 新しい Service Worker が `installed` になったときは**勝手にリロードせず**、画面下に「✨ 新しいバージョンがあります / 更新する」バナー（`#app-update-banner`、`showAppUpdateBanner` / `applyAppUpdate`）を出す。
 - 取得は Network-First（HTML は常に最新、オフライン時のみキャッシュ）。
@@ -654,7 +654,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 - 結果画面に表示: スコア、正答数、正答率、最大コンボ、獲得コイン、EXP、レベルアップ、称号、間違えた単語一覧、デイリーバッジ、まとめ問題への案内（`#result-summary-section`、時間がかかった語の追加と残り語数、まとめ問題を解くボタン）。
 - クイズ画面の「タップして次へ」は解答直後に即表示する。誤タップ防止は `NEXT_TAP_GUARD_MS`（120ms）の短いガードのみ（旧 350ms 待ちを廃止）。
 - **チーム対抗戦（B8）**: フレンド画面「⚔️ 対戦」タブの「🧑‍🤝‍🧑 チーム対抗戦（3人1組）」で、3人の今週EXP（`profiles.quick_stats.weekExp`）の合計を競う。チーム作成（名前24文字まで）・招待コード（6文字）で参加・退出/解散ができ、1人1チーム・最大3人。サーバーは `friend_teams` / `friend_team_members`（RLS有効・直接アクセス不可）と RPC `create_friend_team` / `join_friend_team` / `leave_friend_team` / `get_team_leaderboard`。クライアントは `js/team-battle.js`（`LeapTeamBattle`）と `js/cloud-sync.js` の `renderTeamBattle` がチーム名・空き枠・ランキングを描画する。移行SQLは `supabase/migration_friend_teams.sql`（**要適用**。未適用時はエラー案内）。
-- **リアルタイム対戦（B2）**: フレンド画面「⚔️ 対戦」タブの「🔴 リアルタイム対戦（β）」からルームを作成し、招待リンク（`?battle=<room_id>`）をフレンドに送る。参加者はルームIDまたはリンクを入力して参加し、ホストが「対戦を開始する」を押すと3秒後に両者が同じ問題（通常4択・10問・同じ順番）を同時に解く。サーバー側は `battle_rooms` と RPC `create_battle_room` / `join_battle_room` / `start_battle_room` / `submit_battle_room_result` / `cancel_battle_room` / `get_battle_room`（すべて security definer・直接 INSERT/UPDATE 禁止・1時間期限）。クライアントは Realtime チャンネル `battle:<room_id>` の broadcast（`room` イベント）と `battle_rooms` の `postgres_changes` の両方で状態更新を受け取り、`js/realtime-battle.js`（`LeapRealtimeBattle`）が正規化・参加判定・勝敗表示を担当する。結果は両者そろうと正解数→同点は時間で勝敗確定し、結果画面の `#result-battle-banner` と対戦タブに表示する。未ログインで招待リンクを開いた場合はルームIDを `LEAP_PENDING_REALTIME_ROOM_V1` に保存し、ログイン後に自動参加する。移行SQLは `supabase/migration_realtime_battles.sql`（**要適用**。未適用時はエラー案内）。
+- **リアルタイム対戦（B2）**: フレンド画面「⚔️ 対戦」タブの「🔴 リアルタイム対戦（β）」からルームを作成し、招待リンク（`?battle=<room_id>`）をフレンドに送る。作成時に範囲（LEAP/古文の全範囲、またはPart・章）と問題数（5/10/15/20/30問）を選ぶ。参加者はルームIDまたはリンクを入力して参加し、ホストが「対戦を開始する」を押すと3秒後に両者が同じ問題（通常4択・同じ順番）を同時に解く。サーバー側は `battle_rooms` と RPC `create_battle_room` / `join_battle_room` / `start_battle_room` / `submit_battle_room_result` / `cancel_battle_room` / `get_battle_room`（すべて security definer・直接 INSERT/UPDATE 禁止・1時間期限）。クライアントは Realtime チャンネル `battle:<room_id>` の broadcast（`room` イベント）と `battle_rooms` の `postgres_changes` の両方で状態更新を受け取り、`js/realtime-battle.js`（`LeapRealtimeBattle`）が正規化・参加判定・勝敗表示を担当する。結果は両者そろうと正解数→同点は短い時間（`elapsed_sec`）で勝敗確定し、同点で時間差判定になった場合はその旨と両者の秒数を結果画面の `#result-battle-banner` と対戦タブに表示する（`LeapRealtimeBattle.decidedBy()` が `score` / `time` / `draw` を返す）。未ログインで招待リンクを開いた場合はルームIDを `LEAP_PENDING_REALTIME_ROOM_V1` に保存し、ログイン後に自動参加する。移行SQLは `supabase/migration_realtime_battles.sql`（**要適用**。未適用時はエラー案内）。
 - **挑戦状の拡張（B5・結果返送付き）**: ログイン中に結果画面の「👥 フレンドに共有」から送ると、通常クイズ（到達度テスト以外）は `friend_battles` に選択したフレンドごとの対戦を自動作成する（送信者の正解数・解答時間をその場で RPC `submit_friend_battle_result` へ送信）。`sharedResults` のエントリには宛先ごとの `battleByUser: { [friendId]: battleId }` を付け、受信側の「📥 共有」には「⚔️ 同じ問題で対戦する（N問・結果返送つき）」を表示する（`startFriendBattle`）。受信側が同じ問題を解くと `friend_battles` の勝敗が確定し、送信者の「⚔️ 対戦」タブにも結果が返る。**未ログイン時は従来のURL挑戦状（`?r=`）コピーにフォールバックする**。SQL未適用時は従来の範囲共有として動く。
 - **共有URL**（`generateResultUrl`）: 現在の URL に `?r=` を付け、以下の JSON を UTF-8 安全 Base64 にしたもの。
 
@@ -1095,7 +1095,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 ├── assets/
 │   └── css/app.css            アプリ固有 CSS（旧 index.html 内の <style> ほか）
 ├── manifest.json              PWA マニフェスト
-├── sw.js                      Service Worker（キャッシュ leap-v133 / Network-First）
+├── sw.js                      Service Worker（キャッシュ leap-v134 / Network-First）
 ├── words_data.js              LEAP_WORDS_DATA（2,300語）
 ├── examples_data.js           LEAP_WORD_DETAILS（2,300語）+ LEAP_EXAMPLE_DATA（2,000語）
 ├── reference_data.js          LEAP_REFERENCE_DATA（5章）
@@ -1220,6 +1220,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-18 | 🔴 **リアルタイム対戦の設定と同点判定の表示を改善**。`index.html` の対戦タブに問題数セレクト（5/10/15/20/30問）を追加し、範囲に「LEAP 全Part」「古文 全範囲」を追加。`js/cloud-sync.js` の `battleRangeOptions()` / `battlePartPool()` を対応させ、`createRealtimeBattle()` が選択した問題数で問題を生成（範囲の語数不足時は案内）。同点時のタイム差判定を結果画面バナー・ルーム表示に明示し（`realtimeTiebreakNote`）、`js/realtime-battle.js` に `decidedBy(row)`（score/time/draw）を追加。`tests/realtime-battle.test.js` にテスト1件追加（10件）。`SERVICE.md` 更新。`updates_data.js` v106 追加。`APP_VER=leap-v110-realtime-options-tiebreak` / `CACHE=leap-v134`。|
 | 2026-12-18 | 🚀 **計画書の未実装3件（B8・⑫・⑪）を実装**。① **B8 チーム対抗戦**: 新規 `js/team-battle.js`（`LeapTeamBattle`: 正規化・週間EXP合計の順位・参加可否・空き枠）と `tests/team-battle.test.js`（6件）、新規 `supabase/migration_friend_teams.sql`（`friend_teams` / `friend_team_members`・RLS有効で直接アクセス不可・RPC `create_friend_team` / `join_friend_team` / `leave_friend_team` / `get_team_leaderboard`・1人1チーム最大3人）。`js/cloud-sync.js` に対戦タブのチームカード（作成・招待コード参加・コピー・退出/解散・週間チームランキング）と `renderTeamBattle` / `createTeamBattle` / `joinTeamBattleFromInput` / `leaveTeamBattle` / `copyTeamInviteCode` を追加、`index.html` に対戦タブの `#social-battle-team` を追加。**要SQL適用**。② **⑫ 模試採点のWeb Worker化**: 新規 `js/mock-worker.js`（`importScripts("./mock-score.js")`・`CALCULATE_ABILITY` → `ABILITY_RESULT`）と `tests/mock-worker.test.js`（3件）。`js/mock-exam.js` で端末内採点の能力値推定を Worker に委譲し、計算中は「📊 能力値を多次元解析中...」のスケルトンを表示。Worker非対応・エラー・2.5秒タイムアウト時は同期版 `LeapMockScore.estimateAbility` に戻す。③ **⑪ インラインJS分割**: `index.html` のインラインJSを `js/user-state.js`（約700行）・`js/games-affix.js`（約950行）・`js/home-view.js`（約1500行）・`js/app-init.js`（約680行）の4ファイルに抽出し、`index.html` はマークアップのみに。`sw.js` の `ASSETS` に4ファイル＋`mock-worker.js`＋`team-battle.js` を追加。`ROADMAP_FEATURE_EXPANSION.md` 更新。`updates_data.js` v105 追加。`APP_VER=leap-v109-phase4-team-worker-split` / `CACHE=leap-v133`。|
 | 2026-12-18 | 🏷️ **既存マスター語の英→日/和英に定着タグを引き継ぐ移行を追加**。`js/word-status.js` に `ensureMasteredStyles(stat)` を追加し、更新時点でマスターの単語（旧 `mastered: true`・旧両方向マスター・記録から算出したマスター）の `byStyle.normal` と `byStyle.ja_to_en` が定着条件（正解3回以上・正答率90%以上）を満たさない場合、既存の回数を減らさずに最小限の記録を補って `styleMasterMigrated: true` を付ける（一度だけ・移行後の誤答で戻さない）。`index.html` の `loadUserData()` と `js/cloud-sync.js` の `mergeUsers` で適用。`recordAnswer()` の旧データ移行時にも適用。`tests/word-status.test.js` に移行テスト4件を追加（23件）。`SERVICE.md`・`index.html` の説明文更新。`updates_data.js` v104 追加。`APP_VER=leap-v108-master-settled-migration` / `CACHE=leap-v132`。|
 | 2026-12-18 | 🏷️ **マスターを出題スタイル別の状態と別枠（重複可）に分離**。`js/word-status.js` の `statusOfStyle()` からマスター時の早期リターンを外し、マスター済みでも `byStyle[style]` の記録だけで未学習/苦手/学習中/定着を判定するようにした。単語全体のマスターは新規 `isMastered()` で別に判定する。`js/ui-stats-dict.js` では `isWordMastered()` を追加し、`wordMatchesStatus()` / `wordMatchesStatuses()` / 辞典の絞り込みで「マスター」を別枠として重複一致させる（マスター語でもリスニング未プレイならリスニングは「未学習」、マスター絞り込みでは引き続きヒット）。辞典一覧バッジは分野別バッジ＋「👑マスター」バッジの並記に変更。単語詳細の分野別表・`#dict-status-style-label`・出題設定の説明文も更新。`js/quiz-engine.js` の学習状況チップの語数も `wordMatchesStatus()` を使い重複を反映。`tests/word-status.test.js` にマスターと分野別状態の両立テストを追加（19件）。`SERVICE.md` 更新。`updates_data.js` v103 追加。`APP_VER=leap-v107-style-master-separate` / `CACHE=leap-v131`。|

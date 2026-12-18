@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v109-phase4-team-worker-split";
+      const APP_VER = "leap-v110-realtime-options-tiebreak";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -954,12 +954,19 @@
           <div class="bg-white border border-rose-200 rounded-2xl p-3 shadow-sm space-y-2">
             <div>
               <p class="text-xs font-bold text-rose-700">🔴 リアルタイム対戦（β）</p>
-              <p class="text-[10px] text-slate-400 leading-relaxed mt-0.5">同じ10問を同時に解いて勝負します。ルームを作って招待リンクを送るか、友達のルームID・リンクで参加します。両者がそろうと「対戦を開始する」で3秒後に同時に出題されます。</p>
+              <p class="text-[10px] text-slate-400 leading-relaxed mt-0.5">同じ問題を同時に解いて勝負します。範囲（全Part／Part・章）と問題数（5〜30問）を選べます。同点のときは短い時間の勝ちです。ルームを作って招待リンクを送るか、友達のルームID・リンクで参加します。両者がそろうと「対戦を開始する」で3秒後に同時に出題されます。</p>
             </div>
             <div class="grid grid-cols-2 gap-1.5">
               <select id="realtime-range" class="w-full py-2 px-2 text-[11px] font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer"></select>
-              <button type="button" onclick="createRealtimeBattle()" class="w-full py-2 bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold rounded-xl transition cursor-pointer">ルームを作成</button>
+              <select id="realtime-count" class="w-full py-2 px-2 text-[11px] font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer">
+                <option value="5">5問</option>
+                <option value="10" selected>10問</option>
+                <option value="15">15問</option>
+                <option value="20">20問</option>
+                <option value="30">30問</option>
+              </select>
             </div>
+            <button type="button" onclick="createRealtimeBattle()" class="w-full py-2 bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold rounded-xl transition cursor-pointer">ルームを作成</button>
             <div class="flex gap-1.5">
               <input id="realtime-join-input" type="text" placeholder="ルームID または 招待リンク" class="flex-1 min-w-0 px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[11px] font-bold text-slate-700 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-200">
               <button type="button" onclick="joinRealtimeBattleFromInput()" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold rounded-xl transition shrink-0 cursor-pointer">参加</button>

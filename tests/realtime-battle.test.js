@@ -124,6 +124,14 @@ test("outcomeFor はホスト・ゲスト両視点の勝敗を返す", () => {
   assert.strictEqual(R.outcomeFor(playing, "u3").allowed, false);
 });
 
+test("decidedBy は正解数・同点時のタイム差・完全引き分けを区別する", () => {
+  const base = { id: "r1", host_id: "h", guest_id: "g", status: "completed" };
+  assert.strictEqual(R.decidedBy({ ...base, host_score: 8, guest_score: 7, host_elapsed: 30, guest_elapsed: 20 }), "score");
+  assert.strictEqual(R.decidedBy({ ...base, host_score: 8, guest_score: 8, host_elapsed: 25, guest_elapsed: 30 }), "time");
+  assert.strictEqual(R.decidedBy({ ...base, host_score: 8, guest_score: 8, host_elapsed: 30, guest_elapsed: 30 }), "draw");
+  assert.strictEqual(R.decidedBy({ ...base, status: "playing", host_score: 8, guest_score: 8 }), "");
+});
+
 test("statusLabel は状態の日本語ラベルを返す", () => {
   const now = Date.parse("2026-12-18T12:00:00Z");
   assert.strictEqual(R.statusLabel(room(), now), "相手の参加待ち");

@@ -149,6 +149,17 @@
     };
   }
 
+  // 確定済みルームの決まり方: score（正解数）/ time（同点時のタイム差）/ draw（完全引き分け）/ ""（未確定）
+  function decidedBy(row) {
+    const b = normalize(row);
+    if (b.status !== "completed") return "";
+    if (b.host_score === null || b.guest_score === null) return "";
+    if (b.host_score !== b.guest_score) return "score";
+    if (b.host_elapsed === null || b.guest_elapsed === null) return "";
+    if (b.host_elapsed !== b.guest_elapsed) return "time";
+    return "draw";
+  }
+
   function statusLabel(row, nowMs) {
     const b = normalize(row);
     const st = statusOf(b, nowMs);
@@ -173,6 +184,7 @@
     canStart: canStart,
     canCancel: canCancel,
     canJoin: canJoin,
-    outcomeFor: outcomeFor
+    outcomeFor: outcomeFor,
+    decidedBy: decidedBy
   };
 })(typeof window !== "undefined" ? window : globalThis);

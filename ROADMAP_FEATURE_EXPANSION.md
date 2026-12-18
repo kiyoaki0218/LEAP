@@ -304,11 +304,11 @@ R2 の `scope` パラメータで実現。UI はタブ切替。
 
 ---
 
-### B2. リアルタイム対戦 ✅ 実装済み（`leap-v106-realtime-battle`・要SQL実行）
+### B2. リアルタイム対戦 ✅ 実装済み（`leap-v106-realtime-battle`、`leap-v110` で範囲・問題数・同点表示を改善・SQL適用済み）
 
 - Supabase Realtime チャンネル `battle:<room_id>` を使用
 - ルーム作成 → 招待 → 同時出題 → 回答送信 → 結果集計
-- 実装メモ: `battle_rooms` に10問セットと状態を保存し、RPC（security definer）で作成・参加・開始・結果送信・キャンセルを行う。対戦タブの「🔴 リアルタイム対戦（β）」からルームを作成して `?battle=<room_id>` の招待リンクを送る。ホストが開始すると3秒後に両者が同じ10問を同時に解き、結果は結果画面と対戦タブに表示する。Realtime は broadcast と `postgres_changes` の両方を購読する。
+- 実装メモ: `battle_rooms` に10問セットと状態を保存し、RPC（security definer）で作成・参加・開始・結果送信・キャンセルを行う。対戦タブの「🔴 リアルタイム対戦（β）」からルームを作成して `?battle=<room_id>` の招待リンクを送る。ホストが開始すると3秒後に両者が同じ10問を同時に解き、結果は結果画面と対戦タブに表示する。Realtime は broadcast と `postgres_changes` の両方を購読する。ルーム作成時に範囲（全体／Part・章）と問題数（5〜30問）を選択でき、同点は短い時間で勝敗を決めて結果に表示する。
 
 ---
 
