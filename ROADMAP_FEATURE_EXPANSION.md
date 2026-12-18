@@ -97,7 +97,7 @@ Phase 0 の残り（現在はすべて実装済み。次は Phase 1）：
 | ⑨ | ワンタップ誤字脱字報告 | ✅ 実装済み（`content-report-modal`・`js/content-report.js`・`submit_feedback` に `category=bug`/`page=word:<id>` で送信。DB変更なし） |
 | ⑩ | フレンド週間ランキング（全体） | R2 RPC と統合 |
 | R4 | シーズン制・階級 | ✅ 実装済み（`supabase/migration_rank_seasons.sql`・`js/leaderboard.js` の階級ロジック・ランキングの `#ranking-season-card`・限定前称号3種・`leap-v105-rank-seasons`）。**SQL適用が必要** |
-| B2 | リアルタイム対戦 | Supabase Realtime |
+| B2 | リアルタイム対戦 | ✅ 実装済み（`supabase/migration_realtime_battles.sql`・`js/realtime-battle.js`・チャンネル `battle:<room_id>`・`leap-v106-realtime-battle`）。**SQL適用が必要** |
 | B8 | チーム対抗戦 | 工数大 |
 
 ---
@@ -304,11 +304,11 @@ R2 の `scope` パラメータで実現。UI はタブ切替。
 
 ---
 
-### B2. リアルタイム対戦
+### B2. リアルタイム対戦 ✅ 実装済み（`leap-v106-realtime-battle`・要SQL実行）
 
 - Supabase Realtime チャンネル `battle:<room_id>` を使用
 - ルーム作成 → 招待 → 同時出題 → 回答送信 → 結果集計
-- 工数大。B1 完成後に着手
+- 実装メモ: `battle_rooms` に10問セットと状態を保存し、RPC（security definer）で作成・参加・開始・結果送信・キャンセルを行う。対戦タブの「🔴 リアルタイム対戦（β）」からルームを作成して `?battle=<room_id>` の招待リンクを送る。ホストが開始すると3秒後に両者が同じ10問を同時に解き、結果は結果画面と対戦タブに表示する。Realtime は broadcast と `postgres_changes` の両方を購読する。
 
 ---
 

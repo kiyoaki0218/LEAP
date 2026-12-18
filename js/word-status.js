@@ -14,9 +14,10 @@
    判定:
      ・分野別（出題スタイルごと）: unlearned / weak / learning / settled
        その分野だけの正解数・正答率で判定する（他分野の記録は混ぜない）。
-     ・マスター: 単語全体の状態。英→日（通常・文脈・リスニング・スペル）と
+     ・マスター: 単語全体の状態（別枠・重複可）。英→日（通常・文脈・リスニング・スペル）と
        和英（日→英）の両方が「定着」条件を満たしたときだけ mastered。
-       分野別の絞り込みでも、マスター済みの単語は mastered として扱う。
+       分野別の状態（statusOfStyle）はマスターに置き換えず、その分野だけの記録で
+       未学習/苦手/学習中/定着を返す。マスターかどうかは isMastered() で別に判定する。
 
    旧データ（byStyle が無い）:
      和英（jaToEnStats）はそのまま残し、それ以外の分野は未学習から開始する。
@@ -174,18 +175,61 @@
     return both ? "mastered" : "settled";
   }
 
-  // 分野（出題スタイル）別の状態。マスター済みの単語は分野によらず mastered
+  // 単語全体のマスター判定（別枠・分野別の状態とは重複してよい）
+  function isMastered(stat, opts) {
+    if (!stat || typeof stat !== "object") return false;
+    if (stat.mastered === true || legacyMastered(stat)) return true;
+    return statusOf(stat, opts) === "mastered";
+  }
+
+  // 分野（出題スタイル）別の状態。その分野だけの記録で判定し、マスターで置き換えない
   function statusOfStyle(stat, style) {
     if (!stat || typeof stat !== "object") return "unlearned";
     if (!STYLES.includes(style)) return statusOf(stat);
-    if (stat.mastered === true || legacyMastered(stat)) return "mastered";
-    if (statusOf(stat) === "mastered") return "mastered";
     const v = byStyleOf(stat)[style];
     if (!v || !v.total) return "unlearned";
     const p = pct(v.correct, v.total);
     if (p < 50) return "weak";
     if (isSettledStat(null, v.correct, v.total)) return "settled";
     return v.correct >= 1 ? "learning" : "weak";
+  }
+
+  // 定着条件を満たす最小の記録に引き上げる（既存の回数は減らさない）
+  function settledAtLeast(v) {
+    const total = num(v && v.total);
+    const correct = num(v && v.correct);
+    if (isSettledStat(null, correct, total)) return null;
+    const newTotal = Math.max(total, SETTLED_MIN_CORRECT);
+    const needCorrect = Math.max(
+      SETTLED_MIN_CORRECT,
+      Math.ceil(newTotal * SETTLED_MIN_PCT / 100)
+    );
+    return { correct: Math.min(newTotal, Math.max(correct, needCorrect)), total: newTotal };
+  }
+
+  // 一度限りの移行: この時点でマスターの単語は、英→日（normal）と和英（ja_to_en）に
+  // 定着タグを付ける（旧データで英→日の記録が 0 に見えるのを防ぐ）。
+  // 移行済みの印を語ごとに残すので、移行後に間違えても再び定着には戻さない。
+  function ensureMasteredStyles(stat) {
+    if (!stat || typeof stat !== "object") return false;
+    if (stat.styleMasterMigrated === true) return false;
+    const mastered = isMastered(stat);
+    const legacy = legacyMastered(stat);
+    if (!stat.byStyle || typeof stat.byStyle !== "object") {
+      stat.byStyle = byStyleOf(stat);
+    }
+    if (legacy || stat.mastered === true) stat.mastered = true;
+    if (mastered) {
+      ["normal", "ja_to_en"].forEach((style) => {
+        const cur = (stat.byStyle[style] && typeof stat.byStyle[style] === "object")
+          ? stat.byStyle[style]
+          : { correct: 0, total: 0 };
+        const fixed = settledAtLeast(cur);
+        stat.byStyle[style] = fixed || { correct: num(cur.correct), total: num(cur.total) };
+      });
+    }
+    stat.styleMasterMigrated = true;
+    return true;
   }
 
   // 旧マスター（＝定着）の基準を満たすか。
@@ -240,6 +284,7 @@
       if (legacyMastered(s)) s.mastered = true;
       s.byStyle = byStyleOf(s);
     }
+    ensureMasteredStyles(s);
     const key = STYLES.indexOf(style) >= 0 ? style : "normal";
     const cur = (s.byStyle[key] && typeof s.byStyle[key] === "object")
       ? s.byStyle[key]
@@ -275,7 +320,9 @@
     directionStats: directionStats,
     summaryOf: summaryOf,
     statusOf: statusOf,
+    isMastered: isMastered,
     statusOfStyle: statusOfStyle,
+    ensureMasteredStyles: ensureMasteredStyles,
     isSettled: isSettled,
     countStatuses: countStatuses,
     nextStep: nextStep,

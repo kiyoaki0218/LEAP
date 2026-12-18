@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v105-rank-seasons";
+      const APP_VER = "leap-v108-master-settled-migration";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -613,7 +613,7 @@
           <button type="button" data-quiz-status="settled" onclick="setQuizStatusFilter('settled')">定着<span class="quiz-status-count">0</span></button>
           <button type="button" data-quiz-status="mastered" onclick="setQuizStatusFilter('mastered')">マスター<span class="quiz-status-count">0</span></button>
         </div>
-        <p class="text-[11px] text-slate-400 leading-relaxed">設定は出題スタイルごとに別々に保存されます（例: 通常4択は「未学習」、和英4択は「マスター」）。<br>未学習＝まだ出題なし／苦手＝正答率50%未満／学習中＝正答率50%以上／定着＝正解3回以上かつ正答率90%以上／マスター＝定着に加えて英→日と日→英の両方で同じ条件を満たす<br>例文・文脈テストでも共通の学習状況を記録し、例文のある単語の中から絞り込みます。</p>
+        <p class="text-[11px] text-slate-400 leading-relaxed">設定は出題スタイルごとに別々に保存されます（例: 通常4択は「未学習」、和英4択は「苦手」）。<br>未学習＝まだ出題なし／苦手＝正答率50%未満／学習中＝正答率50%以上／定着＝正解3回以上かつ正答率90%以上（いずれもその出題スタイルの記録だけで判定）<br>👑マスター＝単語全体の別枠（英→日と日→英の両方が定着条件を満たす）。マスターになっても各出題スタイルの状態はそのまま残り、「マスター」で絞ると分野別の状態と重なって表示されます。<br>これまでにマスターになった単語は、記録を0にしないため、英→日（通常4択）と和英に定着タグを付けて引き継ぎます（一度だけ）。</p>
       </div>
 
       <button type="button" id="start-quiz-btn" onclick="startCustomQuiz()" class="w-full py-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
@@ -950,6 +950,21 @@
               <select id="battle-range" class="w-full py-2 px-2 text-[11px] font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer"></select>
             </div>
             <button type="button" onclick="createFriendBattle()" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition cursor-pointer">⚔️ 対戦を作成して挑戦する</button>
+          </div>
+          <div class="bg-white border border-rose-200 rounded-2xl p-3 shadow-sm space-y-2">
+            <div>
+              <p class="text-xs font-bold text-rose-700">🔴 リアルタイム対戦（β）</p>
+              <p class="text-[10px] text-slate-400 leading-relaxed mt-0.5">同じ10問を同時に解いて勝負します。ルームを作って招待リンクを送るか、友達のルームID・リンクで参加します。両者がそろうと「対戦を開始する」で3秒後に同時に出題されます。</p>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <select id="realtime-range" class="w-full py-2 px-2 text-[11px] font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl cursor-pointer"></select>
+              <button type="button" onclick="createRealtimeBattle()" class="w-full py-2 bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold rounded-xl transition cursor-pointer">ルームを作成</button>
+            </div>
+            <div class="flex gap-1.5">
+              <input id="realtime-join-input" type="text" placeholder="ルームID または 招待リンク" class="flex-1 min-w-0 px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[11px] font-bold text-slate-700 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-200">
+              <button type="button" onclick="joinRealtimeBattleFromInput()" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold rounded-xl transition shrink-0 cursor-pointer">参加</button>
+            </div>
+            <div id="realtime-room-box" class="hidden"></div>
           </div>
           <div id="social-battle-league" class="space-y-2"></div>
           <div class="flex items-center justify-between px-1">
@@ -2584,10 +2599,11 @@
   <script src="./js/mock-exam.js"></script>
   <script src="./js/cloud-merge.js"></script>
   <script src="./js/leaderboard.js"></script>
-  <!-- 共同目標（S3: 相互目標・共同クエスト）・非同期1対1対戦（B1）の純粋ロジック -->
+  <!-- 共同目標（S3: 相互目標・共同クエスト）・非同期1対1対戦（B1）・リアルタイム対戦（B2）の純粋ロジック -->
   <script src="./js/friend-goals.js"></script>
   <script src="./js/friend-battles.js"></script>
-  <script src="./js/cloud-sync.js?v=leap-v105"></script>
+  <script src="./js/realtime-battle.js"></script>
+  <script src="./js/cloud-sync.js?v=leap-v106"></script>
   <script src="./js/quiz-resume.js"></script>
   <!-- 忘却曲線（SM-2）の純粋ロジック -->
   <script src="./js/sm2.js"></script>
@@ -2604,7 +2620,7 @@
   <script src="./js/chunk-quiz.js"></script>
   <!-- まとめ問題（時間がかかった問題・間違えた問題のプール） -->
   <script src="./js/summary-quiz.js"></script>
-  <script src="./js/quiz-engine.js?v=leap-v105"></script>
+  <script src="./js/quiz-engine.js?v=leap-v106"></script>
   <script src="./js/roadmap.js"></script>
   <script src="./js/dict-book.js"></script>
   <script src="./js/notification.js?v=leap-v96"></script>
@@ -2754,6 +2770,16 @@
       if (typeof userData.maxComboEver !== "number") userData.maxComboEver = 0;
       if (typeof userData.dictOpened !== "boolean") userData.dictOpened = false;
       if (!userData.wordStats || typeof userData.wordStats !== "object") userData.wordStats = {};
+      // 移行: すでにマスターの単語は英→日（通常4択）と和英に定着タグを付ける（一度だけ）
+      let masteredStylesMigrated = false;
+      if (typeof LeapWordStatus !== "undefined" && LeapWordStatus.ensureMasteredStyles) {
+        Object.values(userData.wordStats).forEach(stat => {
+          if (LeapWordStatus.ensureMasteredStyles(stat)) masteredStylesMigrated = true;
+        });
+      }
+      if (masteredStylesMigrated) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(userData)); } catch (e) {}
+      }
       if (!userData.graduatedWords || typeof userData.graduatedWords !== "object") userData.graduatedWords = {};
       // weakWords の忘却曲線マイグレーション（stage, nextReview がなければ補完）
       if (userData.weakWords && typeof userData.weakWords === "object") {
@@ -6382,6 +6408,7 @@ listContainer.appendChild(row);
       initCloud();
       initCommunityUi();
       checkFriendInviteParam();
+      checkRealtimeBattleParam();
       checkAuthErrorParam();
       syncAffixTypeUi();
       updateReaderPreview();

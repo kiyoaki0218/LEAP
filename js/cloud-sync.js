@@ -26,6 +26,7 @@
     const GOAL_PENDING_KEY = "LEAP_FRIEND_GOALS_PENDING_V1";
     const GOAL_REWARDED_KEY = "LEAP_FRIEND_GOAL_REWARDS_V1";
     const BATTLE_REWARDED_KEY = "LEAP_FRIEND_BATTLE_REWARDS_V1";
+    const PENDING_REALTIME_KEY = "LEAP_PENDING_REALTIME_ROOM_V1";
     const FRIEND_CODE_RE = /^LEAP-[A-Z0-9]{4}$/;
     // Disk IO を減らすための間引き
     //   書き込み: 内容が変わっていなければ送らない。自動同期は最短 20 秒あける。
@@ -74,6 +75,12 @@
       friends: [],
       goals: [],
       battles: [],
+      realtimeRoom: null,
+      realtimeChannel: null,
+      realtimeChannelRoomId: "",
+      realtimeStartedRoomId: "",
+      realtimeTimer: null,
+      pendingRealtimeRoom: "",
       incoming: [],
       outgoing: [],
       progressMap: {},
@@ -363,6 +370,11 @@
           mergedStat.byStyle = mergedByStyle;
         }
         if (x.mastered === true || y.mastered === true) mergedStat.mastered = true;
+        if (x.styleMasterMigrated === true || y.styleMasterMigrated === true) mergedStat.styleMasterMigrated = true;
+        // 旧データ同士を統合したときも、マスター語の英→日/和英に一度だけ定着タグを付ける
+        if (typeof LeapWordStatus !== "undefined" && LeapWordStatus.ensureMasteredStyles) {
+          LeapWordStatus.ensureMasteredStyles(mergedStat);
+        }
         wordStats[id] = mergedStat;
       });
       merged.wordStats = wordStats;
@@ -672,6 +684,13 @@
           cloudState.pendingInvite = "";
           clearPendingInvite();
           openFriends("friends");
+        }
+        // リアルタイム対戦（B2）の招待URL・保留中のルームがあれば参加する
+        const pendingRoom = readRealtimeParam() || cloudState.pendingRealtimeRoom || takePendingRealtimeRoom();
+        if (pendingRoom) {
+          cloudState.pendingRealtimeRoom = "";
+          clearPendingRealtimeRoom();
+          joinRealtimeBattle(pendingRoom);
         }
       } catch (e) {
         console.warn("[cloud] bootstrap", e);
@@ -1585,6 +1604,393 @@
       }
     }
 
+    // ===== リアルタイム対戦（B2）=====
+    const REALTIME_START_DELAY_MS = 3000;
+
+    function readRealtimeParam() {
+      try {
+        if (typeof LeapRealtimeBattle === "undefined") return "";
+        const params = new URLSearchParams(window.location.search);
+        return LeapRealtimeBattle.parseRoomId(params.get("battle") || params.get("realtime") || "");
+      } catch (e) { return ""; }
+    }
+
+    function savePendingRealtimeRoom(id) {
+      const roomId = String(id || "").trim();
+      if (!roomId) return;
+      try { localStorage.setItem(PENDING_REALTIME_KEY, roomId); } catch (e) {}
+    }
+    function takePendingRealtimeRoom() {
+      try { return localStorage.getItem(PENDING_REALTIME_KEY) || ""; } catch (e) { return ""; }
+    }
+    function clearPendingRealtimeRoom() {
+      try { localStorage.removeItem(PENDING_REALTIME_KEY); } catch (e) {}
+    }
+
+    function realtimeInviteUrl(roomId) {
+      return window.location.origin + window.location.pathname + "?battle=" + encodeURIComponent(roomId);
+    }
+
+    function checkRealtimeBattleParam() {
+      const roomId = readRealtimeParam();
+      if (!roomId) return;
+      if (cloudState.user) {
+        joinRealtimeBattle(roomId);
+      } else {
+        savePendingRealtimeRoom(roomId);
+        cloudState.pendingRealtimeRoom = roomId;
+        showToast("🔴 対戦ルームの招待です。ログインすると参加できます");
+      }
+    }
+
+    function unsubscribeRealtimeRoom() {
+      if (cloudState.realtimeTimer) { clearTimeout(cloudState.realtimeTimer); cloudState.realtimeTimer = null; }
+      const ch = cloudState.realtimeChannel;
+      cloudState.realtimeChannel = null;
+      cloudState.realtimeChannelRoomId = "";
+      if (ch && supabaseClient) {
+        try { supabaseClient.removeChannel(ch); } catch (e) {}
+      }
+    }
+
+    function leaveRealtimeRoom() {
+      unsubscribeRealtimeRoom();
+      cloudState.realtimeRoom = null;
+      cloudState.realtimeStartedRoomId = "";
+      renderRealtimeRoom();
+    }
+
+    function broadcastRealtimeRoom(row) {
+      const ch = cloudState.realtimeChannel;
+      if (!ch || typeof ch.send !== "function") return;
+      const room = row ? goalRowFromRpc(row, null) : null;
+      try {
+        ch.send({ type: "broadcast", event: "room", payload: { room: room || null, at: Date.now() } });
+      } catch (e) {}
+    }
+
+    async function refreshRealtimeRoom(roomId) {
+      if (!supabaseClient || !cloudState.user || !roomId) return;
+      try {
+        const res = await supabaseClient.rpc("get_battle_room", { p_room_id: roomId });
+        if (!res || res.error || !res.data) return;
+        applyRealtimeRoom(res.data);
+      } catch (e) {}
+    }
+
+    function subscribeRealtimeRoom(roomId) {
+      if (!supabaseClient || !roomId || typeof LeapRealtimeBattle === "undefined") return;
+      if (cloudState.realtimeChannel && cloudState.realtimeChannelRoomId === roomId) return;
+      unsubscribeRealtimeRoom();
+      const channel = supabaseClient.channel(LeapRealtimeBattle.channelName(roomId));
+      channel.on("broadcast", { event: "room" }, (msg) => {
+        const payload = msg && msg.payload ? msg.payload : {};
+        if (payload.room) applyRealtimeRoom(payload.room);
+        else refreshRealtimeRoom(roomId);
+      });
+      try {
+        channel.on("postgres_changes", { event: "UPDATE", schema: "public", table: "battle_rooms", filter: `id=eq.${roomId}` }, (payload) => {
+          if (payload && payload.new) applyRealtimeRoom(payload.new);
+        });
+      } catch (e) {}
+      try { channel.subscribe(); } catch (e) {}
+      cloudState.realtimeChannel = channel;
+      cloudState.realtimeChannelRoomId = roomId;
+    }
+
+    function applyRealtimeRoom(raw) {
+      if (!raw || typeof LeapRealtimeBattle === "undefined") return;
+      const room = LeapRealtimeBattle.normalize(raw);
+      if (!room.id) return;
+      if (cloudState.realtimeRoom && String(cloudState.realtimeRoom.id) !== room.id) return;
+      cloudState.realtimeRoom = room;
+      subscribeRealtimeRoom(room.id);
+      renderRealtimeRoom();
+      const uid = cloudState.user ? cloudState.user.id : "";
+      if (room.status === "playing" && uid && LeapRealtimeBattle.isParticipant(room, uid) && cloudState.realtimeStartedRoomId !== room.id) {
+        cloudState.realtimeStartedRoomId = room.id;
+        const startedMs = Date.parse(room.started_at);
+        const wait = isFinite(startedMs) ? Math.max(0, startedMs + REALTIME_START_DELAY_MS - Date.now()) : REALTIME_START_DELAY_MS;
+        if (wait > 0) showToast(`🔴 対戦開始まで ${Math.ceil(wait / 1000)} 秒`);
+        if (cloudState.realtimeTimer) clearTimeout(cloudState.realtimeTimer);
+        cloudState.realtimeTimer = setTimeout(() => {
+          cloudState.realtimeTimer = null;
+          startRealtimeBattleQuiz(room);
+        }, wait);
+      } else if (room.status === "completed") {
+        updateRealtimeResultBanner(room);
+      }
+    }
+
+    function renderRealtimeBattleForm() {
+      const rangeEl = document.getElementById("realtime-range");
+      if (rangeEl && !rangeEl.options.length) {
+        rangeEl.innerHTML = battleRangeOptions().map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join("");
+      }
+    }
+
+    function renderRealtimeRoom() {
+      const box = document.getElementById("realtime-room-box");
+      if (!box) return;
+      const uid = cloudState.user ? cloudState.user.id : "";
+      const room = cloudState.realtimeRoom;
+      if (!room || !uid || typeof LeapRealtimeBattle === "undefined" || !LeapRealtimeBattle.isParticipant(room, uid)) {
+        box.className = "hidden";
+        box.innerHTML = "";
+        return;
+      }
+      box.className = "space-y-2 rounded-xl border border-rose-200 bg-rose-50/60 p-3";
+      const state = LeapRealtimeBattle.statusOf(room);
+      const label = LeapRealtimeBattle.statusLabel(room);
+      const isHost = LeapRealtimeBattle.isHost(room, uid);
+      const totalQ = room.question_ids.length || 10;
+      const link = realtimeInviteUrl(room.id);
+      const scoreLine = (s, e) => (s === null || s === undefined) ? "未挑戦" : `${s}/${totalQ}問${e !== null && e !== undefined ? `（${e}秒）` : ""}`;
+      let body = `<div class="flex items-center justify-between gap-2">
+        <p class="text-xs font-extrabold text-rose-800">🔴 リアルタイム対戦 ・ ${escapeHtml(room.range_label)}</p>
+        <span class="text-[10px] font-bold bg-white border border-rose-200 text-rose-700 px-1.5 py-0.5 rounded-full shrink-0">${escapeHtml(label)}</span>
+      </div>`;
+      if (state === "waiting" || state === "ready") {
+        body += `<div class="bg-white border border-rose-100 rounded-lg p-2 space-y-1.5">
+          <p class="text-[10px] font-bold text-slate-500">${isHost ? "招待リンクをフレンドに送ってください" : "ホストの開始を待っています"}</p>
+          ${isHost ? `<p class="text-[10px] text-slate-600 break-all select-all">${escapeHtml(link)}</p>
+          <button type="button" onclick="copyRealtimeLink()" class="w-full py-1.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-[11px] font-bold rounded-lg transition cursor-pointer">📋 招待リンクをコピー</button>` : ""}
+        </div>`;
+        const actions = [];
+        if (LeapRealtimeBattle.canStart(room, uid)) {
+          actions.push(`<button type="button" onclick="startRealtimeRoom()" class="flex-1 py-2 bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold rounded-lg transition cursor-pointer">▶ 対戦を開始する</button>`);
+        }
+        if (LeapRealtimeBattle.canCancel(room, uid)) {
+          actions.push(`<button type="button" onclick="cancelRealtimeRoom()" class="px-3 py-2 bg-white border border-slate-200 text-slate-500 hover:text-rose-600 text-[11px] font-bold rounded-lg transition cursor-pointer">キャンセル</button>`);
+        }
+        actions.push(`<button type="button" onclick="leaveRealtimeRoom()" class="px-3 py-2 bg-white border border-slate-200 text-slate-500 text-[11px] font-bold rounded-lg transition cursor-pointer">閉じる</button>`);
+        body += `<div class="flex gap-1.5">${actions.join("")}</div>`;
+      } else if (state === "playing") {
+        body += `<div class="bg-white border border-rose-100 rounded-lg p-2 space-y-1 text-[11px] text-slate-600">
+          <p>あなた: <strong>${escapeHtml(scoreLine(isHost ? room.host_score : room.guest_score, isHost ? room.host_elapsed : room.guest_elapsed))}</strong></p>
+          <p>相手: <strong>${escapeHtml(scoreLine(isHost ? room.guest_score : room.host_score, isHost ? room.guest_elapsed : room.host_elapsed))}</strong></p>
+          <p class="text-[10px] text-slate-400">対戦は自動で始まります。結果は両者そろうと表示されます。</p>
+        </div>`;
+      } else if (state === "completed" || state === "cancelled" || state === "expired") {
+        const o = LeapRealtimeBattle.outcomeFor(room, uid);
+        let resultLine = "";
+        if (state === "completed") {
+          const mark = o.result === "win" ? "🏆 勝利！" : o.result === "lose" ? "😢 敗北" : "🤝 引き分け";
+          resultLine = `<p class="text-sm font-extrabold text-slate-800">${mark}</p>`;
+        }
+        body += `<div class="bg-white border border-rose-100 rounded-lg p-2 space-y-1 text-[11px] text-slate-600">
+          ${resultLine}
+          <p>あなた: <strong>${escapeHtml(scoreLine(o.myScore, o.myElapsed))}</strong></p>
+          <p>相手: <strong>${escapeHtml(scoreLine(o.oppScore, o.oppElapsed))}</strong></p>
+          <button type="button" onclick="leaveRealtimeRoom()" class="w-full mt-1 py-1.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-600 text-[11px] font-bold rounded-lg transition cursor-pointer">閉じる</button>
+        </div>`;
+      }
+      box.innerHTML = body;
+    }
+
+    async function createRealtimeBattle() {
+      if (!supabaseClient || !cloudState.user) { showToast("ログインするとリアルタイム対戦を使えます"); return; }
+      if (typeof LeapFriendBattles === "undefined" || typeof LeapRealtimeBattle === "undefined") return;
+      const rangeEl = document.getElementById("realtime-range");
+      const rangeVal = rangeEl ? rangeEl.value : "";
+      if (!rangeVal || rangeVal.indexOf(":") < 0) { showToast("出題範囲を選んでください"); return; }
+      const [subj, partId] = rangeVal.split(":");
+      const picked = battlePartPool(subj === "kobun" ? "kobun" : "leap", partId);
+      if (picked.pool.length < 10) { showToast("この範囲には10語未満のため対戦できません"); return; }
+      const ids = LeapFriendBattles.pickQuestionIds(picked.pool, LeapFriendBattles.QUESTION_COUNT);
+      if (ids.length < 10) { showToast("対戦の問題を用意できませんでした"); return; }
+      const rangeLabel = `${subj === "kobun" ? "古文" : "LEAP"} ${picked.part ? picked.part.name : ""}`.trim();
+      try {
+        const res = await supabaseClient.rpc("create_battle_room", {
+          p_subject: subj === "kobun" ? "kobun" : "leap",
+          p_range_label: rangeLabel,
+          p_question_ids: ids
+        });
+        if (res && res.error) throw res.error;
+        const room = LeapRealtimeBattle.normalize(res && res.data);
+        if (!room.id) throw new Error("room not created");
+        cloudState.realtimeRoom = room;
+        cloudState.realtimeStartedRoomId = "";
+        subscribeRealtimeRoom(room.id);
+        renderRealtimeRoom();
+        showToast("🔴 ルームを作成しました。招待リンクを送りましょう");
+      } catch (e) {
+        showAlert({ title: "ルームを作成できませんでした", message: "SQL（supabase/migration_realtime_battles.sql）が適用されているか確認してください。", icon: "🔴" });
+      }
+    }
+
+    async function joinRealtimeBattleFromInput() {
+      const input = document.getElementById("realtime-join-input");
+      const raw = input ? input.value : "";
+      const roomId = (typeof LeapRealtimeBattle !== "undefined") ? LeapRealtimeBattle.parseRoomId(raw) : "";
+      if (!roomId) { showToast("ルームIDまたは招待リンクを入力してください"); return; }
+      await joinRealtimeBattle(roomId);
+    }
+
+    async function joinRealtimeBattle(roomId) {
+      if (!supabaseClient || !cloudState.user) {
+        if (roomId) { savePendingRealtimeRoom(roomId); cloudState.pendingRealtimeRoom = roomId; }
+        showToast("ログインすると対戦ルームに参加できます");
+        openAccount();
+        return;
+      }
+      if (!roomId || typeof LeapRealtimeBattle === "undefined") return;
+      try {
+        const res = await supabaseClient.rpc("join_battle_room", { p_room_id: roomId });
+        if (res && res.error) throw res.error;
+        const room = LeapRealtimeBattle.normalize(res && res.data);
+        if (!room.id) throw new Error("room not found");
+        cloudState.realtimeRoom = room;
+        cloudState.realtimeStartedRoomId = "";
+        subscribeRealtimeRoom(room.id);
+        broadcastRealtimeRoom(room);
+        openFriends("battles");
+        renderRealtimeRoom();
+        showToast(room.status === "ready" && !LeapRealtimeBattle.isHost(room, cloudState.user.id)
+          ? "🔴 対戦ルームに参加しました。ホストの開始を待っています"
+          : "🔴 対戦ルームを開きました");
+      } catch (e) {
+        const msg = String((e && e.message) || "");
+        let text = "ルームに参加できませんでした。";
+        if (/full/i.test(msg)) text = "このルームは満員です。";
+        else if (/expired/i.test(msg)) text = "このルームは期限切れです。";
+        else if (/closed/i.test(msg)) text = "このルームは終了しています。";
+        else if (/not found/i.test(msg)) text = "ルームが見つかりません。";
+        else if (/Could not find|does not exist|PGRST/i.test(msg)) text = "SQL（supabase/migration_realtime_battles.sql）が適用されているか確認してください。";
+        showAlert({ title: "参加できませんでした", message: text, icon: "🔴" });
+      }
+    }
+
+    async function startRealtimeRoom() {
+      const room = cloudState.realtimeRoom;
+      if (!room || !supabaseClient || !cloudState.user || typeof LeapRealtimeBattle === "undefined") return;
+      if (!LeapRealtimeBattle.canStart(room, cloudState.user.id)) { showToast("相手の参加待ちです"); return; }
+      try {
+        const res = await supabaseClient.rpc("start_battle_room", { p_room_id: room.id });
+        if (res && res.error) throw res.error;
+        const updated = LeapRealtimeBattle.normalize(res && res.data);
+        cloudState.realtimeRoom = updated;
+        broadcastRealtimeRoom(updated);
+        applyRealtimeRoom(updated);
+      } catch (e) {
+        showToast("対戦を開始できませんでした");
+      }
+    }
+
+    async function cancelRealtimeRoom() {
+      const room = cloudState.realtimeRoom;
+      if (!room || !supabaseClient || !cloudState.user || typeof LeapRealtimeBattle === "undefined") return;
+      if (!LeapRealtimeBattle.canCancel(room, cloudState.user.id)) return;
+      const ok = await showConfirm({ title: "ルームをキャンセルしますか？", message: "招待リンクは使えなくなります。", okText: "キャンセルする", icon: "🔴" });
+      if (!ok) return;
+      try {
+        const res = await supabaseClient.rpc("cancel_battle_room", { p_room_id: room.id });
+        if (res && res.error) throw res.error;
+        const updated = LeapRealtimeBattle.normalize(res && res.data);
+        cloudState.realtimeRoom = updated;
+        broadcastRealtimeRoom(updated);
+        renderRealtimeRoom();
+        showToast("ルームをキャンセルしました");
+      } catch (e) {
+        showToast("キャンセルできませんでした");
+      }
+    }
+
+    async function copyRealtimeLink() {
+      const room = cloudState.realtimeRoom;
+      if (!room) return;
+      const url = realtimeInviteUrl(room.id);
+      try {
+        if (typeof copyTextToClipboard === "function") await copyTextToClipboard(url);
+        else if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(url);
+        showToast("招待リンクをコピーしました");
+      } catch (e) {
+        showToast("コピーできませんでした。リンクを長押しでコピーしてください");
+      }
+    }
+
+    function startRealtimeBattleQuiz(raw) {
+      if (typeof LeapRealtimeBattle === "undefined") return;
+      const room = LeapRealtimeBattle.normalize(raw);
+      const uid = cloudState.user ? cloudState.user.id : "";
+      if (!uid || !LeapRealtimeBattle.isParticipant(room, uid)) return;
+      if (room.status !== "playing") return;
+      const subj = room.subject === "kobun" ? "kobun" : "leap";
+      if (typeof currentSubject !== "undefined" && subj !== currentSubject) {
+        if (typeof applySubject === "function") applySubject(subj, { silent: true });
+        if (typeof loadPartSelection === "function") loadPartSelection();
+      }
+      const source = subj === "kobun" ? KOBUN_SOURCE : LEAP_SOURCE;
+      const byId = new Map(source.map(w => [Number(w.id), w]));
+      const pool = room.question_ids.map(id => byId.get(Number(id))).filter(Boolean);
+      if (!pool.length) { showToast("対戦の問題が見つかりません"); return; }
+      if (typeof isDailyMode !== "undefined") isDailyMode = false;
+      if (typeof isWeakMode !== "undefined") isWeakMode = false;
+      if (typeof selectedRange !== "undefined") selectedRange = { start: 1, end: 99999, label: `🔴 リアルタイム対戦（${room.range_label}）` };
+      if (typeof questionLimit !== "undefined") questionLimit = pool.length;
+      if (typeof startQuizWithPool !== "function") return;
+      startQuizWithPool(pool, {
+        forceNormalMode: true,
+        forceNormalStyle: true,
+        questionCount: pool.length,
+        battleRun: { id: room.id, questionIds: room.question_ids.slice(), subject: subj, label: room.range_label, realtime: true }
+      });
+    }
+
+    function updateRealtimeResultBanner(room) {
+      if (!room || !cloudState.user || typeof LeapRealtimeBattle === "undefined") return;
+      const banner = document.getElementById("result-battle-banner");
+      const textEl = document.getElementById("result-battle-text");
+      if (!banner || !textEl) return;
+      if (cloudState.realtimeRoom && String(cloudState.realtimeRoom.id) !== String(room.id)) return;
+      const o = LeapRealtimeBattle.outcomeFor(room, cloudState.user.id);
+      if (!o.allowed) return;
+      banner.classList.remove("hidden");
+      if (o.status === "completed") {
+        const mark = o.result === "win" ? "🏆 リアルタイム対戦に勝利しました！" : o.result === "lose" ? "😢 リアルタイム対戦は敗北しました" : "🤝 リアルタイム対戦は引き分けでした";
+        banner.className = "rounded-xl p-3 text-left space-y-1 mt-2 border bg-rose-50 border-rose-200";
+        textEl.textContent = `${mark}（あなた ${o.myScore} - ${o.oppScore} 相手）`;
+      } else if (o.playedMine && !o.playedOpp) {
+        banner.className = "rounded-xl p-3 text-left space-y-1 mt-2 border bg-slate-50 border-slate-200";
+        textEl.textContent = `🔴 結果を送信しました（あなた ${o.myScore}/${room.question_ids.length || 10}問・${o.myElapsed}秒）。相手の結果を待っています…`;
+      }
+    }
+
+    async function onRealtimeBattleFinished(info) {
+      if (!info || !info.id || !supabaseClient || !cloudState.user) return;
+      if (typeof LeapRealtimeBattle === "undefined") return;
+      const banner = document.getElementById("result-battle-banner");
+      const textEl = document.getElementById("result-battle-text");
+      const setBanner = (text, ok) => {
+        if (!banner) return;
+        banner.classList.remove("hidden");
+        banner.className = `rounded-xl p-3 text-left space-y-1 mt-2 border ${ok ? "bg-rose-50 border-rose-200" : "bg-slate-50 border-slate-200"}`;
+        if (textEl) textEl.textContent = text;
+      };
+      try {
+        const res = await supabaseClient.rpc("submit_battle_room_result", {
+          p_room_id: info.id,
+          p_score: Math.max(0, Math.min(1000, Number(info.score) || 0)),
+          p_elapsed: Math.max(0, Math.min(7200, Number(info.elapsedSec) || 0))
+        });
+        if (res && res.error) throw res.error;
+        const room = LeapRealtimeBattle.normalize(res && res.data);
+        if (room.id) {
+          cloudState.realtimeRoom = room;
+          broadcastRealtimeRoom(room);
+          renderRealtimeRoom();
+          updateRealtimeResultBanner(room);
+          if (room.status !== "completed") {
+            setBanner("🔴 結果を送信しました。相手の結果を待っています…", true);
+          }
+        } else {
+          setBanner("🔴 結果を送信しました。", true);
+        }
+      } catch (e) {
+        setBanner("🔴 結果を送信できませんでした。通信状態を確認してください。", false);
+      }
+    }
+
     // 週間対戦リーグ（B3）: 今週の確定対戦を勝点（勝3/分1/負0）で集計
     function renderFriendsBattleLeague() {
       const box = document.getElementById("social-battle-league");
@@ -1614,6 +2020,8 @@
 
     function renderFriendsBattles() {
       renderFriendsBattleLeague();
+      renderRealtimeBattleForm();
+      renderRealtimeRoom();
       const wrap = document.getElementById("social-battle-list");
       if (!wrap) return;
       if (typeof LeapFriendBattles === "undefined") { wrap.innerHTML = ""; return; }
@@ -2834,6 +3242,7 @@
           cloudState.friends = [];
           cloudState.goals = [];
           cloudState.battles = [];
+          leaveRealtimeRoom();
           cloudState.incoming = [];
           cloudState.outgoing = [];
           renderCloudAccount();

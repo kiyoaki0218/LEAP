@@ -872,7 +872,7 @@
       const style = effectiveQuizStyle();
       document.querySelectorAll("[data-quiz-status]").forEach(btn => {
         const st = btn.dataset.quizStatus;
-        const count = st === "all" ? counting.length : counting.filter(w => getWordStatus(w.id, style) === st).length;
+        const count = st === "all" ? counting.length : counting.filter(w => wordMatchesStatus(w.id, st, style)).length;
         const num = btn.querySelector(".quiz-status-count");
         if (num) num.textContent = String(count);
       });
@@ -1521,7 +1521,8 @@
         id: battleRun.id,
         questionIds: Array.isArray(battleRun.questionIds) ? battleRun.questionIds.slice() : [],
         subject: battleRun.subject || "leap",
-        label: battleRun.label || ""
+        label: battleRun.label || "",
+        realtime: !!battleRun.realtime
       } : null;
       battleStartedAt = battleRun ? Date.now() : 0;
       const forceNormal = !!(options && options.forceNormalMode) || !!battleRun;
@@ -2858,16 +2859,19 @@
       const accuracy = totalQ > 0 ? Math.round((quizState.correctCount / totalQ) * 100) : 0;
       const finalScore = Math.round(quizState.score);
 
-      // 非同期1対1対戦（B1）: 終了時に自分のスコアと時間をサーバーへ送る
+      // 非同期1対1対戦（B1）・リアルタイム対戦（B2）: 終了時に自分のスコアと時間をサーバーへ送る
       let battleFinishSummary = null;
       if (battleRunning) {
         const battleInfo = battleRunning;
         battleRunning = null;
-        if (!isAborted && battleInfo && typeof onFriendBattleFinished === "function") {
+        const finishHandler = battleInfo && battleInfo.realtime
+          ? (typeof onRealtimeBattleFinished === "function" ? onRealtimeBattleFinished : null)
+          : (typeof onFriendBattleFinished === "function" ? onFriendBattleFinished : null);
+        if (!isAborted && battleInfo && finishHandler) {
           const elapsedSec = Math.max(1, Math.round((Date.now() - battleStartedAt) / 1000));
           battleFinishSummary = { id: battleInfo.id, score: quizState.correctCount, total: totalQ, elapsedSec: elapsedSec };
           try {
-            onFriendBattleFinished({ id: battleInfo.id, score: quizState.correctCount, total: totalQ, elapsedSec: elapsedSec });
+            finishHandler({ id: battleInfo.id, score: quizState.correctCount, total: totalQ, elapsedSec: elapsedSec });
           } catch (e) {}
         }
       }

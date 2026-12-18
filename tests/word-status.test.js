@@ -71,14 +71,31 @@ test("単語全体: 片方向だけなら settled（定着）で止まる", () =
   assert.strictEqual(WS.nextStep(s, { strictMaster: true }), "和英（日→英）が未プレイ");
 });
 
-test("マスター: 英→日と和英の両方が条件を満たすと mastered", () => {
+test("マスター: 英→日と和英の両方が条件を満たすと mastered（分野別は別枠）", () => {
   const s = stat({
     correct: 8, total: 8,
     byStyle: { normal: { correct: 4, total: 4 }, ja_to_en: { correct: 4, total: 4 } }
   });
   assert.strictEqual(WS.statusOf(s, { strictMaster: true }), "mastered");
-  assert.strictEqual(WS.statusOfStyle(s, "normal"), "mastered");
-  assert.strictEqual(WS.statusOfStyle(s, "listening"), "mastered");
+  assert.strictEqual(WS.isMastered(s, { strictMaster: true }), true);
+  // マスターでも分野別の状態はその分野の記録だけで判定する（未プレイは未学習）
+  assert.strictEqual(WS.statusOfStyle(s, "normal"), "settled");
+  assert.strictEqual(WS.statusOfStyle(s, "ja_to_en"), "settled");
+  assert.strictEqual(WS.statusOfStyle(s, "listening"), "unlearned");
+});
+
+test("マスターでも、リスニングの記録が弱ければリスニングは weak のまま", () => {
+  const s = stat({
+    correct: 33, total: 34,
+    byStyle: {
+      normal: { correct: 30, total: 30 },
+      ja_to_en: { correct: 3, total: 3 },
+      listening: { correct: 0, total: 1 }
+    }
+  });
+  assert.strictEqual(WS.isMastered(s), true);
+  assert.strictEqual(WS.statusOfStyle(s, "normal"), "settled");
+  assert.strictEqual(WS.statusOfStyle(s, "listening"), "weak");
 });
 
 test("マスター: 和英の正答率が低いと settled", () => {
@@ -105,15 +122,72 @@ test("旧データ: 和英だけ残し、それ以外の分野は未学習から
   assert.strictEqual(WS.statusOf(s), "learning");
 });
 
-test("旧データ: 両方向マスターだった単語は mastered を引き継ぐ", () => {
+test("旧データ: 両方向マスターだった単語は mastered を引き継ぐ（分野別は未学習）", () => {
   const s = stat({ correct: 6, total: 6, jaToEnStats: { correct: 3, total: 3 } });
   assert.strictEqual(WS.legacyMastered(s), true);
   assert.strictEqual(WS.statusOf(s), "mastered");
-  assert.strictEqual(WS.statusOfStyle(s, "listening"), "mastered");
+  assert.strictEqual(WS.isMastered(s), true);
+  assert.strictEqual(WS.statusOfStyle(s, "ja_to_en"), "settled");
+  assert.strictEqual(WS.statusOfStyle(s, "listening"), "unlearned");
   // 旧データで片方向だけならマスターではない
   const one = stat({ correct: 6, total: 6 });
   assert.strictEqual(WS.legacyMastered(one), false);
   assert.strictEqual(WS.statusOf(one), "unlearned");
+});
+
+test("ensureMasteredStyles: 旧マスター語の英→日と和英に定着タグを付ける", () => {
+  const s = stat({ correct: 6, total: 6, jaToEnStats: { correct: 3, total: 3 } });
+  assert.strictEqual(WS.ensureMasteredStyles(s), true);
+  assert.strictEqual(s.mastered, true);
+  assert.strictEqual(WS.isMastered(s), true);
+  assert.strictEqual(WS.statusOfStyle(s, "normal"), "settled");
+  assert.strictEqual(WS.statusOfStyle(s, "ja_to_en"), "settled");
+  assert.strictEqual(WS.statusOfStyle(s, "listening"), "unlearned");
+  assert.deepStrictEqual(s.byStyle.normal, { correct: 3, total: 3 });
+  assert.deepStrictEqual(s.byStyle.ja_to_en, { correct: 3, total: 3 });
+  assert.strictEqual(s.styleMasterMigrated, true);
+});
+
+test("ensureMasteredStyles: リスニングだけで作ったマスターも英→日/和英に定着タグを付ける", () => {
+  const s = stat({
+    correct: 8, total: 8,
+    byStyle: {
+      listening: { correct: 4, total: 4 },
+      ja_to_en: { correct: 4, total: 4 }
+    }
+  });
+  assert.strictEqual(WS.isMastered(s), true);
+  WS.ensureMasteredStyles(s);
+  assert.strictEqual(WS.statusOfStyle(s, "normal"), "settled");
+  assert.strictEqual(WS.statusOfStyle(s, "ja_to_en"), "settled");
+  assert.strictEqual(WS.statusOfStyle(s, "listening"), "settled");
+  assert.deepStrictEqual(s.byStyle.normal, { correct: 3, total: 3 });
+  assert.deepStrictEqual(s.byStyle.ja_to_en, { correct: 4, total: 4 });
+});
+
+test("ensureMasteredStyles: 既存の定着記録は減らさず、移行後は再適用しない", () => {
+  const s = stat({
+    correct: 13, total: 14, mastered: true,
+    byStyle: {
+      normal: { correct: 10, total: 10 },
+      ja_to_en: { correct: 3, total: 4 }
+    }
+  });
+  WS.ensureMasteredStyles(s);
+  assert.deepStrictEqual(s.byStyle.normal, { correct: 10, total: 10 });
+  assert.deepStrictEqual(s.byStyle.ja_to_en, { correct: 4, total: 4 });
+  // 一度移行した後に間違えて定着条件を外れても、再読み込みで戻さない
+  s.byStyle.normal = { correct: 3, total: 4 };
+  assert.strictEqual(WS.ensureMasteredStyles(s), false);
+  assert.strictEqual(WS.statusOfStyle(s, "normal"), "learning");
+});
+
+test("ensureMasteredStyles: マスターでない語には定着タグを付けず、移行済みにする", () => {
+  const s = stat({ correct: 0, total: 2, byStyle: { normal: { correct: 0, total: 2 } } });
+  WS.ensureMasteredStyles(s);
+  assert.strictEqual(WS.statusOfStyle(s, "normal"), "weak");
+  assert.strictEqual(WS.statusOfStyle(s, "ja_to_en"), "unlearned");
+  assert.strictEqual(s.styleMasterMigrated, true);
 });
 
 test("summaryOf は分野別の平均と最弱分野を返す", () => {
@@ -149,7 +223,8 @@ test("recordAnswer は旧マスターの印を保存し、分野別には加算�
   const s = stat({ correct: 6, total: 6, jaToEnStats: { correct: 3, total: 3 } });
   WS.recordAnswer(s, "listening", true);
   assert.strictEqual(s.mastered, true);
-  assert.strictEqual(WS.statusOfStyle(s, "listening"), "mastered");
+  assert.strictEqual(WS.isMastered(s), true);
+  assert.strictEqual(WS.statusOfStyle(s, "listening"), "learning");
   assert.deepStrictEqual(WS.byStyleOf(s).ja_to_en, { correct: 3, total: 3 });
 });
 

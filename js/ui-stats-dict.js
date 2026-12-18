@@ -760,8 +760,17 @@
       mastered: "マスター"
     };
 
-    // 判定は LeapWordStatus に一元化。style を渡すとその出題スタイルの記録だけで判定し、
-    // マスター済みの単語は単語全体の状態（mastered）を返す。
+    // マスターは単語全体の別枠（分野別の状態とは重複してよい）
+    function isWordMastered(id) {
+      const s = (userData.wordStats || {})[id];
+      if (!s) return false;
+      if (typeof LeapWordStatus !== "undefined" && LeapWordStatus.isMastered) return LeapWordStatus.isMastered(s);
+      if (s.mastered === true) return true;
+      return getWordStatus(id) === "mastered";
+    }
+
+    // 判定は LeapWordStatus に一元化。style を渡すとその出題スタイルの記録だけで判定する
+    // （マスター済みでも、その分野の状態は未学習/苦手/学習中/定着のまま）。
     function getWordStatus(id, style) {
       const s = (userData.wordStats || {})[id];
       if (!s) return "unlearned";
@@ -810,13 +819,15 @@
 
     function wordMatchesStatus(id, status, style) {
       if (!status || status === "all") return true;
+      if (status === "mastered") return isWordMastered(id);
       return getWordStatus(id, style) === status;
     }
 
     // 複数選択（いずれかに一致＝OR。範囲やPartとはANDで組み合わせる）
+    // マスターは別枠なので、分野別の状態と重複して一致する
     function wordMatchesStatuses(id, statuses, style) {
       if (!Array.isArray(statuses) || statuses.length === 0) return true;
-      return statuses.includes(getWordStatus(id, style));
+      return statuses.some(st => wordMatchesStatus(id, st, style));
     }
 
     let dictionaryFilter = { parts: [], start: "", end: "", statuses: [], letter: "" };
@@ -881,7 +892,7 @@
         const wordEl = document.createElement("div");
         wordEl.className = "font-bold text-slate-900 text-sm break-words flex items-center justify-between gap-2";
         
-        // 単語学習ステータスバッジ: 選択中の出題スタイル別の状態（マスターは単語全体）
+        // 単語学習ステータスバッジ: 選択中の出題スタイル別の状態＋別枠のマスター（重複可）
         const st = (userData.wordStats || {})[w.id];
         const listStyle = effectiveQuizStyle();
         let statusBadge = '<span class="text-[10px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded shrink-0">未学習</span>';
@@ -891,21 +902,18 @@
             ? LeapWordStatus.summaryOf(st)
             : null;
           const styleStat = (sum && sum.byStyle && sum.byStyle[listStyle]) || { correct: 0, total: 0 };
-          const playedStyle = status === "mastered" || styleStat.total > 0;
-          if (playedStyle) {
-            const avg = status === "mastered" && sum && sum.avg != null
-              ? sum.avg
-              : Math.round((styleStat.correct / styleStat.total) * 100);
-            const cls = status === "mastered"
-              ? "text-amber-800 bg-amber-100"
-              : status === "weak" ? "text-rose-800 bg-rose-100" : "text-emerald-800 bg-emerald-100";
-            const icon = status === "mastered" ? "👑" : "";
+          if (styleStat.total > 0) {
+            const avg = Math.round((styleStat.correct / styleStat.total) * 100);
+            const cls = status === "weak" ? "text-rose-800 bg-rose-100" : "text-emerald-800 bg-emerald-100";
             const label = WORD_STATUS_LABEL[status] || "学習中";
             const weakest = (sum && sum.weakest && sum.played.length > 1 && sum.weakest.pct < 100)
               ? `<span class="block text-[9px] font-bold text-slate-400">最弱 ${escapeHtml(sum.weakest.short)} ${sum.weakest.pct}%</span>`
               : "";
-            statusBadge = `<span class="text-[10px] font-bold ${cls} px-1.5 py-0.2 rounded shrink-0 text-right leading-tight">${icon}${label} ${avg}%${weakest}</span>`;
+            statusBadge = `<span class="text-[10px] font-bold ${cls} px-1.5 py-0.2 rounded shrink-0 text-right leading-tight">${label} ${avg}%${weakest}</span>`;
           }
+        }
+        if (isWordMastered(w.id)) {
+          statusBadge += '<span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.2 rounded shrink-0">👑マスター</span>';
         }
         wordEl.innerHTML = `<span class="flex items-center gap-1.5 flex-wrap min-w-0"><span>${escapeHtml(w.word)}</span>${posBadgesHtml(w)}</span>${statusBadge}`;
 
@@ -938,6 +946,7 @@
           num: numVal,
           part: String(w.part || 1),
           status: getWordStatus(w.id, listStyle),
+          mastered: isWordMastered(w.id),
           searchKana: normalizeSearchText([w.reading || "", w.yomi || "", kanaFromKanji(w.word)].filter(Boolean).join(" ")),
           letter: w.subject === "kobun"
             ? kanaRow(normalizeSearchText(w.reading || w.word || "").charAt(0))
@@ -1124,11 +1133,13 @@
       if (typeof LeapWordStatus !== "undefined" && LeapWordStatus.summaryOf
         && w.id != null && wordStat && Number(wordStat.total) > 0) {
         const sum = LeapWordStatus.summaryOf(wordStat);
-        const statusLabel = {
-          unlearned: "未学習", weak: "苦手", learning: "学習中", settled: "定着", mastered: "マスター"
-        }[LeapWordStatus.statusOf(wordStat)] || "学習中";
+        const wholeStatus = LeapWordStatus.statusOf(wordStat);
+        const mastered = (typeof LeapWordStatus.isMastered === "function") ? LeapWordStatus.isMastered(wordStat) : wholeStatus === "mastered";
+        const statusLabel = mastered
+          ? "👑 マスター（別枠）"
+          : ({ unlearned: "未学習", weak: "苦手", learning: "学習中", settled: "定着", mastered: "マスター" }[wholeStatus] || "学習中");
         const styleLabel = (style) => ({
-          unlearned: "未学習", weak: "苦手", learning: "学習中", settled: "定着", mastered: "マスター"
+          unlearned: "未学習", weak: "苦手", learning: "学習中", settled: "定着"
         }[LeapWordStatus.statusOfStyle(wordStat, style)] || "未学習");
         const summaryText = (sum.avg == null)
           ? "未プレイ"
@@ -1164,7 +1175,7 @@
           + `<thead><tr class="text-[10px] text-slate-400"><th class="text-left font-bold py-1 pr-2">分野</th><th class="text-right font-bold py-1 px-1">判定</th><th class="text-right font-bold py-1 px-2">正答率</th><th class="text-right font-bold py-1 pl-2">回数</th></tr></thead>`
           + `<tbody>${rows}</tbody>`
           + `</table>`
-          + `<p class="text-[10px] text-slate-400 mt-2 leading-relaxed">「未プレイ」はまだその分野で解いていない分野です（分野別の記録は 2026-12 以降）。</p>`
+          + `<p class="text-[10px] text-slate-400 mt-2 leading-relaxed">「未プレイ」はまだその分野で解いていない分野です（分野別の記録は 2026-12 以降）。マスターは単語全体の別枠で、分野別の判定とは重複します。</p>`
           + `</div>`
           + `</details>`;
       }
@@ -1711,7 +1722,7 @@
       const statusStyleLabel = document.getElementById("dict-status-style-label");
       if (statusStyleLabel && typeof LeapWordStatus !== "undefined" && LeapWordStatus.STYLE_LABELS) {
         const label = LeapWordStatus.STYLE_LABELS[effectiveQuizStyle()] || "";
-        statusStyleLabel.textContent = `選択中の出題スタイル（${label}）の状況で絞り込み`;
+        statusStyleLabel.textContent = `選択中の出題スタイル（${label}）の状況で絞り込み（マスターは別枠・重複可）`;
       }
       const dictChip = (active) => "px-2.5 py-1 text-[11px] font-bold rounded-md border transition cursor-pointer " +
         (active ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 border-slate-300 hover:bg-slate-100");
@@ -1878,7 +1889,10 @@
       dictionaryEntries.forEach(entry => {
         let hit = true;
         if (dictionaryFilter.parts.length > 0 && !dictionaryFilter.parts.includes(entry.part)) hit = false;
-        if (hit && dictionaryFilter.statuses.length > 0 && !dictionaryFilter.statuses.includes(entry.status)) hit = false;
+        if (hit && dictionaryFilter.statuses.length > 0) {
+          const matchedStatus = dictionaryFilter.statuses.some(st => st === "mastered" ? entry.mastered : entry.status === st);
+          if (!matchedStatus) hit = false;
+        }
         if (hit && dictionaryFilter.letter) hit = entry.letter === dictionaryFilter.letter;
         const targetNum = (isKobun && typeof entry.num === "number") ? entry.num : entry.id;
         if (hit && startNum !== null && !Number.isNaN(startNum) && targetNum < startNum) hit = false;
