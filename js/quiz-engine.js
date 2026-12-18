@@ -865,11 +865,23 @@
       return getPoolForParts(parts);
     }
 
-    // 学習状況チップに、いまの範囲での該当語数を出す（例文モードでは例文のある語だけで数える）
+    // 出題スタイルごとに、実際にそのスタイルで出題できる語だけに絞る
+    // （startQuizWithPool の絞り込みと同じ条件。語数・ヒント・出題を一致させる）
+    function statusFilterEligiblePool(pool, style) {
+      if (style === "context") return pool.filter(w => getContextData(w));
+      if (style === "chunk") {
+        if (typeof LEAP_CHUNK_DATA === "undefined" || typeof LeapChunkQuiz === "undefined") return [];
+        const index = chunkIndexByWord();
+        return pool.filter(w => !!LeapChunkQuiz.pick(index[w.id]));
+      }
+      return pool;
+    }
+
+    // 学習状況チップに、いまの範囲での該当語数を出す（出題できる語だけで数える）
     function updateQuizStatusCounts(base) {
       const pool = base || getQuizBasePool();
-      const counting = effectiveQuizStyle() === "context" ? pool.filter(w => getContextData(w)) : pool;
       const style = effectiveQuizStyle();
+      const counting = statusFilterEligiblePool(pool, style);
       document.querySelectorAll("[data-quiz-status]").forEach(btn => {
         const st = btn.dataset.quizStatus;
         const count = st === "all" ? counting.length : counting.filter(w => wordMatchesStatus(w.id, st, style)).length;
@@ -886,25 +898,41 @@
       const filters = getQuizStatusFilters();
       const style = effectiveQuizStyle();
       const base = getQuizBasePool();
+      const eligible = statusFilterEligiblePool(base, style);
       // チップの語数（updateQuizStatusCounts）と同じ出題スタイル別の判定を使う
-      const matched = base.filter(w => wordMatchesStatuses(w.id, filters, style)).length;
+      const matched = eligible.filter(w => wordMatchesStatuses(w.id, filters, style)).length;
       updateQuizStatusCounts(base);
 
-      if (effectiveQuizStyle() === "context") {
-        // 例文モードでも学習状況フィルターを効かせ、該当語数を例文あり語数と並べて出す
-        const withExample = currentSubject === "kobun"
-          ? base.filter(w => hasKobunExample(w)).length
-          : base.filter(w => getContextData(w)).length;
-        const matchedWithExample = base.filter(w => (currentSubject === "kobun" ? hasKobunExample(w) : getContextData(w)) && wordMatchesStatuses(w.id, filters, style)).length;
+      if (style === "context") {
+        // 例文モードでも学習状況フィルターを効かせ、該当語数を出題できる語数と並べて出す
+        const withExample = eligible.length;
+        const matchedWithExample = matched;
+        const label = currentSubject === "kobun" ? "出題可" : "例文あり";
         if (withExample === 0) {
-          el.textContent = `例文データのある単語がありません（0 / ${base.length} 語）`;
+          el.textContent = currentSubject === "kobun"
+            ? `出題できる単語がありません（0 / ${base.length} 語）`
+            : `例文データのある単語がありません（0 / ${base.length} 語）`;
           el.className = "text-[11px] font-bold text-rose-600";
         } else if (filters.length === 0) {
-          el.textContent = `例文あり ${withExample} 語 / ${base.length} 語`;
+          el.textContent = `${label} ${withExample} 語 / ${base.length} 語`;
           el.className = "text-[11px] font-bold text-emerald-600";
         } else {
-          el.textContent = `該当 ${matchedWithExample} 語 / 例文あり ${withExample} 語`;
+          el.textContent = `該当 ${matchedWithExample} 語 / ${label} ${withExample} 語`;
           el.className = `text-[11px] font-bold ${matchedWithExample === 0 ? "text-rose-600" : "text-emerald-600"}`;
+        }
+        return;
+      }
+
+      if (style === "chunk") {
+        if (eligible.length === 0) {
+          el.textContent = `頻出コラムのある単語がありません（0 / ${base.length} 語）`;
+          el.className = "text-[11px] font-bold text-rose-600";
+        } else if (filters.length === 0) {
+          el.textContent = `チャンク出題可 ${eligible.length} 語 / ${base.length} 語`;
+          el.className = "text-[11px] font-bold text-emerald-600";
+        } else {
+          el.textContent = `該当 ${matched} 語 / チャンク出題可 ${eligible.length} 語`;
+          el.className = `text-[11px] font-bold ${matched === 0 ? "text-rose-600" : "text-emerald-600"}`;
         }
         return;
       }
@@ -2204,9 +2232,17 @@
         : Object.keys(log).reduce((sum, k) => sum + (Number(log[k]) || 0), 0);
       const words = ALL_WORDS || [];
       const stats = userData.wordStats || {};
-      const mastered = words.filter(w => getWordStatus(w.id) === "mastered").length;
-      const settled = words.filter(w => getWordStatus(w.id) === "settled").length;
-      const weak = Object.keys(userData.weakWords || {}).filter(id => Number(id) >= 10000 ? currentSubject === "kobun" : currentSubject === "leap").length;
+      const statusOfWord = (id) => (typeof LeapWordStatus !== "undefined" && LeapWordStatus.statusOf)
+        ? LeapWordStatus.statusOf(stats[id])
+        : getWordStatus(id);
+      // 学習状況フィルタ・辞典と同じ「単語全体」の判定で数える（苦手も weakWords ではなく状態から数える）
+      let mastered = 0, settled = 0, weak = 0;
+      words.forEach(w => {
+        const st = statusOfWord(w.id);
+        if (st === "mastered") mastered++;
+        else if (st === "settled") settled++;
+        else if (st === "weak") weak++;
+      });
 
       const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
       setText("stats-streak", String(userData.streak || 0));
@@ -2266,8 +2302,8 @@
         parts.forEach((p) => {
           const partWords = getPoolForParts([p]);
           const total = partWords.length;
-          const m = partWords.filter(w => getWordStatus(w.id) === "mastered").length;
-          const s = partWords.filter(w => getWordStatus(w.id) === "settled").length;
+          const m = partWords.filter(w => statusOfWord(w.id) === "mastered").length;
+          const s = partWords.filter(w => statusOfWord(w.id) === "settled").length;
           const studied = partWords.filter(w => (stats[w.id] && Number(stats[w.id].total) > 0)).length;
           const rate = total > 0 ? Math.round(((m + s) / total) * 100) : 0;
           const row = document.createElement("div");

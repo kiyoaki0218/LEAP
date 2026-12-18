@@ -162,16 +162,17 @@
       let unlearned = 0, weak = 0, learning = 0, settled = 0, mastered = 0, answered = 0, correct = 0;
       (ids || []).forEach((id) => {
         const s = map[id];
-        if (!s || !cloudNum(s.total)) { unlearned += 1; return; }
-        const total = cloudNum(s.total);
-        const cor = cloudNum(s.correct);
-        answered += total;
-        correct += cor;
-        // 判定は辞典・学習記録と同じ LeapWordStatus.statusOf に揃える
+        const total = cloudNum(s && s.total);
+        const cor = cloudNum(s && s.correct);
         const pct = total ? Math.round((cor / total) * 100) : 0;
+        // 判定は辞典・学習記録と同じ LeapWordStatus.statusOf に揃える
+        // （旧 mastered フラグなど、total が 0 でも状態を持つ記録を未学習にしない）
         const status = (typeof LeapWordStatus !== "undefined" && LeapWordStatus.statusOf)
           ? LeapWordStatus.statusOf(s)
-          : (cor >= 3 && pct >= 90 ? "settled" : (pct < 50 ? "weak" : "learning"));
+          : (!total ? "unlearned" : (cor >= 3 && pct >= 90 ? "settled" : (pct < 50 ? "weak" : (cor >= 1 ? "learning" : "weak"))));
+        if (status === "unlearned") { unlearned += 1; return; }
+        answered += total;
+        correct += cor;
         if (status === "mastered") mastered += 1;
         else if (status === "settled") settled += 1;
         else if (status === "weak") weak += 1;

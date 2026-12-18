@@ -281,7 +281,7 @@ const MOCK_TIER_LABELS = { 1: "最難関", 2: "難関", 3: "中堅", 4: "チャ�
 - **Part から選択**: Part を複数選択（`selectedRange.partIds`）。全選択／全解除あり。
 - **カスタム範囲**: 開始 ID・終了 ID を直接入力（`getCustomRangeSelection()`）。ゾーンごとに保存キーが別。
 - 出題数: 10 / 20 / 50 / 100 / 全問 / 自由入力（1〜1000）。
-- 学習状況フィルタ（複数選択・OR）: `すべて` / `未学習` / `苦手` / `学習中` / `定着` / `マスター`。各チップには現在の範囲での該当語数を表示する（`updateQuizStatusCounts`）。**設定は出題スタイルごとに別々**に持ち、`getQuizStatusFilters()` が今のスタイル（`leap:|kobun:` ＋ `effectiveQuizStyle()`）の配列を返す。保存は `LEAP_QUIZ_STATUS_FILTER_V3`（`{"leap:normal":["weak"], ...}`）。見出しの `#quiz-status-scope` に「通常4択 の設定」のように対象スタイルを出す。
+- 学習状況フィルタ（複数選択・OR）: `すべて` / `未学習` / `苦手` / `学習中` / `定着` / `マスター`。各チップには現在の範囲でその出題スタイルに出題できる語だけの該当語数を表示する（`updateQuizStatusCounts` / `statusFilterEligiblePool`。例文は例文データのある語、チャンクは頻出コラムのある語）。**設定は出題スタイルごとに別々**に持ち、`getQuizStatusFilters()` が今のスタイル（`leap:|kobun:` ＋ `effectiveQuizStyle()`）の配列を返す。保存は `LEAP_QUIZ_STATUS_FILTER_V3`（`{"leap:normal":["weak"], ...}`）。見出しの `#quiz-status-scope` に「通常4択 の設定」のように対象スタイルを出す。
 - 例文・文脈テストでも同じ `wordStats` を更新するため、学習状況は通常4択と共通。例文モードでは「例文のある語」に絞ったうえで学習状況フィルタを適用し、ヒントに `該当 n 語 / 例文あり m 語` を表示する。
 
 学習状況の判定（`getWordStatus` / `LeapWordStatus.statusOfStyle`）:
@@ -612,7 +612,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 ## 7.5 学習記録（`screen-stats`）
 
 - ホームの「📊 学習記録（カレンダー）」から `navigate("screen-stats")` で開き、`renderStatsScreen()` が描画する。対象は**現在のゾーン**。
-- **集計カード**: 連続学習（`userData.streak`）／累計解答（`LeapWordStatus.lifetimeAnswers(userData)` = `dailyLog` 合計・`wordStats` 合計・`totalAnswers` の最大）／マスター語数（`getWordStatus() === "mastered"`）／苦手語数（`weakWords` のうち現在のゾーンに属するもの）。**単語詳細・フレンド比較の「累計解答」も同じ関数**を使う。
+- **集計カード**: 連続学習（`userData.streak`）／累計解答（`LeapWordStatus.lifetimeAnswers(userData)` = `dailyLog` 合計・`wordStats` 合計・`totalAnswers` の最大）／マスター語数・定着語数・苦手語数（現在のゾーンの `ALL_WORDS` を `LeapWordStatus.statusOf()` の単語全体判定で数える。苦手は `weakWords` ではなく状態が `weak` の語）。**単語詳細・フレンド比較の「累計解答」も同じ関数**を使う。
 - **学習カレンダー**: 直近12週（今日を含む・日曜始まり・最大84日）のヒートマップ。`userData.dailyLog` の日別解答数で色を段階分け（0 / 1–9 / 10–29 / 30–59 / 60+）。セルの `title` に日付と解答数を表示。スタイルは `assets/css/app.css` の `.cal-cell`（ダークモードは `html.dark` / `data-theme="dark"` で上書き）。
 - **Part別の定着率**: 現在のゾーンの有効 Part ごとに、定着＋マスター語数・割合バー（濃色＝マスター／淡色＝定着）・学習済み語数・内訳を表示。
 - **記録の仕組み**: `bumpDailyLog()` がクイズの1問解答ごと（正誤共通）に `dailyLog[today]` を +1 する。400日を超えた古い記録は削除。
@@ -1220,6 +1220,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-18 | 🔎 **学習状況まわりの数字を横断確認して揃えた**。① `js/quiz-engine.js` に `statusFilterEligiblePool(pool, style)` を追加し、通常の語数・該当語数・出題プールのすべてを「その出題スタイルで出題できる語」（例文あり、チャンクは頻出コラムあり）に揃えた。古文の例文モードでヒントが `hasKobunExample`、実際の出題が `getContextData` と別条件だったため、ヒントも `getContextData` 基準（ラベルは「出題可」）に統一。チャンクのヒントに「チャンク出題可 n 語」を表示。② 学習記録（`renderStatsScreen`）のマスター・定着・苦手カウントを `LeapWordStatus.statusOf()` の単語全体判定に統一し、苦手は `weakWords` ではなく状態が `weak` の語を数えるよう修正（`weakWords` は復習キュー用として維持）。Part別カウントも同じ関数を使用。③ `js/cloud-sync.js` の `tallyWordIds()` が `total` 0 の旧マスター記録を先に未学習扱いしていたのを、`statusOf()` で判定してから未学習を分ける順序に修正（フレンド比較の内訳）。`index.html` の `cloud-sync.js?v=leap-v114`・`quiz-engine.js?v=leap-v114`。`SERVICE.md` 更新。`updates_data.js` v110 追加。`APP_VER=leap-v114-status-counts-audit` / `CACHE=leap-v138`。|
 | 2026-12-18 | 🎯 **学習状況フィルタの語数と絞り込み結果を一致させた**。`js/quiz-engine.js` の `updateQuizStatusHint()`（該当語数・例文ありの該当語数）と `startQuiz()`（出題プールの絞り込み）が `wordMatchesStatuses()` に `style` を渡しておらず、チップの語数（出題スタイル別の `statusOfStyle()`）と該当語数・実際の出題（単語全体の `statusOf()`）が食い違っていた（例: チップは「学習中 118」なのに該当 0 語、定着の語数とマスターの重なりも不一致）。`effectiveQuizStyle()` を渡して全箇所を同じ判定に揃えた。`index.html` の `quiz-engine.js?v=leap-v113`。`SERVICE.md` 更新。`updates_data.js` v109 追加。`APP_VER=leap-v113-status-filter-style` / `CACHE=leap-v137`。|
 | 2026-12-18 | 🧭 **UI・内部コードの横断レビュー修正（モーダル・戻る操作・トースト）**。`js/core.js`: `showConfirm` の重複呼び出し時に前の確認をキャンセル解決、初期フォーカスと閉じた後のフォーカス復元を追加。`closeTopMostModal()` を追加し、`popstate`（端末の戻る）で開いている全モーダルを1つずつ閉じるよう拡張。クイズ1問目で戻る操作をしたとき、対戦中なら `finishQuiz(true)` で0問の結果を送ってから範囲選択へ戻るよう修正。`js/app-init.js`: `initModalKeyboard()` で Escape キーで手前のモーダルを閉じ、Tab キーでフォーカスをダイアログ内に保つ。`js/home-view.js`: `showToast` の連続表示で前のタイマーが新しいトーストを早く消す問題を修正（`toastHideTimer`）。`index.html`: モーダル5件に `role="dialog"` / `aria-modal` / ラベルを追加、✕ボタンに `aria-label="閉じる"`、`#toast` に `role="status" aria-live="polite"`、`:focus-visible` のフォーカス枠、スクリプトの `?v=` を最新化。`SERVICE.md` 更新。`APP_VER=leap-v112-modal-a11y-toast` / `CACHE=leap-v136`。|
 | 2026-12-18 | 🔴 **リアルタイム対戦の中断・切断対策とチーム情報の自動更新を追加**。`js/quiz-engine.js` で対戦中に中断（0問時を含む）しても `finishQuiz(true)` で途中結果を送信するよう変更し、`getActiveRealtimeBattleInfo()` を追加。`js/cloud-sync.js` は `pagehide` / `beforeunload` で keepalive fetch による結果送信を試行し、リアルタイム対戦の状態を5秒ごとに再取得（`startRealtimePolling`）。Realtime切断時やオンライン・タブ復帰・フォーカス時にも再取得する。チーム対抗戦は表示中45秒ごとの自動更新、手動🔄更新、更新前のクラウド反映、最終取得時刻表示を追加し、失敗時の再取得も整理。`SERVICE.md`・`ROADMAP_FEATURE_EXPANSION.md` 更新。`updates_data.js` v107 追加。`APP_VER=leap-v111-realtime-resilience-team-refresh` / `CACHE=leap-v135`。|
