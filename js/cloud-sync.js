@@ -79,11 +79,14 @@
       teamBattleLoadedFor: "",
       teamBattleLoading: false,
       teamBattleError: "",
+      teamBattleFetchedAt: 0,
+      teamPollTimer: null,
       realtimeRoom: null,
       realtimeChannel: null,
       realtimeChannelRoomId: "",
       realtimeStartedRoomId: "",
       realtimeTimer: null,
+      realtimePollTimer: null,
       pendingRealtimeRoom: "",
       incoming: [],
       outgoing: [],
@@ -1023,6 +1026,11 @@
       cloudState.socialTab = FRIENDS_TABS.indexOf(tab) >= 0 ? tab : "friends";
       renderSocial();
       if (cloudState.socialTab === "ranking") loadSeasonStatus(false);
+      if (cloudState.socialTab === "battles") {
+        startTeamBattlePolling();
+        refreshTeamBattle();
+        if (cloudState.realtimeRoom) refreshRealtimeRoom(cloudState.realtimeRoom.id);
+      }
     }
     function friendQuickStats(friend) {
       const qs = (friend && friend.profile && friend.profile.quick_stats) || {};
@@ -1055,9 +1063,11 @@
       if (cloudState.rankingScope === "global") loadGlobalRanking(false);
       if (cloudState.socialTab === "ranking") loadSeasonStatus(false);
       if (supabaseClient && cloudState.user) {
+        flushCloudPush();
         flushGoalProgress().catch(() => {}).then(() => loadSocialData()).then(() => {
           return claimGoalRewards(cloudState.goals).catch(() => {})
             .then(() => claimBattleRewards(cloudState.battles)).catch(() => {})
+            .then(() => (cloudState.socialTab === "battles" ? ensureTeamBattleLoaded(true) : Promise.resolve()))
             .then(() => {
               renderCloudAccount(); renderSocial();
             });
@@ -1650,7 +1660,24 @@
       }
     }
 
+    function stopRealtimePolling() {
+      if (cloudState.realtimePollTimer) { clearInterval(cloudState.realtimePollTimer); cloudState.realtimePollTimer = null; }
+    }
+
+    function startRealtimePolling(roomId) {
+      stopRealtimePolling();
+      if (!roomId) return;
+      cloudState.realtimePollTimer = setInterval(() => {
+        const cur = cloudState.realtimeRoom;
+        if (!cur || String(cur.id) !== String(roomId) || !cloudState.user) { stopRealtimePolling(); return; }
+        const st = typeof LeapRealtimeBattle !== "undefined" ? LeapRealtimeBattle.statusOf(cur) : "";
+        if (st === "completed" || st === "cancelled" || st === "expired") { stopRealtimePolling(); return; }
+        refreshRealtimeRoom(roomId);
+      }, 5000);
+    }
+
     function unsubscribeRealtimeRoom() {
+      stopRealtimePolling();
       if (cloudState.realtimeTimer) { clearTimeout(cloudState.realtimeTimer); cloudState.realtimeTimer = null; }
       const ch = cloudState.realtimeChannel;
       cloudState.realtimeChannel = null;
@@ -1703,6 +1730,7 @@
       try { channel.subscribe(); } catch (e) {}
       cloudState.realtimeChannel = channel;
       cloudState.realtimeChannelRoomId = roomId;
+      startRealtimePolling(roomId);
     }
 
     function applyRealtimeRoom(raw) {
@@ -1727,6 +1755,7 @@
       } else if (room.status === "completed") {
         updateRealtimeResultBanner(room);
       }
+      if (LeapRealtimeBattle.statusOf(room) === "expired") stopRealtimePolling();
     }
 
     function renderRealtimeBattleForm() {
@@ -2010,6 +2039,41 @@
       }
     }
 
+    // ページを閉じる・離れる瞬間のbest effort送信（途中結果を残して相手の待ちを解消）
+    function submitRealtimeResultOnHide() {
+      if (typeof getActiveRealtimeBattleInfo !== "function") return;
+      const info = getActiveRealtimeBattleInfo();
+      if (!info || !info.id || !SUPABASE_CONFIG.url || !SUPABASE_CONFIG.anonKey) return;
+      let token = "";
+      try {
+        const key = Object.keys(localStorage).find(k => /^sb-.*-auth-token$/.test(k));
+        if (key) {
+          const saved = JSON.parse(localStorage.getItem(key) || "null");
+          token = (saved && saved.access_token) || (saved && saved.currentSession && saved.currentSession.access_token) || "";
+        }
+      } catch (e) {}
+      try {
+        fetch(SUPABASE_CONFIG.url.replace(/\/$/, "") + "/rest/v1/rpc/submit_battle_room_result", {
+          method: "POST",
+          keepalive: true,
+          headers: {
+            "Content-Type": "application/json",
+            apikey: SUPABASE_CONFIG.anonKey,
+            Authorization: "Bearer " + (token || SUPABASE_CONFIG.anonKey)
+          },
+          body: JSON.stringify({
+            p_room_id: info.id,
+            p_score: Math.max(0, Math.min(1000, Number(info.score) || 0)),
+            p_elapsed: Math.max(0, Math.min(7200, Number(info.elapsedSec) || 0))
+          })
+        }).catch(() => {});
+      } catch (e) {}
+    }
+    if (typeof window !== "undefined" && window.addEventListener) {
+      window.addEventListener("pagehide", submitRealtimeResultOnHide);
+      window.addEventListener("beforeunload", submitRealtimeResultOnHide);
+    }
+
     // ===== チーム対抗戦（B8: 3人1組の合計スコア） =====
     function teamBattleErrorText(err) {
       const code = String((err && err.code) || "");
@@ -2024,6 +2088,25 @@
       return "チーム情報を取得できませんでした。通信状態を確認してください。";
     }
 
+    function stopTeamBattlePolling() {
+      if (cloudState.teamPollTimer) { clearInterval(cloudState.teamPollTimer); cloudState.teamPollTimer = null; }
+    }
+
+    function startTeamBattlePolling() {
+      if (cloudState.teamPollTimer) return;
+      cloudState.teamPollTimer = setInterval(() => {
+        if (!supabaseClient || !cloudState.user) { stopTeamBattlePolling(); return; }
+        const scr = document.getElementById("screen-friends");
+        if (!scr || scr.classList.contains("hidden") || cloudState.socialTab !== "battles") return;
+        ensureTeamBattleLoaded(true);
+      }, 45000);
+    }
+
+    function refreshTeamBattle() {
+      if (!supabaseClient || !cloudState.user) return Promise.resolve();
+      return ensureTeamBattleLoaded(true);
+    }
+
     function ensureTeamBattleLoaded(force) {
       if (!supabaseClient || !cloudState.user) return Promise.resolve();
       if (typeof LeapTeamBattle === "undefined") return Promise.resolve();
@@ -2031,13 +2114,18 @@
       cloudState.teamBattleLoadedFor = cloudState.user.id;
       cloudState.teamBattleLoading = true;
       cloudState.teamBattleError = "";
-      return supabaseClient.rpc("get_team_leaderboard", { p_limit: 50 }).then((res) => {
+      // 手動・自動更新時は自分の学習データを先にクラウドへ反映してからランキングを取得する
+      const prep = force && typeof cloudPush === "function"
+        ? Promise.resolve(cloudPush("team")).catch(() => false)
+        : Promise.resolve(false);
+      return prep.then(() => supabaseClient.rpc("get_team_leaderboard", { p_limit: 50 })).then((res) => {
         if (res && res.error) throw res.error;
         let data = res ? res.data : [];
         if (typeof data === "string") { try { data = JSON.parse(data); } catch (e) { data = []; } }
         if (data && !Array.isArray(data) && Array.isArray(data.teams)) data = data.teams;
         cloudState.teamTeams = Array.isArray(data) ? data : [];
         cloudState.teamBattleError = "";
+        cloudState.teamBattleFetchedAt = Date.now();
       }).catch((err) => {
         // 失敗時も取得済み扱いにして自動リトライの無限ループを防ぐ（再更新で取り直す）
         cloudState.teamBattleLoadedFor = cloudState.user ? cloudState.user.id : "";
@@ -2053,6 +2141,7 @@
       if (!wrap) return;
       if (!cloudState.user || typeof LeapTeamBattle === "undefined") { wrap.innerHTML = ""; return; }
       const uid = cloudState.user.id;
+      startTeamBattlePolling();
       if (cloudState.teamBattleLoadedFor !== uid && !cloudState.teamBattleLoading) {
         ensureTeamBattleLoaded(false);
       }
@@ -2109,9 +2198,10 @@
       wrap.innerHTML = `<div class="bg-white border border-indigo-200 rounded-2xl p-3 shadow-sm space-y-2">
         <div class="flex items-center justify-between gap-2">
           <p class="text-xs font-bold text-slate-700">🧑‍🤝‍🧑 チーム対抗戦（3人1組）</p>
-          <span class="text-[10px] font-bold text-slate-400 shrink-0">毎週リセット</span>
+          <button type="button" onclick="refreshTeamBattle()" class="px-2 py-1 bg-white hover:bg-slate-50 border border-indigo-200 text-indigo-700 text-[10px] font-bold rounded-md transition shrink-0 cursor-pointer">🔄 更新</button>
         </div>
-        <p class="text-[10px] text-slate-400 leading-relaxed">3人の今週EXPの合計スコアで他のチームと競います。チームを作って招待コードを友達に渡すか、コードを入力して参加してください（1人1チーム・最大3人）。</p>
+        <p class="text-[10px] text-slate-400 leading-relaxed">3人の今週EXPの合計スコアで他のチームと競います。チームを作って招待コードを友達に渡すか、コードを入力して参加してください（1人1チーム・最大3人）。メンバーの最新EXPは各自の同期後に反映されます。</p>
+        <p class="text-[10px] text-slate-400">${cloudState.teamBattleFetchedAt ? `最終取得 ${new Date(cloudState.teamBattleFetchedAt).toLocaleTimeString("ja-JP")}・45秒ごとに自動更新` : "45秒ごとに自動更新"}</p>
         ${cloudState.teamBattleLoading ? `<p class="text-[11px] text-slate-400">読み込み中...</p>` : ""}
         ${cloudState.teamBattleError ? `<p class="text-[11px] font-bold text-rose-600 leading-relaxed">${escapeHtml(cloudState.teamBattleError)}</p>` : ""}
         ${mineHtml}
@@ -3408,6 +3498,15 @@
 
     function initCloud() {
       try { cloudState.shareDetailedLogs = localStorage.getItem(CLOUD_SHARE_KEY) !== "0"; } catch (e) {}
+      const refreshOnResume = () => {
+        if (!cloudState.user) return;
+        if (cloudState.realtimeRoom) refreshRealtimeRoom(cloudState.realtimeRoom.id);
+        const scr = document.getElementById("screen-friends");
+        if (scr && !scr.classList.contains("hidden") && cloudState.socialTab === "battles") ensureTeamBattleLoaded(true);
+      };
+      window.addEventListener("online", refreshOnResume);
+      window.addEventListener("focus", refreshOnResume);
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refreshOnResume(); });
       renderCloudAccount();
       renderSocial();
       if (!supabaseClient) return;
@@ -3436,6 +3535,8 @@
           cloudState.goals = [];
           cloudState.battles = [];
           leaveRealtimeRoom();
+          stopTeamBattlePolling();
+          cloudState.teamBattleFetchedAt = 0;
           cloudState.incoming = [];
           cloudState.outgoing = [];
           renderCloudAccount();

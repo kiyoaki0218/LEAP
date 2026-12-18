@@ -2803,8 +2803,21 @@
 中断すると結果画面へ移動します（獲得済みのコインは保存されます）。`;
     }
 
+    // ページ離脱時の緊急送信用: 進行中のリアルタイム対戦の現在スコアと時間を返す
+    function getActiveRealtimeBattleInfo() {
+      if (!battleRunning || !battleRunning.realtime) return null;
+      if (!quizState || !Array.isArray(quizState.questions) || !quizState.questions.length) return null;
+      return {
+        id: battleRunning.id,
+        score: Math.max(0, Number(quizState.correctCount) || 0),
+        elapsedSec: Math.max(1, Math.round((Date.now() - battleStartedAt) / 1000))
+      };
+    }
+
     async function abortQuiz() {
       if (quizState.currentIndex === 0) {
+        // 対戦中は0問でも中断結果を送り、相手を待たせ続けない
+        if (battleRunning) { finishQuiz(true); return; }
         navigate("screen-home");
         return;
       }
@@ -2867,11 +2880,14 @@
         const finishHandler = battleInfo && battleInfo.realtime
           ? (typeof onRealtimeBattleFinished === "function" ? onRealtimeBattleFinished : null)
           : (typeof onFriendBattleFinished === "function" ? onFriendBattleFinished : null);
-        if (!isAborted && battleInfo && finishHandler) {
+        // 中断時もリアルタイム対戦は途中結果（0問なら0点）を送信し、相手の待ち状態を解消する
+        const shouldSend = !isAborted || !!(battleInfo && battleInfo.realtime);
+        if (shouldSend && battleInfo && finishHandler) {
           const elapsedSec = Math.max(1, Math.round((Date.now() - battleStartedAt) / 1000));
-          battleFinishSummary = { id: battleInfo.id, score: quizState.correctCount, total: totalQ, elapsedSec: elapsedSec };
+          const reportTotal = isAborted ? Math.max(1, quizState.questions.length) : totalQ;
+          battleFinishSummary = { id: battleInfo.id, score: quizState.correctCount, total: reportTotal, elapsedSec: elapsedSec, aborted: !!isAborted };
           try {
-            finishHandler({ id: battleInfo.id, score: quizState.correctCount, total: totalQ, elapsedSec: elapsedSec });
+            finishHandler({ id: battleInfo.id, score: quizState.correctCount, total: reportTotal, elapsedSec: elapsedSec, aborted: !!isAborted });
           } catch (e) {}
         }
       }
