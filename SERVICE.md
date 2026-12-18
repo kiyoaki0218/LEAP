@@ -73,13 +73,13 @@
 | 永続化 | localStorage（＋任意で Supabase） | キー一覧は §11 |
 | クラウド（任意） | Supabase JS v2（CDN） / Postgres / Auth / RLS | `supabase_config.js` が未設定なら初期化しない。anon / publishable key のみ使用（service_role は使わない） |
 | 管理画面 | `admin.html` ＋ `js/admin.js`（別ページ・`noindex`） | Supabase Auth ＋ `admin_users` 許可リスト。`admin.html` と `js/admin.js` は SW のキャッシュ対象外（Network-First）。`js/admin.js` は `?v=` 付きで読み込む |
-| オフライン | `sw.js`（Cache API） | キャッシュ名 `leap-v135`、Network-First。Supabase・認証コールバック・`admin.html`・`js/admin.js` は Network-Only |
+| オフライン | `sw.js`（Cache API） | キャッシュ名 `leap-v136`、Network-First。Supabase・認証コールバック・`admin.html`・`js/admin.js` は Network-Only |
 | PWA | `manifest.json`、アイコン各種 | standalone 表示、theme `#059669` |
 | ビルド | なし | `.js` データは `<script>` で直接読む |
 
 ### キャッシュ更新の仕組み
 
-- `index.html` 冒頭の `APP_VER`（現在 `leap-v111-realtime-resilience-team-refresh`）が `localStorage.LEAP_APP_CACHE_VER` と違えば、全 Cache を削除。
+- `index.html` 冒頭の `APP_VER`（現在 `leap-v112-modal-a11y-toast`）が `localStorage.LEAP_APP_CACHE_VER` と違えば、全 Cache を削除。
 - `sw.js` は `install` で `skipWaiting()`、`activate` で旧キャッシュ削除＋`clients.claim()`。
 - 新しい Service Worker が `installed` になったときは**勝手にリロードせず**、画面下に「✨ 新しいバージョンがあります / 更新する」バナー（`#app-update-banner`、`showAppUpdateBanner` / `applyAppUpdate`）を出す。
 - 取得は Network-First（HTML は常に最新、オフライン時のみキャッシュ）。
@@ -1095,7 +1095,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 ├── assets/
 │   └── css/app.css            アプリ固有 CSS（旧 index.html 内の <style> ほか）
 ├── manifest.json              PWA マニフェスト
-├── sw.js                      Service Worker（キャッシュ leap-v135 / Network-First）
+├── sw.js                      Service Worker（キャッシュ leap-v136 / Network-First）
 ├── words_data.js              LEAP_WORDS_DATA（2,300語）
 ├── examples_data.js           LEAP_WORD_DETAILS（2,300語）+ LEAP_EXAMPLE_DATA（2,000語）
 ├── reference_data.js          LEAP_REFERENCE_DATA（5章）
@@ -1220,6 +1220,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-18 | 🧭 **UI・内部コードの横断レビュー修正（モーダル・戻る操作・トースト）**。`js/core.js`: `showConfirm` の重複呼び出し時に前の確認をキャンセル解決、初期フォーカスと閉じた後のフォーカス復元を追加。`closeTopMostModal()` を追加し、`popstate`（端末の戻る）で開いている全モーダルを1つずつ閉じるよう拡張。クイズ1問目で戻る操作をしたとき、対戦中なら `finishQuiz(true)` で0問の結果を送ってから範囲選択へ戻るよう修正。`js/app-init.js`: `initModalKeyboard()` で Escape キーで手前のモーダルを閉じ、Tab キーでフォーカスをダイアログ内に保つ。`js/home-view.js`: `showToast` の連続表示で前のタイマーが新しいトーストを早く消す問題を修正（`toastHideTimer`）。`index.html`: モーダル5件に `role="dialog"` / `aria-modal` / ラベルを追加、✕ボタンに `aria-label="閉じる"`、`#toast` に `role="status" aria-live="polite"`、`:focus-visible` のフォーカス枠、スクリプトの `?v=` を最新化。`SERVICE.md` 更新。`APP_VER=leap-v112-modal-a11y-toast` / `CACHE=leap-v136`。|
 | 2026-12-18 | 🔴 **リアルタイム対戦の中断・切断対策とチーム情報の自動更新を追加**。`js/quiz-engine.js` で対戦中に中断（0問時を含む）しても `finishQuiz(true)` で途中結果を送信するよう変更し、`getActiveRealtimeBattleInfo()` を追加。`js/cloud-sync.js` は `pagehide` / `beforeunload` で keepalive fetch による結果送信を試行し、リアルタイム対戦の状態を5秒ごとに再取得（`startRealtimePolling`）。Realtime切断時やオンライン・タブ復帰・フォーカス時にも再取得する。チーム対抗戦は表示中45秒ごとの自動更新、手動🔄更新、更新前のクラウド反映、最終取得時刻表示を追加し、失敗時の再取得も整理。`SERVICE.md`・`ROADMAP_FEATURE_EXPANSION.md` 更新。`updates_data.js` v107 追加。`APP_VER=leap-v111-realtime-resilience-team-refresh` / `CACHE=leap-v135`。|
 | 2026-12-18 | 🔴 **リアルタイム対戦の設定と同点判定の表示を改善**。`index.html` の対戦タブに問題数セレクト（5/10/15/20/30問）を追加し、範囲に「LEAP 全Part」「古文 全範囲」を追加。`js/cloud-sync.js` の `battleRangeOptions()` / `battlePartPool()` を対応させ、`createRealtimeBattle()` が選択した問題数で問題を生成（範囲の語数不足時は案内）。同点時のタイム差判定を結果画面バナー・ルーム表示に明示し（`realtimeTiebreakNote`）、`js/realtime-battle.js` に `decidedBy(row)`（score/time/draw）を追加。`tests/realtime-battle.test.js` にテスト1件追加（10件）。`SERVICE.md` 更新。`updates_data.js` v106 追加。`APP_VER=leap-v110-realtime-options-tiebreak` / `CACHE=leap-v134`。|
 | 2026-12-18 | 🚀 **計画書の未実装3件（B8・⑫・⑪）を実装**。① **B8 チーム対抗戦**: 新規 `js/team-battle.js`（`LeapTeamBattle`: 正規化・週間EXP合計の順位・参加可否・空き枠）と `tests/team-battle.test.js`（6件）、新規 `supabase/migration_friend_teams.sql`（`friend_teams` / `friend_team_members`・RLS有効で直接アクセス不可・RPC `create_friend_team` / `join_friend_team` / `leave_friend_team` / `get_team_leaderboard`・1人1チーム最大3人）。`js/cloud-sync.js` に対戦タブのチームカード（作成・招待コード参加・コピー・退出/解散・週間チームランキング）と `renderTeamBattle` / `createTeamBattle` / `joinTeamBattleFromInput` / `leaveTeamBattle` / `copyTeamInviteCode` を追加、`index.html` に対戦タブの `#social-battle-team` を追加。**要SQL適用**。② **⑫ 模試採点のWeb Worker化**: 新規 `js/mock-worker.js`（`importScripts("./mock-score.js")`・`CALCULATE_ABILITY` → `ABILITY_RESULT`）と `tests/mock-worker.test.js`（3件）。`js/mock-exam.js` で端末内採点の能力値推定を Worker に委譲し、計算中は「📊 能力値を多次元解析中...」のスケルトンを表示。Worker非対応・エラー・2.5秒タイムアウト時は同期版 `LeapMockScore.estimateAbility` に戻す。③ **⑪ インラインJS分割**: `index.html` のインラインJSを `js/user-state.js`（約700行）・`js/games-affix.js`（約950行）・`js/home-view.js`（約1500行）・`js/app-init.js`（約680行）の4ファイルに抽出し、`index.html` はマークアップのみに。`sw.js` の `ASSETS` に4ファイル＋`mock-worker.js`＋`team-battle.js` を追加。`ROADMAP_FEATURE_EXPANSION.md` 更新。`updates_data.js` v105 追加。`APP_VER=leap-v109-phase4-team-worker-split` / `CACHE=leap-v133`。|

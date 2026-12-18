@@ -715,11 +715,15 @@
 
     // ===== サイト内の確認ダイアログ（ブラウザconfirmの代替） =====
     let appConfirmResolver = null;
+    let appConfirmReturnFocus = null;
 
     function showConfirm(options) {
       const opts = options || {};
       const modal = document.getElementById("app-confirm");
       if (!modal) return Promise.resolve(window.confirm(opts.message || ""));
+      // 確認ダイアログが重なったときは前の呼び出しをキャンセルとして解決する
+      if (appConfirmResolver) { const prev = appConfirmResolver; appConfirmResolver = null; prev(false); }
+      appConfirmReturnFocus = (document.activeElement && typeof document.activeElement.focus === "function") ? document.activeElement : null;
       const titleEl = document.getElementById("app-confirm-title");
       const msgEl = document.getElementById("app-confirm-message");
       const iconEl = document.getElementById("app-confirm-icon");
@@ -738,7 +742,13 @@
         cancelEl.classList.toggle("hidden", !!opts.hideCancel);
       }
       modal.classList.remove("hidden");
-      return new Promise((resolve) => { appConfirmResolver = resolve; });
+      return new Promise((resolve) => {
+        appConfirmResolver = resolve;
+        setTimeout(() => {
+          const focusEl = (!opts.hideCancel && cancelEl) ? cancelEl : okEl;
+          if (focusEl && typeof focusEl.focus === "function" && !modal.classList.contains("hidden")) focusEl.focus();
+        }, 0);
+      });
     }
 
     function showAlert(options) {
@@ -750,7 +760,39 @@
       if (modal) modal.classList.add("hidden");
       const resolve = appConfirmResolver;
       appConfirmResolver = null;
+      const back = appConfirmReturnFocus;
+      appConfirmReturnFocus = null;
+      if (back && document.contains(back)) { try { back.focus(); } catch (e) {} }
       if (resolve) resolve(!!result);
+    }
+
+    // 開いているモーダルのうち一番手前のものを閉じる（Escapeキー・戻る操作で共用）
+    function closeTopMostModal() {
+      const closers = [
+        ["app-confirm", () => closeAppConfirm(false)],
+        ["content-report-modal", () => closeContentReport()],
+        ["reader-word-modal", () => closeReaderWord()],
+        ["word-detail-modal", () => closeWordDetail()],
+        ["friend-detail-modal", () => closeFriendDetail()],
+        ["share-result-modal", () => closeShareResultModal()],
+        ["updates-modal", () => closeUpdatesModal()],
+        ["announcements-modal", () => closeAnnouncementsModal()],
+        ["feedback-modal", () => closeFeedbackModal()],
+        ["notification-modal", () => closeNotificationModal()],
+        ["guide-modal", () => closeGuideModal()],
+        ["settings-modal", () => closeSettingsModal()],
+        ["home-hub-modal", () => closeHomeHub()],
+        ["achievements-modal", () => closeAchievementsModal()],
+        ["modal-weak-words", () => closeWeakWordsModal()],
+        ["modal-summary-words", () => closeSummaryModal()]
+      ];
+      for (const [id, close] of closers) {
+        const el = document.getElementById(id);
+        if (!el || el.classList.contains("hidden")) continue;
+        try { if (typeof close === "function") close(); } catch (e) { el.classList.add("hidden"); }
+        return true;
+      }
+      return false;
     }
 
     // ===== ブラウザ／Androidの「戻る」操作を画面遷移に対応 =====
@@ -837,6 +879,12 @@
       }
       if (currentScreenId() === "screen-quiz") {
         if (!quizState.questions || quizState.questions.length === 0 || quizState.currentIndex === 0) {
+          // 対戦中は0問でも結果を送ってから抜ける
+          if (typeof battleRunning !== "undefined" && battleRunning) {
+            try { finishQuiz(true); } catch (e) {}
+            navigate("screen-select", { fromHistory: true });
+            return;
+          }
           navigate("screen-select", { fromHistory: true });
           return;
         }
@@ -852,13 +900,7 @@
         });
         return;
       }
-      const openModal = ["achievements-modal", "guide-modal", "modal-weak-words", "modal-summary-words", "word-detail-modal"]
-        .map(id => document.getElementById(id))
-        .find(el => el && !el.classList.contains("hidden"));
-      if (openModal) {
-        if (openModal.id === "word-detail-modal") closeWordDetail();
-        else if (openModal.id === "guide-modal") closeGuideModal();
-        else openModal.classList.add("hidden");
+      if (closeTopMostModal()) {
         try { history.pushState({ screen: currentScreenId() }, ""); } catch (e) {}
         return;
       }

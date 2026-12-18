@@ -1485,13 +1485,16 @@ listContainer.appendChild(row);
       return copy;
     }
 
+    let toastHideTimer = null;
     function showToast(msg) {
       const toast = document.getElementById("toast");
       if (!toast) return;
       toast.textContent = msg;
       toast.classList.remove("opacity-0", "pointer-events-none");
       toast.classList.add("opacity-100");
-      setTimeout(() => {
+      if (toastHideTimer) clearTimeout(toastHideTimer);
+      toastHideTimer = setTimeout(() => {
+        toastHideTimer = null;
         toast.classList.remove("opacity-100");
         toast.classList.add("opacity-0", "pointer-events-none");
       }, 2000);

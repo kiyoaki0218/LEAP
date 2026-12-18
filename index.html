@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v111-realtime-resilience-team-refresh";
+      const APP_VER = "leap-v112-modal-a11y-toast";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -34,6 +34,10 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <link rel="manifest" href="./manifest.json">
   <meta name="theme-color" content="#059669">
+  <style>
+    /* キーボード操作時だけ明確なフォーカス枠を出す */
+    :where(button, a, input, select, textarea, [tabindex]):focus-visible { outline: 2px solid #4f46e5; outline-offset: 2px; }
+  </style>
   <script>
     // ダークモードの初期適用（画面のチラつき防止）
     try {
@@ -350,7 +354,7 @@
           <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between">
               <p class="text-sm font-bold text-slate-800">学習リマインダー通知</p>
-              <button type="button" onclick="dismissNotificationPrompt()" class="text-slate-400 hover:text-slate-600 p-1 text-sm font-bold leading-none cursor-pointer" title="閉じる">✕</button>
+              <button type="button" onclick="dismissNotificationPrompt()" class="text-slate-400 hover:text-slate-600 p-1 text-sm font-bold leading-none cursor-pointer" title="閉じる" aria-label="閉じる">✕</button>
             </div>
             <p id="home-notif-banner-desc" class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">毎日の学習習慣づくりに！設定時刻にリマインダーをお届けします。</p>
             <div class="mt-2.5 flex items-center gap-2">
@@ -1936,18 +1940,18 @@
   </div>
 
   <!-- ホームのハブ（テスト／コレクション）: タイルを増やさず1つの入口にまとめる -->
-  <div id="home-hub-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+  <div id="home-hub-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden" role="dialog" aria-modal="true" aria-labelledby="home-hub-title">
     <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl space-y-3">
       <div class="flex items-center justify-between pb-1 border-b border-slate-100">
         <h3 id="home-hub-title" class="font-extrabold text-base text-slate-900">メニュー</h3>
-        <button type="button" onclick="closeHomeHub()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 cursor-pointer">✕</button>
+        <button type="button" onclick="closeHomeHub()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 cursor-pointer" aria-label="閉じる">✕</button>
       </div>
       <div id="home-hub-body" class="space-y-2"></div>
     </div>
   </div>
 
   <!-- 実績・トロフィーモーダル -->
-  <div id="achievements-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+  <div id="achievements-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden" role="dialog" aria-modal="true" aria-label="実績・トロフィー">
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
       <div class="flex items-center justify-between pb-2 border-b border-slate-100">
         <div>
@@ -1957,7 +1961,7 @@
           </h3>
           <p class="text-xs text-slate-400">条件を達成するとトーストで通知 + ボーナスコイン</p>
         </div>
-        <button type="button" onclick="closeAchievementsModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1">✕</button>
+        <button type="button" onclick="closeAchievementsModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1" aria-label="閉じる">✕</button>
       </div>
 
       <div class="flex items-center justify-between border-b border-slate-100 pb-2">
@@ -1973,7 +1977,7 @@
   </div>
 
   <!-- 苦手単語一覧モーダル -->
-  <div id="modal-weak-words" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+  <div id="modal-weak-words" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden" role="dialog" aria-modal="true" aria-label="苦手単語データ帳">
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
       <div class="flex items-center justify-between pb-2 border-b border-slate-100">
         <div>
@@ -1983,7 +1987,7 @@
           </h3>
           <p class="text-xs text-slate-400">クイズで間違えた単語が自動記録されています</p>
         </div>
-        <button type="button" onclick="closeWeakWordsModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1">✕</button>
+        <button type="button" onclick="closeWeakWordsModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1" aria-label="閉じる">✕</button>
       </div>
 
       <div id="modal-weak-words-list" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
@@ -2000,7 +2004,7 @@
   </div>
 
   <!-- まとめ問題一覧モーダル -->
-  <div id="modal-summary-words" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+  <div id="modal-summary-words" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden" role="dialog" aria-modal="true" aria-label="まとめ問題">
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[85vh] flex flex-col">
       <div class="flex items-center justify-between pb-2 border-b border-slate-100">
         <div>
@@ -2010,7 +2014,7 @@
           </h3>
           <p class="text-xs text-slate-400">時間がかかった問題（8秒以上）と間違えた問題が自動でたまります</p>
         </div>
-        <button type="button" onclick="closeSummaryModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 cursor-pointer">✕</button>
+        <button type="button" onclick="closeSummaryModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 cursor-pointer" aria-label="閉じる">✕</button>
       </div>
 
       <div id="modal-summary-list" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
@@ -2036,7 +2040,7 @@
           <h3 id="settings-title" class="text-lg font-extrabold text-slate-900">設定・その他</h3>
           <p class="text-[11px] text-slate-400">実績・ショップ・同期・音声などをまとめています。</p>
         </div>
-        <button type="button" onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0">✕</button>
+        <button type="button" onclick="closeSettingsModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0" aria-label="閉じる">✕</button>
       </div>
 
       <div class="px-4 py-3 overflow-y-auto space-y-4">
@@ -2207,7 +2211,7 @@
           <h3 id="notification-title" class="text-lg font-extrabold text-slate-900">学習リマインダー通知</h3>
           <p class="text-[11px] text-slate-400">ブラウザ通知で毎日の学習習慣をサポートします。</p>
         </div>
-        <button type="button" onclick="closeNotificationModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0">✕</button>
+        <button type="button" onclick="closeNotificationModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0" aria-label="閉じる">✕</button>
       </div>
 
       <div class="px-5 py-4 overflow-y-auto space-y-4 text-sm">
@@ -2288,7 +2292,7 @@
           <h3 id="content-report-title" class="text-lg font-extrabold text-slate-900 mt-0.5">どの部分が違いますか？</h3>
           <p id="content-report-target" class="text-[11px] font-bold text-emerald-700 mt-1 break-words"></p>
         </div>
-        <button type="button" onclick="closeContentReport()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0">✕</button>
+        <button type="button" onclick="closeContentReport()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0" aria-label="閉じる">✕</button>
       </div>
       <div class="px-5 py-4 overflow-y-auto space-y-3">
         <div id="content-report-types" class="grid grid-cols-2 gap-1.5"></div>
@@ -2324,7 +2328,7 @@
           </div>
           <p id="word-detail-ipa" class="hidden text-sm font-medium text-slate-500 mt-0.5 tracking-wide"></p>
         </div>
-        <button type="button" onclick="closeWordDetail()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0">✕</button>
+        <button type="button" onclick="closeWordDetail()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0" aria-label="閉じる">✕</button>
       </div>
       <div id="word-detail-body" class="px-5 py-4 overflow-y-auto space-y-4 text-sm"></div>
       <!-- 辞典を閉じずに隣の単語へ（辞典の一覧順・キーボード←→も可） -->
@@ -2341,7 +2345,7 @@
   </div>
 
   <!-- リーダーの単語ポップアップ -->
-  <div id="reader-word-modal" class="fixed inset-0 z-[75] hidden items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" onclick="closeReaderWord(event)">
+  <div id="reader-word-modal" class="fixed inset-0 z-[75] hidden items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4" onclick="closeReaderWord(event)" role="dialog" aria-modal="true" aria-label="単語の詳細">
     <div class="bg-white rounded-3xl w-full max-w-sm p-5 shadow-2xl space-y-3" onclick="event.stopPropagation()">
       <div class="flex items-start justify-between gap-2">
         <div class="min-w-0">
@@ -2349,7 +2353,7 @@
           <p id="reader-word-title" class="text-2xl font-extrabold text-slate-900 mt-2 break-all">word</p>
           <p id="reader-word-meaning" class="text-sm text-slate-600 mt-1 leading-relaxed">意味</p>
         </div>
-        <button type="button" onclick="closeReaderWord()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0">✕</button>
+        <button type="button" onclick="closeReaderWord()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0" aria-label="閉じる">✕</button>
       </div>
       <div class="flex gap-2 pt-1">
         <button type="button" id="reader-word-speak" class="flex-1 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition cursor-pointer">🔊 発音</button>
@@ -2368,7 +2372,7 @@
           <p id="friend-detail-meta" class="text-[11px] font-bold text-slate-400 tracking-wider">FRIEND STATUS</p>
           <h3 id="friend-detail-title" class="text-lg font-extrabold text-slate-900 truncate">フレンド</h3>
         </div>
-        <button type="button" onclick="closeFriendDetail()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0">✕</button>
+        <button type="button" onclick="closeFriendDetail()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0" aria-label="閉じる">✕</button>
       </div>
       <div id="friend-detail-body" class="px-4 py-4 overflow-y-auto space-y-4 text-sm"></div>
       <div class="px-5 py-3 border-t border-slate-100 bg-slate-50 flex gap-2">
@@ -2388,7 +2392,7 @@
           <h3 id="share-result-title" class="text-lg font-extrabold text-slate-900">フレンドに共有</h3>
           <p class="text-[11px] text-slate-400 leading-relaxed">選んだフレンドの「📥 共有」に結果が届きます。</p>
         </div>
-        <button type="button" onclick="closeShareResultModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0">✕</button>
+        <button type="button" onclick="closeShareResultModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0" aria-label="閉じる">✕</button>
       </div>
       <div class="px-4 py-3 overflow-y-auto space-y-2">
         <div id="share-result-friends" class="space-y-2"></div>
@@ -2439,7 +2443,7 @@
           <h3 id="updates-title" class="text-lg font-extrabold text-slate-900">アップデート情報</h3>
           <p class="text-[11px] text-slate-400">最近の変更点をまとめています。</p>
         </div>
-        <button type="button" onclick="closeUpdatesModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0">✕</button>
+        <button type="button" onclick="closeUpdatesModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0" aria-label="閉じる">✕</button>
       </div>
       <div id="updates-list" class="px-4 py-4 overflow-y-auto space-y-3"></div>
       <div class="px-4 py-3 border-t border-slate-100 bg-slate-50">
@@ -2457,7 +2461,7 @@
           <h3 id="announcements-title" class="text-lg font-extrabold text-slate-900">お知らせ</h3>
           <p class="text-[11px] text-slate-400">運営からの連絡です。</p>
         </div>
-        <button type="button" onclick="closeAnnouncementsModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0">✕</button>
+        <button type="button" onclick="closeAnnouncementsModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0" aria-label="閉じる">✕</button>
       </div>
       <div id="announcements-list" class="px-4 py-4 overflow-y-auto space-y-3"></div>
       <div class="px-4 py-3 border-t border-slate-100 bg-slate-50">
@@ -2476,7 +2480,7 @@
           <h3 id="feedback-title" class="text-lg font-extrabold text-slate-900">ご意見・ご感想</h3>
           <p class="text-[11px] text-slate-400">改善のヒントにさせてください。匿名でも送れます。</p>
         </div>
-        <button type="button" onclick="closeFeedbackModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0">✕</button>
+        <button type="button" onclick="closeFeedbackModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0" aria-label="閉じる">✕</button>
       </div>
 
       <div class="px-4 py-3 overflow-y-auto space-y-4">
@@ -2534,7 +2538,7 @@
           <h3 id="guide-title" class="text-lg font-extrabold text-slate-900">使い方ガイド</h3>
           <p class="text-[11px] text-slate-400">はじめての人は、この3ステップだけで大丈夫。</p>
         </div>
-        <button type="button" onclick="closeGuideModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0">✕</button>
+        <button type="button" onclick="closeGuideModal()" class="text-slate-400 hover:text-slate-700 text-lg font-bold p-1 shrink-0" aria-label="閉じる">✕</button>
       </div>
 
       <div class="px-4 py-3 overflow-y-auto space-y-4">
@@ -2584,14 +2588,14 @@
   </div>
 
   <!-- アプリ更新通知（Service Worker が新しくなったとき） -->
-  <div id="app-update-banner" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[80] bg-slate-900 text-white rounded-2xl shadow-2xl px-4 py-3 items-center gap-3 max-w-[92%]">
+  <div id="app-update-banner" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[80] bg-slate-900 text-white rounded-2xl shadow-2xl px-4 py-3 items-center gap-3 max-w-[92%]" role="status">
     <span class="text-lg">✨</span>
     <p class="text-[11px] font-bold leading-snug">新しいバージョンがあります</p>
     <button type="button" onclick="applyAppUpdate()" class="ml-auto px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold rounded-lg shrink-0 cursor-pointer">更新する</button>
   </div>
 
   <!-- トースト通知 -->
-  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg opacity-0 pointer-events-none transition-all duration-300 z-50">
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg opacity-0 pointer-events-none transition-all duration-300 z-50" role="status" aria-live="polite" aria-atomic="true">
     コピーしました
   </div>
 
@@ -2612,7 +2616,7 @@
   <script src="./js/friend-battles.js"></script>
   <script src="./js/team-battle.js"></script>
   <script src="./js/realtime-battle.js"></script>
-  <script src="./js/cloud-sync.js?v=leap-v106"></script>
+  <script src="./js/cloud-sync.js?v=leap-v112"></script>
   <script src="./js/quiz-resume.js"></script>
   <!-- 忘却曲線（SM-2）の純粋ロジック -->
   <script src="./js/sm2.js"></script>
@@ -2629,10 +2633,10 @@
   <script src="./js/chunk-quiz.js"></script>
   <!-- まとめ問題（時間がかかった問題・間違えた問題のプール） -->
   <script src="./js/summary-quiz.js"></script>
-  <script src="./js/quiz-engine.js?v=leap-v106"></script>
+  <script src="./js/quiz-engine.js?v=leap-v112"></script>
   <script src="./js/roadmap.js"></script>
   <script src="./js/dict-book.js"></script>
-  <script src="./js/notification.js?v=leap-v96"></script>
+  <script src="./js/notification.js?v=leap-v112"></script>
   <script src="./js/ui-stats-dict.js"></script>
   <!-- クラシックUI（初期版のシンプル画面）。表示モードの切替とクラシック版の各画面 -->
   <script src="./js/classic-mode.js"></script>

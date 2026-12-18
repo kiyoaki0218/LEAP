@@ -608,9 +608,44 @@
       } catch (e) {}
     }
 
+    // モーダルのEscapeキー閉じる・Tab移動をダイアログ内に保つ
+    function initModalKeyboard() {
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (typeof closeTopMostModal === "function" && closeTopMostModal()) {
+            e.preventDefault();
+          }
+          return;
+        }
+        if (e.key !== "Tab") return;
+        const dialogs = Array.from(document.querySelectorAll('[role="dialog"]'))
+          .filter(el => el && !el.classList.contains("hidden") && el.getClientRects().length > 0);
+        if (!dialogs.length) return;
+        const confirmEl = document.getElementById("app-confirm");
+        const dialog = (confirmEl && dialogs.indexOf(confirmEl) >= 0) ? confirmEl : dialogs[dialogs.length - 1];
+        const focusables = Array.from(dialog.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+          .filter(el => el.getClientRects().length > 0);
+        if (!focusables.length) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement;
+        if (!dialog.contains(active)) {
+          e.preventDefault();
+          (e.shiftKey ? last : first).focus();
+        } else if (e.shiftKey && active === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && active === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      });
+    }
+
     // 初期化
     window.addEventListener("DOMContentLoaded", () => {
       initDarkMode();
+      initModalKeyboard();
       initSpeechSynthesis();
       loadUserData();
       // 表示モード（現代UI / クラシックUI）の復元
