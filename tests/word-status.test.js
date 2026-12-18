@@ -253,6 +253,13 @@ test("lifetimeAnswers は dailyLog / wordStats / totalAnswers の最大を返す
   assert.strictEqual(WS.lifetimeAnswers({}), 0);
 });
 
+test("lifetimeCorrect は EXP を使わず、totalCorrect と wordStats の正解合計の最大を返す", () => {
+  assert.strictEqual(WS.lifetimeCorrect({}), 0);
+  assert.strictEqual(WS.lifetimeCorrect({ exp: 9990, totalCorrect: 3 }), 3);
+  assert.strictEqual(WS.lifetimeCorrect({ exp: 9990, wordStats: { 1: { correct: 2 }, 2: { correct: 4 } } }), 6);
+  assert.strictEqual(WS.lifetimeCorrect({ totalCorrect: 8, wordStats: { 1: { correct: 2 } } }), 8);
+});
+
 test("countStatuses は5段階の件数を返す", () => {
   const counts = WS.countStatuses({
     1: stat({ correct: 0, total: 0 }),

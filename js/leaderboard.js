@@ -64,6 +64,33 @@
   function weekExpOf(expLog, today) { return sumBetween(expLog, weekStart(today), today); }
   function monthExpOf(expLog, today) { return sumBetween(expLog, monthStart(today), today); }
 
+  // 期間内の正解数。correctLog（日別の実際の正解数）を優先し、
+  // 旧データで correctLog が無い日だけ expLog ÷ 10 で補う。
+  function sumCorrectBetween(correctLog, expLog, from, to) {
+    if (!from) return 0;
+    const cl = (correctLog && typeof correctLog === "object") ? correctLog : {};
+    const el = (expLog && typeof expLog === "object") ? expLog : {};
+    const keys = new Set(
+      Object.keys(cl).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k))
+        .concat(Object.keys(el).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)))
+    );
+    let total = 0;
+    keys.forEach((k) => {
+      if (k < from) return;
+      if (to && k > to) return;
+      if (Object.prototype.hasOwnProperty.call(cl, k)) total += num(cl[k]);
+      else total += Math.floor(num(el[k]) / EXP_PER_CORRECT);
+    });
+    return total;
+  }
+
+  function weekCorrectOf(correctLog, expLog, today) {
+    return sumCorrectBetween(correctLog, expLog, weekStart(today), today);
+  }
+  function monthCorrectOf(correctLog, expLog, today) {
+    return sumCorrectBetween(correctLog, expLog, monthStart(today), today);
+  }
+
   // ---- シーズン制・階級（R4） ----
   // シーズンは暦の四半期（1〜3月 / 4〜6月 / 7〜9月 / 10〜12月）
   function seasonInfo(today) {
@@ -148,7 +175,8 @@
     return t.ratio <= 0.15 ? t.prefixId : "";
   }
 
-  // EXP は正解1問につき EXP_PER_CORRECT のみ加算される（quests.js と同じ換算）
+  // 旧データの移行用（EXP ÷ 10）。対戦報酬のEXPは正解数に含めないため、
+  // 正解数の集計には sumCorrectBetween / weekCorrectOf / monthCorrectOf を使う。
   function correctFromExp(exp) { return Math.floor(num(exp) / EXP_PER_CORRECT); }
 
   // 単語ID → {subject, part} の索引（ALL_WORDS から作る）
@@ -192,8 +220,8 @@
       exp: num(d.exp),
       weekExp: weekExp,
       monthExp: monthExp,
-      weekCorrect: correctFromExp(weekExp),
-      monthCorrect: correctFromExp(monthExp),
+      weekCorrect: weekCorrectOf(d.correctLog, d.expLog, today),
+      monthCorrect: monthCorrectOf(d.correctLog, d.expLog, today),
       seasonKey: season ? season.key : "",
       seasonExp: seasonExpOf(d.expLog, today),
       prevSeasonKey: prevSeason ? prevSeason.key : "",
@@ -247,6 +275,9 @@
     monthStart: monthStart,
     weekExpOf: weekExpOf,
     monthExpOf: monthExpOf,
+    sumCorrectBetween: sumCorrectBetween,
+    weekCorrectOf: weekCorrectOf,
+    monthCorrectOf: monthCorrectOf,
     seasonInfo: seasonInfo,
     prevSeasonInfo: prevSeasonInfo,
     seasonExpOf: seasonExpOf,

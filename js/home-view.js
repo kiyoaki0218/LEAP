@@ -10,6 +10,7 @@
 
       const rvFilter = (typeof getReviewFilter === "function") ? getReviewFilter() : { partIds: [], limit: 20 };
       let items = getSubjectWeakWords();
+      if (items.length === 0 && typeof getStatusWeakWords === "function") items = getStatusWeakWords();
       // 苦手の保存レコードは id/word/meaning だけなので、Part は単語データから引く
       const weakPartOf = (w) => { const c = ALL_WORDS.find(x => x.id === Number(w.id)); return Number((c && c.part) || w.part); };
       if (rvFilter.partIds.length) items = items.filter(w => rvFilter.partIds.includes(weakPartOf(w)));
@@ -127,7 +128,10 @@ listContainer.appendChild(row);
     }
 
     function generateResultUrl() {
-      const totalQ = quizState.questions.length;
+      const endedEarly = !!quizState.isAborted || quizState.endReason === "timeup" || quizState.endReason === "sudden" || quizState.endReason === "examtime";
+      const totalQ = endedEarly
+        ? Math.max(quizState.answeredCount || 0, 0)
+        : (quizState.questions ? quizState.questions.length : 0);
       const accuracy = totalQ > 0 ? Math.round((quizState.correctCount / totalQ) * 100) : 0;
       const data = {
         s: quizState.correctCount,
@@ -153,7 +157,7 @@ listContainer.appendChild(row);
       const card = document.getElementById("result-share-card");
       if (!card) return null;
       const reason = quizState.endReason || "";
-      const endedEarly = !!quizState.isAborted || reason === "timeup" || reason === "sudden";
+      const endedEarly = !!quizState.isAborted || reason === "timeup" || reason === "sudden" || reason === "examtime";
       const totalQ = endedEarly
         ? Math.max(quizState.answeredCount || 0, 0)
         : (quizState.questions ? quizState.questions.length : 0);
@@ -188,13 +192,14 @@ listContainer.appendChild(row);
       const avatar = document.getElementById("shc-avatar");
       if (avatar) applyFrameStyle(avatar, userData.equippedFrame, "shc-avatar-tile");
 
-      // 前回比（履歴の先頭は今回の記録なので、2件目以降のベストと比べる）
+      // 前回比（履歴の先頭は今回の記録なので、2件目＝直前の記録と比べる）
       const history = userData.scoreHistory || [];
-      const prevBest = history.length >= 2 ? history.slice(1).reduce((mx, h) => Math.max(mx, h.accuracy), 0) : null;
+      const prev = history.length >= 2 ? history[1] : null;
+      const prevAccuracy = prev !== null ? (Number(prev.accuracy) || 0) : null;
       const delta = document.getElementById("shc-delta");
       if (delta) {
-        if (prevBest !== null && !quizState.isAborted) {
-          const diff = accuracy - prevBest;
+        if (prevAccuracy !== null && !quizState.isAborted) {
+          const diff = accuracy - prevAccuracy;
           delta.textContent = diff > 0 ? `前回比 +${diff}%` : diff < 0 ? `前回比 ${diff}%` : "前回と同じ";
           delta.className = "shc-delta" + (diff > 0 ? " is-up" : diff < 0 ? " is-down" : "");
         } else {
@@ -214,6 +219,8 @@ listContainer.appendChild(row);
       const styleTag = isContext ? "・📝例文"
         : quizState.style === "listening" ? "・🎧音声"
         : quizState.style === "spelling" ? "・🔤スペル"
+        : quizState.style === "ja_to_en" ? "・🇯🇵和英"
+        : quizState.style === "chunk" ? "・🧩チャンク"
         : "";
       const modeTag = quizGameMode && quizGameMode !== "normal" && GAME_MODES[quizGameMode]
         ? `・${GAME_MODES[quizGameMode].icon}${GAME_MODES[quizGameMode].label}`
@@ -315,7 +322,10 @@ listContainer.appendChild(row);
     function shareResult(platform) {
       try {
         const resultUrl = generateResultUrl();
-        const totalQ = quizState.questions ? quizState.questions.length : 10;
+        const endedEarly = !!quizState.isAborted || quizState.endReason === "timeup" || quizState.endReason === "sudden" || quizState.endReason === "examtime";
+        const totalQ = endedEarly
+          ? Math.max(quizState.answeredCount || 0, 0)
+          : (quizState.questions ? quizState.questions.length : 10);
         const accuracy = totalQ > 0 ? Math.round((quizState.correctCount / totalQ) * 100) : 0;
         const titleName = getFullTitle();
 

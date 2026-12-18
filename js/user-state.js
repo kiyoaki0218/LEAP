@@ -26,6 +26,8 @@
       equippedFrame: "frame_normal",
       totalQuizzes: 0,
       totalAnswers: 0, // 累計解答（のべ・単調増加。画面ごとに数え直さないための正）
+      totalCorrect: 0, // 累計正解（のべ・単調増加。EXP から換算しない）
+      correctLog: {}, // 日別の正解数 { "YYYY-MM-DD": n }（クエスト・ランキング用）
       dailyStreak: 0, // デイリーチャレンジの連続クリア日数
       maxComboEver: 0,
       dictOpened: false,
@@ -144,6 +146,11 @@
       if (typeof userData.maxComboEver !== "number") userData.maxComboEver = 0;
       if (typeof userData.dictOpened !== "boolean") userData.dictOpened = false;
       if (!userData.wordStats || typeof userData.wordStats !== "object") userData.wordStats = {};
+      // 累計正解・日別正解の移行（旧データは wordStats の正解合計から引き継ぐ）
+      if (!userData.correctLog || typeof userData.correctLog !== "object") userData.correctLog = {};
+      const statCorrectSum = Object.values(userData.wordStats).reduce((sum, st) => sum + (Number(st && st.correct) || 0), 0);
+      if (typeof userData.totalCorrect !== "number" || !isFinite(userData.totalCorrect) || userData.totalCorrect < 0) userData.totalCorrect = statCorrectSum;
+      else userData.totalCorrect = Math.max(userData.totalCorrect, statCorrectSum);
       // 移行: すでにマスターの単語は英→日（通常4択）と和英に定着タグを付ける（一度だけ）
       let masteredStylesMigrated = false;
       if (typeof LeapWordStatus !== "undefined" && LeapWordStatus.ensureMasteredStyles) {
@@ -513,7 +520,12 @@
         const freezeBadge = (userData.streakFreezeCount || 0) > 0 ? `<span class="text-[10px] bg-sky-100 text-sky-700 px-1.5 py-0.5 rounded-full ml-1" title="ストリーク・フリーズ所持数">❄️×${userData.streakFreezeCount}</span>` : "";
         hStreak.innerHTML = `${userData.streak || 0} <span class="text-xs font-normal text-orange-500">日</span>${freezeBadge}`;
       }
-      if (hLearned) hLearned.innerHTML = `${Object.keys(userData.wordStats || {}).length} <span class="text-xs font-normal text-sky-500">語</span>`;
+      if (hLearned) {
+        const learnedCount = (typeof getWordStatus === "function" && typeof ALL_WORDS !== "undefined")
+          ? ALL_WORDS.filter(w => getWordStatus(w.id) !== "unlearned").length
+          : Object.keys(userData.wordStats || {}).length;
+        hLearned.innerHTML = `${learnedCount} <span class="text-xs font-normal text-sky-500">語</span>`;
+      }
       if (homeT) homeT.textContent = full;
 
       const spPre = document.getElementById("shop-preview-prefix");
@@ -542,25 +554,28 @@
       // エビングハウス忘却曲線に基づく復習バナーの更新
       const allWeakList = getSubjectWeakWords();
       const dueWeakList = getDueWeakWords();
+      const weakStatusCount = (typeof getWordStatus === "function" && typeof ALL_WORDS !== "undefined")
+        ? ALL_WORDS.filter(w => getWordStatus(w.id) === "weak").length
+        : allWeakList.length;
       const weakBanner = document.getElementById("home-weak-banner");
       const weakCountText = document.getElementById("home-weak-count-text");
       const weakTitle = weakBanner ? weakBanner.querySelector("div > div.font-bold") : null;
       const startWeakBtn = weakBanner ? weakBanner.querySelector("button[onclick*='startWeakWordsQuiz']") : null;
 
       if (weakBanner && weakCountText) {
-        if (allWeakList.length > 0) {
+        if (allWeakList.length > 0 || weakStatusCount > 0) {
           weakBanner.classList.remove("hidden");
           if (dueWeakList.length > 0) {
             // 本日期日を迎えた単語がある
             weakBanner.className = "bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-center justify-between shadow-sm";
             if (weakTitle) weakTitle.innerHTML = '<span>🧠</span><span>忘却曲線 復習タスク</span>';
-            weakCountText.textContent = `本日復習期日の単語が ${dueWeakList.length} 語あります（全体: ${allWeakList.length}語）`;
+            weakCountText.textContent = `苦手（学習状況）${weakStatusCount}語 ・ 本日復習期日 ${dueWeakList.length}語（復習キュー ${allWeakList.length}語）`;
             if (startWeakBtn) startWeakBtn.textContent = `今日復習 (${dueWeakList.length})`;
           } else {
             // 本日の復習はクリア済みだがストックあり
             weakBanner.className = "bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center justify-between shadow-sm";
             if (weakTitle) weakTitle.innerHTML = '<span>✅</span><span>本日の復習タスク完了！</span>';
-            weakCountText.textContent = `次回期日待ち: ${allWeakList.length} 語（前倒し特訓も可能）`;
+            weakCountText.textContent = `苦手（学習状況）${weakStatusCount}語 ・ 復習キュー ${allWeakList.length}語（次回期日待ち）`;
             if (startWeakBtn) startWeakBtn.textContent = "前倒し特訓";
           }
         } else {
@@ -590,7 +605,7 @@
           btnDaily.classList.remove("from-amber-500","to-orange-500","hover:from-amber-600","hover:to-orange-600");
           btnDaily.classList.add("from-slate-400","to-slate-500");
         } else {
-          dailyBadge.textContent = (typeof DAILY_CHALLENGE_QUESTIONS === "number") ? `${DAILY_CHALLENGE_QUESTIONS}問・最大290コイン` : "1日1回";
+          dailyBadge.textContent = (typeof DAILY_CHALLENGE_QUESTIONS === "number") ? `${DAILY_CHALLENGE_QUESTIONS}問・最大490コイン` : "1日1回";
           btnDaily.classList.remove("from-slate-400","to-slate-500");
           btnDaily.classList.add("from-amber-500","to-orange-500","hover:from-amber-600","hover:to-orange-600");
         }

@@ -159,7 +159,7 @@
       const total = Math.max(1, Number(result.total) || 1);
       const score = Math.max(0, Number(result.score) || 0);
       const rep = mockReport || mockLocalReport;
-      const devRaw = rep && rep.me ? Number(rep.me.deviation) : NaN;
+      const devRaw = mockDeviationView(rep).dev;
       const entry = {
         examId: exam.id,
         title: exam.title || "模試",
@@ -450,7 +450,7 @@
         id: MOCK_OFFLINE_EXAM_ID,
         title: "いつでも実力診断模試",
         subject: currentSubject,
-        range_label: "Part 1〜5 から均等に30問（難易度混成）",
+        range_label: `${currentSubject === "kobun" ? "古文 全5章" : "Part 1〜5"} から均等に30問（難易度混成）`,
         question_ids: ids,
         question_count: ids.length,
         expected_rates: [],
@@ -676,12 +676,23 @@
     // 偏差値の表示用（モデル推定があれば信頼区間つき）
     function mockDeviationView(rep) {
       const result = (rep && rep.me && rep.me.result) || mockMyResult || null;
+      const serverRaw = rep && rep.me ? rep.me.deviation : null;
+      const hasServerRaw = serverRaw !== null && serverRaw !== undefined && serverRaw !== "" && Number.isFinite(Number(serverRaw));
+      const serverModel = (rep && rep.me && rep.me.model) || null;
+      // サーバー集計があるときは、画面・履歴・画像のすべてで同じ値を優先する
+      if (hasServerRaw || serverModel) {
+        const serverDev = hasServerRaw ? Number(serverRaw) : Number(serverModel && serverModel.deviation);
+        return {
+          dev: Number.isFinite(serverDev) ? serverDev : null,
+          model: serverModel,
+          lo: serverModel ? serverModel.lo : null,
+          hi: serverModel ? serverModel.hi : null
+        };
+      }
       const key = mockModelKey(result);
-      const model = (rep && rep.me && rep.me.model)
-        || (key && mockAbilityCache[key])
+      const model = (key && mockAbilityCache[key])
         || ((key && mockAbilityPending[key]) ? null : mockMyModel());
-      const raw = rep && rep.me ? rep.me.deviation : null;
-      const dev = model ? model.deviation : (raw === null || raw === undefined || raw === "" ? null : Number(raw));
+      const dev = model ? model.deviation : null;
       return { dev: Number.isFinite(dev) ? dev : null, model: model, lo: model ? model.lo : null, hi: model ? model.hi : null };
     }
 
@@ -1853,7 +1864,8 @@
       setText("shc-title-note", exam.title || "全国一斉模試");
       setText("shc-level", `Lv.${userData.level}`);
       setText("shc-player-title", getFullTitle());
-      setText("shc-exp", `偏差値 ${rep.me.deviation === null || rep.me.deviation === undefined ? "-" : rep.me.deviation}`);
+      const devView = mockDeviationView(rep);
+      setText("shc-exp", `偏差値 ${devView.dev === null ? "-" : devView.dev}`);
       setText("shc-rate", String(accuracy));
       setText("shc-rate-small", String(accuracy));
       setText("shc-score", String(score));

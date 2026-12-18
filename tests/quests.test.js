@@ -148,6 +148,18 @@ test("evaluate: 保存状態が壊れていても落ちない", () => {
   assert.strictEqual(noDate.allDailyDone, false);
 });
 
+test("counters: correctLog を優先し、対戦報酬のEXPを正解数に含めない", () => {
+  const data = {
+    dailyLog: { "2026-12-03": 30 },
+    expLog: { "2026-12-03": 150 },
+    correctLog: { "2026-12-03": 5 },
+    quizLog: { "2026-12-03": 1 }
+  };
+  const c = Q.counters(data, "2026-12-03");
+  assert.strictEqual(c.daily.correct, 5);
+  assert.strictEqual(c.weekly.correct, 5);
+});
+
 for (const t of tests) {
   try {
     t.fn();

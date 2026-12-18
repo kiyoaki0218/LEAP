@@ -7,8 +7,28 @@
     // condition(userData) が true になったら達成。userData の実フィールドだけを使う。
     function _history(u) { return Array.isArray(u.scoreHistory) ? u.scoreHistory : []; }
     function _totalCorrect(u) {
-      // EXPは正解1問で +10 なので、正解数の累計として使える
-      return Math.floor((Number(u.exp) || 0) / 10);
+      // 実際の正解記録だけを数える（EXPには対戦報酬も入るため換算しない）
+      if (typeof LeapWordStatus !== "undefined" && LeapWordStatus.lifetimeCorrect) {
+        return LeapWordStatus.lifetimeCorrect(u);
+      }
+      const stats = (u && u.wordStats) || {};
+      const statCorrect = Object.keys(stats).reduce((sum, id) => sum + (Number(stats[id] && stats[id].correct) || 0), 0);
+      return Math.max(Number(u && u.totalCorrect) || 0, statCorrect);
+    }
+    function _hasPlayedStat(s) {
+      if (!s || typeof s !== "object") return false;
+      if ((Number(s.total) || 0) > 0) return true;
+      if (s.byStyle && typeof s.byStyle === "object") {
+        return Object.values(s.byStyle).some(v => v && (Number(v.total) || 0) > 0);
+      }
+      return false;
+    }
+    function _learnedCount(u, pred) {
+      const stats = (u && u.wordStats) || {};
+      return Object.keys(stats).filter(k => _hasPlayedStat(stats[k]) && (!pred || pred(Number(k), stats[k]))).length;
+    }
+    function _threeCorrectCount(u, pred) {
+      return _learnedCount(u, (k, s) => (Number(s.correct) || 0) >= 3 && (!pred || pred(k, s)));
     }
     // マスター（英→日・日→英の両方向）の語数。判定は LeapWordStatus に一元化
     function _masteredCount(u) {
@@ -22,12 +42,12 @@
       const words = LEAP_SOURCE.filter(w => w.id >= part.start && w.id <= part.end);
       if (words.length === 0) return 0;
       const stats = u.wordStats || {};
-      return words.filter(w => stats[w.id]).length / words.length;
+      return words.filter(w => _hasPlayedStat(stats[w.id])).length / words.length;
     }
     const ACHIEVEMENTS = [
       // === はじめの一歩・基本機能 ===
       { id: "first_correct", name: "はじめの一歩", icon: "🐣", category: "basic", desc: "クイズで初めて1問正解する", price: 50,
-        condition: (u) => (Number(u.exp) || 0) >= 10 },
+        condition: (u) => _totalCorrect(u) >= 1 },
       { id: "first_victory", name: "初勝利", icon: "🏆", category: "basic", desc: "クイズを最後まで解き切る", price: 100,
         condition: (u) => (u.totalQuizzes || 0) >= 1 || _history(u).length >= 1 },
       { id: "dict_explorer", name: "単語帳の探究者", icon: "📖", category: "basic", desc: "単語辞典を開いて閲覧する", price: 50,
@@ -117,21 +137,21 @@
 
       // === 単語学習（単語ごとの解答履歴） ===
       { id: "words_10", name: "学習の第一歩", icon: "📗", category: "words", desc: "異なる10単語に解答する", price: 100,
-        condition: (u) => Object.keys(u.wordStats || {}).length >= 10 },
+        condition: (u) => _learnedCount(u) >= 10 },
       { id: "words_50", name: "単語の散歩道", icon: "📘", category: "words", desc: "異なる50単語に解答する", price: 250,
-        condition: (u) => Object.keys(u.wordStats || {}).length >= 50 },
+        condition: (u) => _learnedCount(u) >= 50 },
       { id: "words_100", name: "単語の森", icon: "📚", category: "words", desc: "異なる100単語に解答する", price: 500,
-        condition: (u) => Object.keys(u.wordStats || {}).length >= 100 },
+        condition: (u) => _learnedCount(u) >= 100 },
       { id: "words_300", name: "語彙の大地", icon: "🌍", category: "words", desc: "異なる300単語に解答する", price: 900,
-        condition: (u) => Object.keys(u.wordStats || {}).length >= 300 },
+        condition: (u) => _learnedCount(u) >= 300 },
       { id: "words_600", name: "語彙の大陸", icon: "🗺️", category: "words", desc: "異なる600単語に解答する", price: 1800,
-        condition: (u) => Object.keys(u.wordStats || {}).length >= 600 },
-      { id: "mastered_10", name: "定着した10語", icon: "🌾", category: "words", desc: "3回以上正解した単語を10語つくる", price: 200,
-        condition: (u) => Object.values(u.wordStats || {}).filter(s => (s.correct || 0) >= 3).length >= 10 },
-      { id: "mastered_50", name: "定着した50語", icon: "🌻", category: "words", desc: "3回以上正解した単語を50語つくる", price: 600,
-        condition: (u) => Object.values(u.wordStats || {}).filter(s => (s.correct || 0) >= 3).length >= 50 },
-      { id: "mastered_100", name: "定着した100語", icon: "🌟", category: "words", desc: "3回以上正解した単語を100語つくる", price: 1200,
-        condition: (u) => Object.values(u.wordStats || {}).filter(s => (s.correct || 0) >= 3).length >= 100 },
+        condition: (u) => _learnedCount(u) >= 600 },
+      { id: "mastered_10", name: "3回正解した10語", icon: "🌾", category: "words", desc: "3回以上正解した単語を10語つくる", price: 200,
+        condition: (u) => _threeCorrectCount(u) >= 10 },
+      { id: "mastered_50", name: "3回正解した50語", icon: "🌻", category: "words", desc: "3回以上正解した単語を50語つくる", price: 600,
+        condition: (u) => _threeCorrectCount(u) >= 50 },
+      { id: "mastered_100", name: "3回正解した100語", icon: "🌟", category: "words", desc: "3回以上正解した単語を100語つくる", price: 1200,
+        condition: (u) => _threeCorrectCount(u) >= 100 },
       { id: "both_master_10", name: "両方向の10語", icon: "🥇", category: "words", desc: "英→日と日→英の両方でマスターした単語を10語つくる", price: 300,
         condition: (u) => _masteredCount(u) >= 10, progress: (u) => [_masteredCount(u), 10] },
       { id: "both_master_50", name: "両方向の50語", icon: "💠", category: "words", desc: "英→日と日→英の両方でマスターした単語を50語つくる", price: 900,
@@ -218,17 +238,16 @@
     // === 追加実績（裏世界・学習の深さ） ===
     ACHIEVEMENTS.push(
       { id: "kobun_first", name: "裏世界への扉", icon: "🌌", category: "kobun", desc: "裏世界（古文単語）で初めて1問解く", price: 100,
-        condition: (u) => Object.keys(u.wordStats || {}).some(k => Number(k) >= 10001) },
+        condition: (u) => _kobunLearned(u) >= 1 },
       { id: "kobun_10", name: "古文の入り口", icon: "📜", category: "kobun", desc: "古文単語を10語学習する", price: 150,
-        condition: (u) => Object.keys(u.wordStats || {}).filter(k => Number(k) >= 10001).length >= 10 },
+        condition: (u) => _kobunLearned(u) >= 10 },
       { id: "kobun_50", name: "一章制覇", icon: "🏯", category: "kobun", desc: "1章の50語すべてに解答する", price: 400,
-        condition: (u) => Object.keys(u.wordStats || {}).filter(k => Number(k) >= 10001).length >= 50 },
-      { id: "kobun_master_10", name: "古文の定着", icon: "🖋️", category: "kobun", desc: "古文単語を10語マスターする", price: 500,
-        condition: (u) => Object.entries(u.wordStats || {}).filter(([k, v]) => Number(k) >= 10001 && (v.correct || 0) >= 3).length >= 10 },
+        condition: (u) => _kobunChapterLearned(u, 101) >= 50 },
+      { id: "kobun_master_10", name: "古文を3回正解した10語", icon: "🖋️", category: "kobun", desc: "古文単語を10語、3回以上正解する", price: 500,
+        condition: (u) => _threeCorrectCount(u, k => k >= 10001) >= 10 },
       { id: "both_worlds", name: "二つの世界", icon: "🌗", category: "kobun", desc: "表と裏の両方で3語ずつ学習する", price: 300,
         condition: (u) => {
-          const keys = Object.keys(u.wordStats || {});
-          return keys.filter(k => Number(k) < 10001).length >= 3 && keys.filter(k => Number(k) >= 10001).length >= 3;
+          return _learnedCount(u, k => k < 10001) >= 3 && _learnedCount(u, k => k >= 10001) >= 3;
         } },
       { id: "streak_10", name: "10連コンボ", icon: "⚡", category: "combo", desc: "1回のクイズで10コンボを達成する", price: 200,
         condition: (u) => (u.maxComboEver || 0) >= 10 },
@@ -255,7 +274,13 @@
       return Object.values(u.dailyLog || {}).reduce((m, n) => Math.max(m, Number(n) || 0), 0);
     }
     function _kobunLearned(u) {
-      return Object.keys(u.wordStats || {}).filter(k => Number(k) >= 10001).length;
+      return _learnedCount(u, k => k >= 10001);
+    }
+    function _kobunChapterLearned(u, partId) {
+      const defs = (typeof KOBUN_PARTS !== "undefined" && Array.isArray(KOBUN_PARTS)) ? KOBUN_PARTS : [];
+      const part = defs.find(p => Number(p && p.id) === Number(partId));
+      if (!part) return Number(partId) === 101 ? _learnedCount(u, k => k >= 10001 && k <= 10050) : 0;
+      return _learnedCount(u, k => k >= Number(part.start) && k <= Number(part.end));
     }
     function _rushBest(u) {
       const r = (u.affixStats && u.affixStats.rushBest) || {};
@@ -312,23 +337,23 @@
       { id: "day_300", name: "1日300問", icon: "🌋", category: "words", desc: "1日で300問に解答する", price: 900,
         condition: (u) => _maxDailyLog(u) >= 300, progress: (u) => [_maxDailyLog(u), 300] },
       { id: "words_1000", name: "語彙の惑星", icon: "🗺️", category: "words", desc: "異なる1000単語に解答する", price: 3000,
-        condition: (u) => Object.keys(u.wordStats || {}).length >= 1000, progress: (u) => [Object.keys(u.wordStats || {}).length, 1000] },
+        condition: (u) => _learnedCount(u) >= 1000, progress: (u) => [_learnedCount(u), 1000] },
       { id: "words_1500", name: "語彙の宇宙", icon: "🌐", category: "words", desc: "異なる1500単語に解答する", price: 4000,
-        condition: (u) => Object.keys(u.wordStats || {}).length >= 1500, progress: (u) => [Object.keys(u.wordStats || {}).length, 1500] },
-      { id: "mastered_300", name: "定着した300語", icon: "🏅", category: "words", desc: "3回以上正解した単語を300語つくる", price: 2500,
-        condition: (u) => Object.values(u.wordStats || {}).filter(s => (s.correct || 0) >= 3).length >= 300,
-        progress: (u) => [Object.values(u.wordStats || {}).filter(s => (s.correct || 0) >= 3).length, 300] },
+        condition: (u) => _learnedCount(u) >= 1500, progress: (u) => [_learnedCount(u), 1500] },
+      { id: "mastered_300", name: "3回正解した300語", icon: "🏅", category: "words", desc: "3回以上正解した単語を300語つくる", price: 2500,
+        condition: (u) => _threeCorrectCount(u) >= 300,
+        progress: (u) => [_threeCorrectCount(u), 300] },
       { id: "part4_80", name: "Part 4 制圧", icon: "4️⃣", category: "words", desc: "Part 4の8割の単語に解答する", price: 1600,
         condition: (u) => _partCoverage(u, 4) >= 0.8, progress: (u) => [Math.round(_partCoverage(u, 4) * 100), 80] },
       { id: "part5_80", name: "Part 5 制圧", icon: "5️⃣", category: "words", desc: "Part 5の8割の単語に解答する", price: 2000,
         condition: (u) => _partCoverage(u, 5) >= 0.8, progress: (u) => [Math.round(_partCoverage(u, 5) * 100), 80] },
 
       // === 裏世界（kobun） ===
-      { id: "kobun_150", name: "裏世界の全踏破", icon: "📜", category: "kobun", desc: "古文単語150語すべてに解答する", price: 2000,
+      { id: "kobun_150", name: "裏世界の大踏破", icon: "📜", category: "kobun", desc: "古文単語を150語学習する", price: 2000,
         condition: (u) => _kobunLearned(u) >= 150, progress: (u) => [_kobunLearned(u), 150] },
-      { id: "kobun_master_30", name: "古文の達人", icon: "🖌️", category: "kobun", desc: "古文単語を30語マスターする", price: 1200,
-        condition: (u) => Object.entries(u.wordStats || {}).filter(([k, v]) => Number(k) >= 10001 && (v.correct || 0) >= 3).length >= 30,
-        progress: (u) => [Object.entries(u.wordStats || {}).filter(([k, v]) => Number(k) >= 10001 && (v.correct || 0) >= 3).length, 30] },
+      { id: "kobun_master_30", name: "古文を3回正解した30語", icon: "🖌️", category: "kobun", desc: "古文単語を30語、3回以上正解する", price: 1200,
+        condition: (u) => _threeCorrectCount(u, k => k >= 10001) >= 30,
+        progress: (u) => [_threeCorrectCount(u, k => k >= 10001), 30] },
 
       // === 継続（daily） ===
       { id: "streak_60", name: "二ヶ月の求道者", icon: "🗓️", category: "daily", desc: "60日連続で学習する", price: 3000,
@@ -363,14 +388,14 @@
       combo_15: (u) => [Number(u.maxComboEver) || 0, 15],
       combo_20: (u) => [Number(u.maxComboEver) || 0, 20],
       combo_30: (u) => [Number(u.maxComboEver) || 0, 30],
-      words_10: (u) => [Object.keys(u.wordStats || {}).length, 10],
-      words_50: (u) => [Object.keys(u.wordStats || {}).length, 50],
-      words_100: (u) => [Object.keys(u.wordStats || {}).length, 100],
-      words_300: (u) => [Object.keys(u.wordStats || {}).length, 300],
-      words_600: (u) => [Object.keys(u.wordStats || {}).length, 600],
-      mastered_10: (u) => [Object.values(u.wordStats || {}).filter(s => (s.correct || 0) >= 3).length, 10],
-      mastered_50: (u) => [Object.values(u.wordStats || {}).filter(s => (s.correct || 0) >= 3).length, 50],
-      mastered_100: (u) => [Object.values(u.wordStats || {}).filter(s => (s.correct || 0) >= 3).length, 100],
+      words_10: (u) => [_learnedCount(u), 10],
+      words_50: (u) => [_learnedCount(u), 50],
+      words_100: (u) => [_learnedCount(u), 100],
+      words_300: (u) => [_learnedCount(u), 300],
+      words_600: (u) => [_learnedCount(u), 600],
+      mastered_10: (u) => [_threeCorrectCount(u), 10],
+      mastered_50: (u) => [_threeCorrectCount(u), 50],
+      mastered_100: (u) => [_threeCorrectCount(u), 100],
       streak_3: (u) => [Number(u.streak) || 0, 3],
       streak_7: (u) => [Number(u.streak) || 0, 7],
       streak_14: (u) => [Number(u.streak) || 0, 14],
@@ -393,8 +418,8 @@
       part2_80: (u) => [Math.round(_partCoverage(u, 2) * 100), 80],
       part3_80: (u) => [Math.round(_partCoverage(u, 3) * 100), 80],
       kobun_10: (u) => [_kobunLearned(u), 10],
-      kobun_50: (u) => [_kobunLearned(u), 50],
-      kobun_master_10: (u) => [Object.entries(u.wordStats || {}).filter(([k, v]) => Number(k) >= 10001 && (v.correct || 0) >= 3).length, 10]
+      kobun_50: (u) => [_kobunChapterLearned(u, 101), 50],
+      kobun_master_10: (u) => [_threeCorrectCount(u, k => k >= 10001), 10]
     };
 
     // 実績の進捗（未対応のものは null）

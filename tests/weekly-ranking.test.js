@@ -128,6 +128,16 @@ test("medal: 1〜3位はメダル、4位以降は数字", () => {
   assert.deepStrictEqual([1, 2, 3, 4, 10].map(W.medal), ["🥇", "🥈", "🥉", "4", "10"]);
 });
 
+test("weeklyStats: correctLog があれば対戦報酬のEXPを正解数に含めない", () => {
+  const data = {
+    expLog: { "2026-11-30": 100, "2026-12-01": 300 },
+    correctLog: { "2026-12-01": 4 }
+  };
+  const s = W.weeklyStats(data, "2026-12-01");
+  assert.strictEqual(s.exp, 400);
+  assert.strictEqual(s.correct, 14); // 11/30 は旧データのため 100÷10=10、12/1 は 4
+});
+
 for (const t of tests) {
   try {
     t.fn();

@@ -294,6 +294,16 @@
     return s.byStyle;
   }
 
+  // 累計正解数。EXP（対戦報酬を含む）から換算せず、実際の正解記録だけを数える
+  // totalCorrect が無い旧データは wordStats の correct 合計から移行する
+  function lifetimeCorrect(userData) {
+    const u = userData || {};
+    let statCorrect = 0;
+    const stats = (u.wordStats && typeof u.wordStats === "object") ? u.wordStats : {};
+    Object.keys(stats).forEach((id) => { statCorrect += num(stats[id] && stats[id].correct); });
+    return Math.max(num(u.totalCorrect), statCorrect);
+  }
+
   // 累計解答（のべ）。画面ごとに別計算しないための唯一の定義
   function lifetimeAnswers(userData) {
     const u = userData || {};
@@ -327,6 +337,7 @@
     countStatuses: countStatuses,
     nextStep: nextStep,
     recordAnswer: recordAnswer,
-    lifetimeAnswers: lifetimeAnswers
+    lifetimeAnswers: lifetimeAnswers,
+    lifetimeCorrect: lifetimeCorrect
   };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -548,7 +548,8 @@
 
     // 苦手単語復習モードの開始
     function startWeakWordsQuiz(forceAll) {
-      const allWeakList = getSubjectWeakWords();
+      let allWeakList = getSubjectWeakWords();
+      if (allWeakList.length === 0) allWeakList = getStatusWeakWords();
       if (allWeakList.length === 0) {
         showAlert({
           title: "苦手単語がありません",
@@ -680,6 +681,15 @@
     function getSubjectWeakWords() {
       const ids = new Set(ALL_WORDS.map(w => w.id));
       return Object.values(userData.weakWords || {}).filter(w => ids.has(w.id));
+    }
+
+    // 学習状況の「苦手」（単語全体の状態が weak）の語。getSubjectWeakWords は復習キュー。
+    function getStatusWeakWords() {
+      if (typeof getWordStatus !== "function") return [];
+      return ALL_WORDS.filter(w => getWordStatus(w.id) === "weak").map(w => {
+        const saved = (userData.weakWords && userData.weakWords[w.id]) || {};
+        return Object.assign({ id: w.id, word: w.word, meaning: w.meaning, count: 0 }, saved);
+      });
     }
 
     function getDueWeakWords() {
@@ -1412,10 +1422,16 @@
       userData.coins = (userData.coins || 0) + (Number(coinBonus) || 0);
       userData.exp = (userData.exp || 0) + EXP_PER_CORRECT;
       userData.level = getLevelState(userData.exp).level;
-      // 日別の獲得EXP（フレンド内週間ランキング用）。正解数は EXP から換算する
+      // 累計正解・日別正解（クエスト・ランキング・実績用）。EXP には対戦報酬も入るため別に数える
+      userData.totalCorrect = (Number(userData.totalCorrect) || 0) + 1;
+      if (!userData.correctLog || typeof userData.correctLog !== "object") userData.correctLog = {};
+      const logToday = getTodayString();
+      userData.correctLog[logToday] = (Number(userData.correctLog[logToday]) || 0) + 1;
+      const correctKeys = Object.keys(userData.correctLog).sort();
+      if (correctKeys.length > 120) correctKeys.slice(0, correctKeys.length - 120).forEach(k => { delete userData.correctLog[k]; });
+      // 日別の獲得EXP（フレンド内週間ランキング用）
       if (!userData.expLog || typeof userData.expLog !== "object") userData.expLog = {};
-      const expToday = getTodayString();
-      userData.expLog[expToday] = (Number(userData.expLog[expToday]) || 0) + EXP_PER_CORRECT;
+      userData.expLog[logToday] = (Number(userData.expLog[logToday]) || 0) + EXP_PER_CORRECT;
       const expKeys = Object.keys(userData.expLog).sort();
       if (expKeys.length > 120) expKeys.slice(0, expKeys.length - 120).forEach(k => { delete userData.expLog[k]; });
     }
@@ -3117,9 +3133,10 @@
       // スコア履歴との比較表示
       if (historyCompare) {
         const history = userData.scoreHistory || [];
-        const prevBest = history.length >= 2 ? history.slice(1).reduce((mx, h) => Math.max(mx, h.accuracy), 0) : null;
-        if (prevBest !== null && !isAborted) {
-          const diff = accuracy - prevBest;
+        const prev = history.length >= 2 ? history[1] : null;
+        const prevAccuracy = prev !== null ? (Number(prev.accuracy) || 0) : null;
+        if (prevAccuracy !== null && !isAborted) {
+          const diff = accuracy - prevAccuracy;
           if (diff > 0) {
             historyCompare.textContent = `📈 前回比 +${diff}% 改善！`;
             historyCompare.className = "text-xs font-semibold text-emerald-600 mt-1";
@@ -3140,7 +3157,7 @@
       document.getElementById("result-accuracy").innerHTML = `${accuracy}<span class="text-xs font-normal text-slate-500">%</span>`;
       document.getElementById("result-combo").innerHTML = `${quizState.maxCombo}<span class="text-xs font-normal text-slate-500">回</span>`;
       document.getElementById("result-earned-coins").textContent = isDailyBonus
-        ? `+${quizState.earnedCoins} Coin 獲得！(2倍ボーナス🌟)`
+        ? `+${quizState.earnedCoins} Coin 獲得！(デイリーボーナス込み🌟)`
         : `+${quizState.earnedCoins} Coin 獲得！`;
       const rStreak = document.getElementById("result-streak");
       if (rStreak) {

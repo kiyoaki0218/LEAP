@@ -3,7 +3,8 @@
    ------------------------------------------------------------
    DOM に触らないので、ブラウザからも Node のテストからも使える。
    週は月曜はじまり、月は1日はじまり。日別の獲得EXP（userData.expLog）
-   を合計し、正解数は「1問正解 = 10 EXP」で換算する（EXPは正解時のみ加算）。
+   を合計する。正解数は日別の正解ログ（userData.correctLog）を合計する。
+   旧データなど correctLog が無い日は expLog ÷ 10 で補う。
    ============================================================ */
 (function (root) {
   const METRICS = [
@@ -88,16 +89,24 @@
     const dates = datesBetween(range.from, range.to);
     if (!dates.length) return { from: "", to: "", exp: 0, correct: 0, days: 0 };
     const expLog = (d.expLog && typeof d.expLog === "object") ? d.expLog : {};
+    const correctLog = (d.correctLog && typeof d.correctLog === "object") ? d.correctLog : {};
     let exp = 0;
+    let correct = 0;
     dates.forEach((k) => {
       const v = Number(expLog[k]);
       if (isFinite(v) && v > 0) exp += v;
+      if (Object.prototype.hasOwnProperty.call(correctLog, k)) {
+        const c = Number(correctLog[k]);
+        if (isFinite(c) && c > 0) correct += c;
+      } else {
+        correct += Math.floor((isFinite(v) && v > 0 ? v : 0) / EXP_PER_CORRECT);
+      }
     });
     return {
       from: range.from,
       to: range.to,
       exp: exp,
-      correct: Math.round(exp / EXP_PER_CORRECT),
+      correct: Math.round(correct),
       days: dates.length
     };
   }

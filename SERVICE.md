@@ -363,8 +363,8 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
 
 ### 4.6 デイリーチャレンジ
 
-- ホームの「🌟 デイリーチャレンジ」。1日1回、**30問**（`DAILY_CHALLENGE_QUESTIONS`）、データ全体からランダム範囲。報酬はコイン2倍ではなく段階制（`DAILY_REWARDS`: 完走 +80／正答率70%以上 +60／全問正解 +150／7日連続 +200、最大290コイン）。連続日数は `userData.dailyStreak`（前日にクリアしていれば +1、空くと1に戻る）。
-- その日の初回クリア時のみ**獲得コインが2倍**（`lastDailyDate` で判定、`dailyClears` 加算）。
+- ホームの「🌟 デイリーチャレンジ」。1日1回、**30問**（`DAILY_CHALLENGE_QUESTIONS`）、データ全体からランダム範囲。報酬は段階制（`DAILY_REWARDS`: 完走 +80／正答率70%以上 +60／全問正解 +150／7日連続 +200、最大 **490** コイン）。連続日数は `userData.dailyStreak`（前日にクリアしていれば +1、空くと1に戻る）。
+- その日の初回クリア時のみ段階報酬を加算（`lastDailyDate` で判定、`dailyClears` 加算）。2回目以降はボーナスなし。
 - クリア済みでも再プレイ可能（ボーナスなし）。
 
 ### 4.7 苦手・忘却曲線復習
@@ -374,7 +374,7 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
 - 旧データ（`stage` だけの `weakWords`）は読み込み時に `LeapSM2.fromStage()` で SM-2 状態へ移行する（stage1=間隔1日・reps0 〜 stage4=間隔14日・reps3）。ステージ表示（1〜4）は `repetitions + 1` から作るので、既存のバッジ・実績はそのまま動く。
 - 「本日復習」対象 = `nextReview <= 今日` の苦手単語。
 - **克服（次回間隔が20日以上＝定着）** すると `weakWords[id]` を削除し、`graduatedWords[id] = 今日` を記録する（旧「ステージ4クリア」と同じ回数目安）。この記録がないと、クラウド統合で他端末の古い `weakWords` から復活してしまう。間違え直すと `graduatedWords[id]` は削除される。
-- ホームの苦手バナーから「特訓する」（`startWeakWordsQuiz`）または「一覧」（モーダルで個別削除・ゾーン単位リセット）。
+- ホームの苦手バナーから「特訓する」（`startWeakWordsQuiz`）または「一覧」（モーダルで個別削除・ゾーン単位リセット）。バナーには学習記録と同じ単語全体の状態 `weak`（正答率50%未満）の語数と、忘却曲線の復習期日・復習キューの語数を分けて表示する。
 - 復習は**通常モード・通常4択固定**。完了で `reviewClears` 加算。
 - **復習の出題プールは `ALL_WORDS` の単語オブジェクトに置き換える**。`weakWords` の保存レコードは `id / word / meaning / 復習状態` だけを持ち、`detail.ipa` や品詞を持たない。以前はこのレコードをそのまま出題していたため、**復習クイズだけ発音記号が出なかった**（`startWeakWordsQuiz` の `canonical()`）。
 - 発音記号は `wordIpa(w)` が `detail.ipa` → `w.ipa` → `LEAP_WORD_DETAILS[String(w.id)].ipa` の順で引く。詳細データが未展開の単語（クラウドから復元した苦手など）でも表示できる。苦手単語一覧・結果画面の誤答一覧・模試の弱点分析レポートの誤答一覧にも同じヘルパーで発音記号を表示する。
@@ -423,7 +423,7 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
   - 開催前（`now < start_at`）: 開始までのカウントダウンと志望校登録。
   - 受験時間枠内（`start_at <= now <= end_at`）: 「模試を開始する」。制限時間は開催回の `duration_sec`（既定 1500 秒 = 25 分）。
   - 終了後（`now > end_at`）: 成績表（確定 or 暫定）と志望校判定を表示。
-- **出題**: `mock_exams.question_ids` の単語をそのまま出題（`subject` = `leap` / `kobun`）。通常4択固定。診断模試（`mockBuildOfflineExam`）は Part ごとに均等な30問を組み立てる。
+- **出題**: `mock_exams.question_ids` の単語をそのまま出題（`subject` = `leap` / `kobun`）。通常4択固定。診断模試（`mockBuildOfflineExam`）は Part ごとに均等な30問を組み立てる（古文は全5章で、`range_label` も「古文 全5章」）。
 - **難易度（Part）つき採点**: `difficulty_data.js` の Part 別困難度 b（Part 1 = -1.7 / 2 = -1.0 / 3 = -0.3 / 4 = 0.5 / 5 = 1.2、`LEAP_DIFFICULTY.words` で語ごとに上書き可）を使い、4択の当て推量 c=0.25 を考慮した **3PL で能力 θ を EAP 推定**する（`js/mock-score.js`。事前分布 N(0,1)、θ は -4〜4 を 0.1 刻み）。偏差値 = 50 + 10θ（20〜80 にクリップ）。素点ではなく難易度で重み付けされるため、Part 1 だけ全問正解しても 75 に張り付かず、発展（Part 4–5）を取ると上がる。**受験者が 0 人でも算出できる**（母集団をモデルで仮定するため、人数が集まらなくても偏差値が出る）。
 - **Web Worker 採点（⑫）**: 端末内採点・未ログイン模試の能力値推定は `js/mock-worker.js`（`importScripts("./mock-score.js")`）で別スレッド実行する。メインから `{ type: "CALCULATE_ABILITY", requestId, items }` を送り、`ABILITY_RESULT` を受ける。計算中は成績表に「📊 能力値を多次元解析中...」のスケルトンを表示する。Worker 非対応・エラー・2.5秒タイムアウト時は同期版 `LeapMockScore.estimateAbility` に戻る。
 - **サーバ側の同一実装**: `mock_ability_deviation(p_exam, p_answers)` が同じ式で計算する（`supabase/migration_mock_difficulty.sql` / `schema.sql`）。`mock_exams.question_levels`（Part 1..5）が未設定の回は従来の素点式にフォールバックする。回答 `answers[{ id, correct, sec }]` を `question_ids` と突き合わせて難易度に変換する。
@@ -441,7 +441,7 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
 - **リマインド**: 開催回ごとに「⏰ リマインド設定」を切り替えられる（`toggleMockReminder`）。設定は `LEAP_MOCK_REMINDERS_V1` に保存し、開始24時間前〜終了までの間、起動時に1日1回トーストで知らせる（`mockCheckReminders`、同日重複は `LEAP_MOCK_REMINDER_SEEN_V1` で抑止）。終了から1日以上たった設定は自動で削除する。一覧にも「⏰ リマインド設定済み」を表示。
 - **時間配分ログ**（`mockRenderTimeCard`）: 問題表示から解答までの秒数を `quizState.answerTimes` に記録し、`answers[i].sec` として提出する（クイズ側は `renderQuestion` で `questionShownAt` を更新）。成績表に解答合計・1問平均・最速/最遅・序盤/中盤/終盤の正答率・時間がかかった問題 TOP3 を表示する（`mockBuildTimeAnalysis`）。`sec` が無い旧記録ではカード自体を出さない。
 - **振り返りメモ**: 成績表の下に 500 字までのメモ欄を表示し、`LEAP_MOCK_NOTES_V1` に模試ごとに保存する（`saveMockNote` / `deleteMockNote`、更新日時は `mockFormatDateTime`）。
-- **成績履歴**（`mockRenderHistoryCard`）: 提出・端末保存のたびに `LEAP_MOCK_HISTORY_V1` へ1件記録する（`mockRecordHistory`、同じ模試は最新1件に置き換え、最大20件）。成績表に直近8件の正答率バー（古い→新しい）・自己ベスト・直近6件の一覧（得点・正答率・偏差値・日時）を表示する。ログイン前からあった記録も、成績表を開いたときに未登録なら遡って記録する（`mockBackfillHistory`）。
+- **成績履歴**（`mockRenderHistoryCard`）: 提出・端末保存のたびに `LEAP_MOCK_HISTORY_V1` へ1件記録する（`mockRecordHistory`、同じ模試は最新1件に置き換え、最大20件）。偏差値は `mockDeviationView()` の値を画面・成績履歴・保存画像で共通に使い、サーバー集計があるときはサーバー値を優先する。成績表に直近8件の正答率バー（古い→新しい）・自己ベスト・直近6件の一覧（得点・正答率・偏差値・日時）を表示する。ログイン前からあった記録も、成績表を開いたときに未登録なら遡って記録する（`mockBackfillHistory`）。
 - **復習導線**: 結果画面と同じく間違えた単語を `startQuizWithPool` で復習できる（`reviewMockMistakes`）。直近の受験直後はその場のミス一覧（`mockLastMistakes`）を使い、再読み込み後や別端末の記録では保存済み `answers` から誤答を復元する（`mockSavedMistakes` / `mockMistakePool`）。同じ誤答を「🧠 間違えた単語を苦手に登録」（`registerMockMistakesToWeak`）で `weakWords` へまとめて登録でき、`source="mock"`・`stage=1`・翌日復習として忘却曲線に乗る（既存の苦手はミス回数を加算）。`html2canvas` の `#result-share-card` に偏差値・得点・要復習を流し込んで画像保存できる（`downloadMockResultImage`、要復習の一覧も同じ復元ロジックを使う）。
 - **ホームの次回模試バナー**: 開催中または次に開催される模試があるとき、ホームのお知らせの下にバナーを出す（`mockRenderHomeBanner`、`#home-mock-banner`）。開催中は「受験受付中・終了まで ◯」、開催前は「次回の模試・開始まで ◯」と表示し、タップで `screen-mock-exam` へ遷移する。候補は「模試画面で取得済みのスケジュール → 起動時に公開 RPC で取得したもの（`mockRefreshHomeBanner`）→ リマインド設定 `LEAP_MOCK_REMINDERS_V1`」の順に探し、60秒ごとに残り時間を更新する。練習模試は対象外。
 - **中断**: 模試中に中断した場合は提出せず、成績表画面へ戻る（コイン・EXP の獲得分は残る）。
@@ -480,10 +480,10 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
 | 期間 | クエスト | 判定に使う記録 | 報酬 |
 |---|---|---|---|
 | デイリー | ✍️ 20問に解答する | `dailyLog[today]` | 30 コイン |
-| デイリー | 🎯 15問正解する | `expLog[today] ÷ 10` | 40 コイン |
+| デイリー | 🎯 15問正解する | `correctLog[today]`（旧データは `expLog[today] ÷ 10`） | 40 コイン |
 | デイリー | 🏁 クイズを1回やりきる | `quizLog[today]` | 30 コイン |
 | ウィークリー | 📚 100問に解答する | 今週（月曜〜今日）の `dailyLog` 合計 | 100 コイン |
-| ウィークリー | 🌟 70問正解する | 今週の `expLog ÷ 10` 合計 | 120 コイン |
+| ウィークリー | 🌟 70問正解する | 今週の `correctLog` 合計（旧データの日は `expLog ÷ 10`） | 120 コイン |
 | ウィークリー | 🔥 4日学習する | 今週 `dailyLog > 0` の日数 | 80 コイン |
 
 - **付与**: `updateUserUI()` の先頭で `checkQuests()` を呼び、未付与の達成分だけコインを加算する。達成済みは `userData.quests`（`dailyDate` / `daily[]` / `weeklyStart` / `weekly[]`）に残すので二重付与しない。クイズ完走時は `recordQuizCompletion()` が `bumpQuizLog()` で `userData.quizLog` を +1 する。
@@ -621,12 +621,12 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 ### 7.6 フレンド内の期間ランキング（今週・今月）と月間MVP（R1・R6）
 
 - フレンド画面（`screen-friends`）の「🏆 順位」タブ。**今週（月曜はじまり〜今日）**と**今月（1日〜今日）**の獲得EXP・正解数でフレンド内の順位を出す。ランキング自体は DB スキーマの変更なしで、同期済みの `user_progress.user_data`（＋ローカルの `userData`）から集計する。
-- 集計は `js/weekly-ranking.js`（`LeapWeeklyRanking`）の純粋ロジック。`userData.expLog`（日別の獲得EXP）を期間の範囲で合計し、正解数は「1問正解 = 10 EXP」で換算する（EXPは正解時のみ `grantCorrectAnswerReward()` で加算される）。`weekStart` / `monthStart` / `resolveRange` / `periodStats` / `buildRanking` / `topEntry` などを公開。
+- 集計は `js/weekly-ranking.js`（`LeapWeeklyRanking`）の純粋ロジック。`userData.expLog`（日別の獲得EXP）を期間の範囲で合計し、正解数は `userData.correctLog`（日別の正解数）を合計する。旧データなど `correctLog` が無い日だけ `expLog ÷ 10` で補う（対戦報酬のEXPを正解数に含めないため）。`weekStart` / `monthStart` / `resolveRange` / `periodStats` / `buildRanking` / `topEntry` などを公開。
 - 期間は「今週 / 今月」のタブ（`switchRankingPeriod()`）、指標は「EXP / 正解数」のタブ（`switchRankingMetric()`）で切替。同値は同順位、自分は青枠＋「あなた」表示、1〜3位はメダル。
 - **月間MVP（R6）**: 「今月」表示のとき、1位（0より大きい場合）をパネル上部に「👑 今月のMVP」として表示する（`LeapWeeklyRanking.topEntry`）。
 - **称賛（R6）**: MVP と各フレンド行に「👏 称賛」ボタン。`supabase/migration_friend_praises.sql` の `friend_praises`（`from_id` / `to_id` / `month` で一意）に1人1回/月で保存する（`praiseFriend()`）。送信済みは `loadPraises()` の結果を `cloudState.myPraises` に持ち、ボタンを出さない。**SQL未適用の環境ではエラーを握りつぶしてボタンを出さない**（ランキング・MVP表示はそのまま動く）。
 - 未ログイン時は自分の成績のみ＋ログイン導線、フレンド0人時は「フレンドを追加すると順位が出ます」。
-- `expLog` は最大120日分を残して古い順に削除。端末間の統合は同じ日付の**大きい方（max）**（`dailyLog` と同じ方針で二重計上を避ける）。
+- `expLog` / `correctLog` は最大120日分を残して古い順に削除。端末間の統合は同じ日付の**大きい方（max）**（`dailyLog` と同じ方針で二重計上を避ける）。`totalCorrect` も累計の大きい方（wordStats の正解合計以上）を採用する。
 
 ### 7.7 共同目標（S3: 相互目標・共同クエスト）
 
@@ -644,7 +644,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 - 純粋ロジックは `js/friend-battles.js`（`LeapFriendBattles`: 問題ID選定・期限・承諾/断り可否・勝敗計算）。
 - サーバー側: 直接 UPDATE は禁止し、承諾は RPC `accept_friend_battle`、断りは RPC `decline_friend_battle`、結果送信は RPC `submit_friend_battle_result`（自分の1回分だけ記録し、両者そろったら勝利判定して `completed`）。`supabase/migration_friend_battles.sql`（要適用、未適用でも通常のフレンド機能は動く）。
 - クイズ終了時に `quiz-engine.js` から `onFriendBattleFinished()` を呼び、スコアと時間を送信して結果画面の `#result-battle-banner` とフレンド画面の対戦一覧に勝敗を表示する。敗者・引き分け・期限切れの対戦からは「⚔️ リベンジ」で同じ問題の再戦を作成できる。
-- **対戦報酬**: 勝敗確定後（`status = completed` かつ両者のスコアあり）に、勝利で 🪙 100 Coin + ✨ 50 EXP、引き分けで 🪙 50 Coin + ✨ 25 EXP を、挑戦者・相手の両方がそれぞれ受け取れる（敗者は 0）。受取は RPC `claim_friend_battle_reward` が行ロック付きで `rewarded_challenger` / `rewarded_opponent` を立てるため、1人1回だけ・同じ対戦で二重に受け取れない。結果画面の終了時とフレンド画面を開いた/更新したときに `claimBattleRewards()` が受取済みのない確定対戦を確認し、`true` のときだけ `grantBattleReward()` でコイン・EXP（と日別 `expLog`）を加算する。処理済み ID は `LEAP_FRIEND_BATTLE_REWARDS_V1` にも保存する。
+- **対戦報酬**: 勝敗確定後（`status = completed` かつ両者のスコアあり）に、勝利で 🪙 100 Coin + ✨ 50 EXP、引き分けで 🪙 50 Coin + ✨ 25 EXP を、挑戦者・相手の両方がそれぞれ受け取れる（敗者は 0）。受取は RPC `claim_friend_battle_reward` が行ロック付きで `rewarded_challenger` / `rewarded_opponent` を立てるため、1人1回だけ・同じ対戦で二重に受け取れない。結果画面の終了時とフレンド画面を開いた/更新したときに `claimBattleRewards()` が受取済みのない確定対戦を確認し、`true` のときだけ `grantBattleReward()` でコイン・EXP（と日別 `expLog`）を加算する。この対戦報酬のEXPは正解数に含めない（正解数は `correctLog` / `totalCorrect` で別に数える）。処理済み ID は `LEAP_FRIEND_BATTLE_REWARDS_V1` にも保存する。
 - **通算戦績・因縁（B4）**: フレンド詳細モーダルに「⚔️ 対戦戦績」を表示する（`LeapFriendBattles.headToHead`）。2人の確定済み対戦だけを集計し、勝ち数・負け数・引き分け数・勝率（引き分けを除いて計算）と現在の連勝／連敗を出す（引き分けは連勝リセット）。データは通常の `loadSocialData()` で取得した `friend_battles`（最新100件）を使う。
 
 ---
@@ -790,7 +790,9 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
   sharedResults: [ { id, at, to[], subject, range{start,end,label}, correct, total, accuracy, combo, score, title, exam?, battleByUser?: { [friendId]: battleId } } ], // フレンド共有 最大20件（battleByUser は B5 の挑戦状）
   examHistory: [ { id, date, subject, range, correct, total, accuracy, grade, seconds } ], // 到達度テスト 最大20件
   dailyLog: { "YYYY-MM-DD": n }, // 学習カレンダー用の日別解答数（最大400日分）
-  expLog: { "YYYY-MM-DD": n }, // 日別の獲得EXP（フレンド内週間ランキング用・最大120日分）
+  expLog: { "YYYY-MM-DD": n }, // 日別の獲得EXP（レベル・フレンド内週間ランキング用・最大120日分）
+  totalCorrect: 0, // 累計正解（のべ・単調増加。EXPから換算しない）
+  correctLog: { "YYYY-MM-DD": n }, // 日別の正解数（クエスト・ランキング用・最大120日分）
   quizLog: { "YYYY-MM-DD": n }, // 日別のクイズ完走数（デイリークエスト用・最大60日分）
   quests: { dailyDate: "YYYY-MM-DD", daily: [ { id, at } ], weeklyStart: "YYYY-MM-DD", weekly: [ { id, at } ] }, // 達成済みクエスト（期間が変わるとリセット）
   totalQuizzes, maxComboEver,
@@ -848,7 +850,8 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 | `weakWords` | 和集合。同じ単語は **`lastReviewed` が新しい方**を正とし、同日なら `stage` が高い方 → `nextReview` が遅い方。ミス回数（`count`）は多い方を残す（`LeapCloudMerge.mergeWeakWord`）。※以前は `nextReview` が早い方を採用していたため、復習を進めた端末の結果が他端末の古いデータで巻き戻っていた |
 | `graduatedWords` | 単語ごとに克服日の**遅い方**（max）を採用。克服日 ≥ `lastReviewed` の単語は `weakWords` に復活させない（克服後に間違え直していれば苦手に戻す） |
 | `sm2Data` | 単語ごとに **`lastReviewed` が新しい方 → `repetitions` が多い方 → `interval` が長い方** を採用（`LeapCloudMerge.mergeSM2`）。EF は採用した側の値をそのまま使う |
-| `expLog` | 日付ごとに**大きい方（max）**を採用（週間ランキングの二重計上を避ける。`dailyLog` と同じ方針） |
+| `expLog` / `correctLog` | 日付ごとに**大きい方（max）**を採用（週間ランキングの二重計上を避ける。`dailyLog` と同じ方針） |
+| `totalCorrect` | 大きい方を採用し、統合後の `wordStats` の正解合計以上にする |
 | `scoreHistory` | 結合して重複除去し、先頭 5 件 |
 | `examHistory` | 結合して（subject・範囲・日付・正解数・出題数）で重複除去し、先頭 20 件 |
 | `dailyLog` | 日付ごとに大きい方（max）を採用 |
@@ -868,7 +871,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
   - 苦手単語セットで自分がクイズに挑戦する導線（`startFriendWeakQuiz`）。
 - **公開範囲**: `user_progress.share_detailed_logs`。`false` のときフレンドには集計率・バッジのみ表示し、履歴・苦手単語はロック表示。設定は「設定」タブから切替。
 - **自分の詳細**: ホームの「⚙️ 設定・その他」→「📊 自分の詳細」、および「☁️ アカウント・同期」画面右上の「📊 自分の詳細」から、フレンド詳細と同じシート（`friend-detail-modal` + `renderFriendDetail`）を自分のローカルデータで表示する（`openSelfDetail`。ログイン不要）。このとき「解除」ボタンは隠す。
-- **全国ランキング（R2 / R3）**: ランキングタブのスコープ切替（👥 フレンド / 🌏 全国）。全国は `get_leaderboard()` RPC の結果を並べ、期間（今週 / 今月）と EXP で順位を出す。Part セレクタ（全体＋LEAP Part 1〜5＋古文 1〜5章）を選ぶと「その Part の通算正解数」で並ぶ。順位付けは **`profiles.quick_stats` の公開集計だけ**を使い、`user_progress` の生データは返さない。集計項目は `exp` / `weekExp` / `monthExp` / `partStats`（`{ "leap:1": {answered, correct} }`）に加え、シーズン制（R4）用の `seasonKey` / `seasonExp`（今シーズンのEXP）と `prevSeasonKey` / `prevSeasonExp`（直前シーズンのEXP）で、同期時に `js/leaderboard.js`（`LeapLeaderboard.quickStatsExtras`）が計算して `buildCloudQuickStats()` に渡す。
+- **全国ランキング（R2 / R3）**: ランキングタブのスコープ切替（👥 フレンド / 🌏 全国）。全国は `get_leaderboard()` RPC の結果を並べ、期間（今週 / 今月）と EXP で順位を出す。Part セレクタ（全体＋LEAP Part 1〜5＋古文 1〜5章）を選ぶと「その Part の通算正解数」で並ぶ。順位付けは **`profiles.quick_stats` の公開集計だけ**を使い、`user_progress` の生データは返さない。集計項目は `exp` / `weekExp` / `monthExp` / `weekCorrect` / `monthCorrect`（`correctLog` 由来。旧データの日は `expLog ÷ 10`） / `partStats`（`{ "leap:1": {answered, correct} }`）に加え、シーズン制（R4）用の `seasonKey` / `seasonExp`（今シーズンのEXP）と `prevSeasonKey` / `prevSeasonExp`（直前シーズンのEXP）で、同期時に `js/leaderboard.js`（`LeapLeaderboard.quickStatsExtras`）が計算して `buildCloudQuickStats()` に渡す。
 - **シーズン制・階級（R4）**: シーズンは暦の四半期（日本時間・`2026 Q4` など）。`supabase/migration_rank_seasons.sql` の `rank_seasons` / `rank_season_awards` と RPC `get_rank_season_status` / `claim_rank_season_award` で管理する。階級は今週の全国EXP上位％で決定（👑マスター上位1%・💎プラチナ上位5%・🥇ゴールド上位15%・🥈シルバー上位35%・🥉ブロンズ）。ランキングタブ上部の `#ranking-season-card`（`renderSeasonCard`）にシーズン名・残り日数・現在の階級・週間順位/上位％・シーズンEXP/順位を表示する。直前シーズンの最終シーズンEXPがゴールド以上なら RPC で限定前称号（`pre_season_master`「頂点を極めし」/`pre_season_platinum`「白金の」/`pre_season_gold`「黄金の」）を受け取り、`userData.purchasedPrefixes` に追加してクラウド同期する。称号はショップで「シーズン称号」として表示され、購入不可。**既存プロジェクトでは `supabase/migration_rank_seasons.sql` の実行が必要**（SQL未適用時はランキング上部に案内を表示）。
 - **全国ランキングの表示**: 未ログイン時はログイン導線、SQL未適用時は適用案内を出す。**既存プロジェクトでは `supabase/migration_leaderboard.sql` の実行が必要**。関数を更新したら必ず本番DBへ再実行する（古い版のままだと `p_metric='correct'` が ELSE に落ち、正解数の欄に累計EXPが出る）。全国一覧の名前は `LeapLeaderboard.displayNameOf()` で組み立て、`display_name` に称号が入っている旧データでも二重表示しない。
 - **サービス内の結果共有**: 結果画面の「👥 フレンドに共有」→ フレンド選択シート（`share-result-modal`）→ `sendResultShare` で `userData.sharedResults` に追加し `cloudPush("share")`。ログイン中の通常クイズではあわせて `friend_battles` を作成し、`entry.battleByUser` に宛先ごとの対戦 ID を保存する（B5）。受信側は「📥 共有」タブに一覧表示し、未読バッジ（`LEAP_SHARED_RESULTS_SEEN_V1`）と、対戦がある場合は「⚔️ 同じ問題で対戦する」（`startFriendBattle`）／結果表示、無い場合・SQL未適用時は従来の「⚔️ 同じ範囲で挑戦する」（`startSharedResultChallenge`）を提供。未ログイン時はURL挑戦状のコピーにフォールバックする。
@@ -1220,6 +1223,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-18 | 🔍 **全画面の表示数字・内部集計のずれを横断修正**。① ホームの「学習した単語」を現在のゾーンの解答済み語（`getWordStatus` が未学習以外）に統一し、苦手バナーに学習状況と同じ `weak` 語数と復習キュー語数を分けて表示。② デイリーのバッジを「最大490コイン」に修正し、結果画面の「2倍ボーナス」を「デイリーボーナス込み」に修正。③ 結果画面・共有カードの「前回比」を過去最高ではなく直前の記録（`scoreHistory[1]`）と比較。④ 共有URL・共有文の分母を終了理由（時間切れ・サドンデス・中断）に応じて `answeredCount` にし、共有カードの出題スタイルに和英・チャンクを追加。⑤ 新規 `userData.totalCorrect` / `correctLog` を追加し、`grantCorrectAnswerReward()` で実際の正解だけを記録。`js/weekly-ranking.js` `periodStats()`・`js/quests.js` `counters()`・`js/leaderboard.js` `quickStatsExtras()`・`js/ui-stats-dict.js` `_totalCorrect()` / `first_correct` の EXP 換算を廃止（旧データの日は `expLog ÷ 10` で補完）。`js/word-status.js` に `lifetimeCorrect()` を追加し、`tests/weekly-ranking.test.js`・`tests/quests.test.js`・`tests/leaderboard.test.js`・`tests/word-status.test.js` にテスト追加。`js/cloud-sync.js` の統合に `totalCorrect`・`correctLog` を追加し、対戦報酬EXPは正解数に含めない。⑥ フレンド比較の `last7Dates()` をローカル日付に修正。⑦ `buildFriendWeakRanking()` を `LeapWordStatus.statusOf()` の `weak` のみに統一。⑧ `friendQuickStats()` は進捗データがあれば現在の実装で再計算し、実績は現行 `ACHIEVEMENTS` に存在するIDだけ数える。⑨ `js/mock-exam.js` の `mockDeviationView()` はサーバー集計を優先し、履歴・保存画像も同じ値に統一。`mockRecordHistory()` は `mockDeviationView()` を使用。オフライン模試の `range_label` を古文では「古文 全5章」に修正。⑩ 実績の名称・条件を修正（`mastered_*` は「3回正解した◯語」、`kobun_master_*` は「古文を3回正解した◯語」、`kobun_50` は1章のID範囲だけ、`kobun_150` は「150語学習する」）。学習済み判定に `total > 0`（または byStyle の出題）を要求する `_hasPlayedStat()` / `_learnedCount()` を追加し、`_partCoverage()`・単語系実績・進捗に適用。`index.html` の `cloud-sync.js?v=leap-v115`・`quiz-engine.js?v=leap-v115`。`SERVICE.md` 本文（4.6・4.7・4.10・クエスト・週間ランキング・保存形式・マージ・公開集計）更新。`updates_data.js` v111 追加（v72 の最大コイン表記も490に修正）。`APP_VER=leap-v115-all-screens-count-audit` / `CACHE=leap-v139`。|
 | 2026-12-18 | 🔎 **学習状況まわりの数字を横断確認して揃えた**。① `js/quiz-engine.js` に `statusFilterEligiblePool(pool, style)` を追加し、通常の語数・該当語数・出題プールのすべてを「その出題スタイルで出題できる語」（例文あり、チャンクは頻出コラムあり）に揃えた。古文の例文モードでヒントが `hasKobunExample`、実際の出題が `getContextData` と別条件だったため、ヒントも `getContextData` 基準（ラベルは「出題可」）に統一。チャンクのヒントに「チャンク出題可 n 語」を表示。② 学習記録（`renderStatsScreen`）のマスター・定着・苦手カウントを `LeapWordStatus.statusOf()` の単語全体判定に統一し、苦手は `weakWords` ではなく状態が `weak` の語を数えるよう修正（`weakWords` は復習キュー用として維持）。Part別カウントも同じ関数を使用。③ `js/cloud-sync.js` の `tallyWordIds()` が `total` 0 の旧マスター記録を先に未学習扱いしていたのを、`statusOf()` で判定してから未学習を分ける順序に修正（フレンド比較の内訳）。`index.html` の `cloud-sync.js?v=leap-v114`・`quiz-engine.js?v=leap-v114`。`SERVICE.md` 更新。`updates_data.js` v110 追加。`APP_VER=leap-v114-status-counts-audit` / `CACHE=leap-v138`。|
 | 2026-12-18 | 🎯 **学習状況フィルタの語数と絞り込み結果を一致させた**。`js/quiz-engine.js` の `updateQuizStatusHint()`（該当語数・例文ありの該当語数）と `startQuiz()`（出題プールの絞り込み）が `wordMatchesStatuses()` に `style` を渡しておらず、チップの語数（出題スタイル別の `statusOfStyle()`）と該当語数・実際の出題（単語全体の `statusOf()`）が食い違っていた（例: チップは「学習中 118」なのに該当 0 語、定着の語数とマスターの重なりも不一致）。`effectiveQuizStyle()` を渡して全箇所を同じ判定に揃えた。`index.html` の `quiz-engine.js?v=leap-v113`。`SERVICE.md` 更新。`updates_data.js` v109 追加。`APP_VER=leap-v113-status-filter-style` / `CACHE=leap-v137`。|
 | 2026-12-18 | 🧭 **UI・内部コードの横断レビュー修正（モーダル・戻る操作・トースト）**。`js/core.js`: `showConfirm` の重複呼び出し時に前の確認をキャンセル解決、初期フォーカスと閉じた後のフォーカス復元を追加。`closeTopMostModal()` を追加し、`popstate`（端末の戻る）で開いている全モーダルを1つずつ閉じるよう拡張。クイズ1問目で戻る操作をしたとき、対戦中なら `finishQuiz(true)` で0問の結果を送ってから範囲選択へ戻るよう修正。`js/app-init.js`: `initModalKeyboard()` で Escape キーで手前のモーダルを閉じ、Tab キーでフォーカスをダイアログ内に保つ。`js/home-view.js`: `showToast` の連続表示で前のタイマーが新しいトーストを早く消す問題を修正（`toastHideTimer`）。`index.html`: モーダル5件に `role="dialog"` / `aria-modal` / ラベルを追加、✕ボタンに `aria-label="閉じる"`、`#toast` に `role="status" aria-live="polite"`、`:focus-visible` のフォーカス枠、スクリプトの `?v=` を最新化。`SERVICE.md` 更新。`APP_VER=leap-v112-modal-a11y-toast` / `CACHE=leap-v136`。|

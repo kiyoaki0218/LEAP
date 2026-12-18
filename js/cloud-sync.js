@@ -222,7 +222,8 @@
       const avatarCount = Array.isArray(d.ownedAvatars) ? d.ownedAvatars.length : 0;
       const itemsTotal = PREFIX_TITLES.length + SUFFIX_TITLES.length + FRAME_ITEMS.length + AVATAR_ITEMS.length;
       const itemsOwned = prefixCount + suffixCount + frameCount + avatarCount;
-      const achievements = Array.isArray(ach) ? ach.length : 0;
+      const validAch = new Set((typeof ACHIEVEMENTS !== "undefined" && Array.isArray(ACHIEVEMENTS)) ? ACHIEVEMENTS.map(a => a.id) : []);
+      const achievements = Array.isArray(ach) ? ach.filter(id => validAch.has(id)).length : 0;
       // 全国ランキングで使う公開集計（EXP・週間/月間EXP・学科/Part別の正誤）
       const extras = (typeof LeapLeaderboard !== "undefined")
         ? LeapLeaderboard.quickStatsExtras(d, wordPartIndex(), (typeof getTodayString === "function") ? getTodayString() : "")
@@ -316,7 +317,7 @@
       const a = (localData && typeof localData === "object") ? localData : {};
       const b = (cloudData && typeof cloudData === "object") ? cloudData : {};
       const merged = Object.assign({}, a);
-      ["coins", "exp", "totalQuizzes", "totalAnswers", "dailyStreak", "maxComboEver", "dailyClears", "reviewClears", "streak", "readerRuns"].forEach((k) => {
+      ["coins", "exp", "totalQuizzes", "totalAnswers", "totalCorrect", "dailyStreak", "maxComboEver", "dailyClears", "reviewClears", "streak", "readerRuns"].forEach((k) => {
         merged[k] = Math.max(cloudNum(a[k]), cloudNum(b[k]));
       });
       ["lastPlayDate", "lastDailyDate"].forEach((k) => {
@@ -386,6 +387,8 @@
         wordStats[id] = mergedStat;
       });
       merged.wordStats = wordStats;
+      const mergedStatCorrect = Object.values(wordStats).reduce((sum, st) => sum + cloudNum(st && st.correct), 0);
+      merged.totalCorrect = Math.max(cloudNum(merged.totalCorrect), mergedStatCorrect);
 
       // 苦手単語（忘却曲線）は「後から復習した方」を正とする。以前は nextReview が早い方を
       // 採用していたため、復習を進めた端末の結果が別端末の古いデータで巻き戻っていた。
@@ -401,6 +404,14 @@
         dailyLog[k] = Math.max(cloudNum(al[k]), cloudNum(bl[k]));
       });
       merged.dailyLog = dailyLog;
+
+      // 日別の正解数（クエスト・ランキング用）も日付ごとに多い方を残す
+      const acl = a.correctLog || {}, bcl = b.correctLog || {};
+      const correctLog = {};
+      new Set([...Object.keys(acl), ...Object.keys(bcl)]).forEach((k) => {
+        correctLog[k] = Math.max(cloudNum(acl[k]), cloudNum(bcl[k]));
+      });
+      merged.correctLog = correctLog;
 
       // 日別EXP（週間ランキング）も日付ごとに多い方を残す（両端末の合計は二重計上しない）
       const ael = a.expLog || {}, bel = b.expLog || {};
@@ -1035,8 +1046,15 @@
     }
     function friendQuickStats(friend) {
       const qs = (friend && friend.profile && friend.profile.quick_stats) || {};
+      const progress = friend && friend.progress;
+      // 進捗データがあるときは現在の実装で再計算し、古い quick_stats と実績一覧のずれを防ぐ
+      if (progress && progress.user_data && typeof progress.user_data === "object") {
+        const fresh = buildCloudQuickStats(progress.user_data, Array.isArray(progress.achievements) ? progress.achievements : []);
+        if (qs && qs.updatedAt) fresh.updatedAt = qs.updatedAt;
+        return fresh;
+      }
       if (qs && Object.keys(qs).length) return qs;
-      return buildCloudQuickStats((friend && friend.progress && friend.progress.user_data) || {}, (friend && friend.progress && friend.progress.achievements) || []);
+      return buildCloudQuickStats({}, []);
     }
 
     function friendTitle(profile) {
@@ -3139,38 +3157,33 @@
 
     function buildFriendWeakRanking(data) {
       const rows = [];
-      const seen = new Set();
       const weakMap = (data && data.weakWords) || {};
-      Object.keys(weakMap).forEach((id) => {
-        const w = findWordById(id);
-        if (!w) return;
-        seen.add(String(id));
-        const item = weakMap[id] || {};
-        rows.push({ id: Number(id), word: w.word, meaning: w.meaning, count: cloudNum(item.count), accuracy: null });
-      });
       const stats = (data && data.wordStats) || {};
       Object.keys(stats).forEach((id) => {
-        if (seen.has(String(id))) return;
         const s = stats[id] || {};
-        const total = cloudNum(s.total);
-        if (total < 3) return;
-        const pct = Math.round((cloudNum(s.correct) / total) * 100);
-        if (pct >= 60) return;
+        const status = (typeof LeapWordStatus !== "undefined" && LeapWordStatus.statusOf)
+          ? LeapWordStatus.statusOf(s)
+          : ((cloudNum(s.total) > 0 && Math.round((cloudNum(s.correct) / cloudNum(s.total)) * 100) < 50) ? "weak" : "other");
+        if (status !== "weak") return;
         const w = findWordById(id);
         if (!w) return;
-        rows.push({ id: Number(id), word: w.word, meaning: w.meaning, count: 0, accuracy: pct });
+        const total = cloudNum(s.total);
+        const pct = total ? Math.round((cloudNum(s.correct) / total) * 100) : 0;
+        const item = weakMap[id] || {};
+        rows.push({ id: Number(id), word: w.word, meaning: w.meaning, count: cloudNum(item.count), accuracy: pct });
       });
-      rows.sort((a, b) => (b.count - a.count) || ((a.accuracy === null ? 100 : a.accuracy) - (b.accuracy === null ? 100 : b.accuracy)));
+      rows.sort((a, b) => (b.count - a.count) || (a.accuracy - b.accuracy));
       return rows.slice(0, 10);
     }
 
     function last7Dates() {
       const out = [];
-      const d = new Date();
+      const now = new Date();
       for (let i = 6; i >= 0; i--) {
-        const x = new Date(d);
-        x.setDate(d.getDate() - i);
-        out.push(x.toISOString().slice(0, 10));
+        const x = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+        const m = String(x.getMonth() + 1).padStart(2, "0");
+        const d = String(x.getDate()).padStart(2, "0");
+        out.push(`${x.getFullYear()}-${m}-${d}`);
       }
       return out;
     }

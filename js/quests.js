@@ -5,7 +5,7 @@
 
    進捗は既存の記録から求める（追加のカウンタを持たない）。
      answers … userData.dailyLog（日別の解答数。正誤共通）
-     correct … userData.expLog ÷ 10（EXP は正解時のみ加算される）
+     correct … userData.correctLog（日別の正解数。旧データは expLog ÷ 10 で補う）
      quizzes … userData.quizLog（日別のクイズ完走数）
    週は月曜はじまり。達成したクエストは userData.quests に記録し、
    同じ期間のあいだ二重にコインを付与しない。
@@ -95,7 +95,12 @@
     const day = String(today || "");
     const dailyLog = (d.dailyLog && typeof d.dailyLog === "object") ? d.dailyLog : {};
     const expLog = (d.expLog && typeof d.expLog === "object") ? d.expLog : {};
+    const correctLog = (d.correctLog && typeof d.correctLog === "object") ? d.correctLog : {};
     const quizLog = (d.quizLog && typeof d.quizLog === "object") ? d.quizLog : {};
+    const correctOn = (k) => {
+      if (Object.prototype.hasOwnProperty.call(correctLog, k)) return num(correctLog[k]);
+      return Math.floor(num(expLog[k]) / EXP_PER_CORRECT);
+    };
     const start = day ? weekStart(day) : "";
     const days = start ? datesBetween(start, day) : [];
     let weekAnswers = 0;
@@ -105,12 +110,12 @@
       const a = num(dailyLog[k]);
       weekAnswers += a;
       if (a > 0) weekDays += 1;
-      weekCorrect += Math.floor(num(expLog[k]) / EXP_PER_CORRECT);
+      weekCorrect += correctOn(k);
     });
     return {
       daily: {
         answers: num(dailyLog[day]),
-        correct: Math.floor(num(expLog[day]) / EXP_PER_CORRECT),
+        correct: correctOn(day),
         quizzes: num(quizLog[day])
       },
       weekly: { answers: weekAnswers, correct: weekCorrect, days: weekDays }

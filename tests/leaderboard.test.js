@@ -94,6 +94,17 @@ test("quickStatsExtras は公開してよい集計だけを返す", () => {
   assert.strictEqual(extras.prevSeasonKey, "2026-Q3");
 });
 
+test("quickStatsExtras は correctLog の正解数を使い、EXP換算にしない", () => {
+  const extras = L.quickStatsExtras({
+    exp: 999,
+    expLog: { "2026-12-05": 300 },
+    correctLog: { "2026-12-05": 7 },
+    wordStats: {}
+  }, {}, "2026-12-05");
+  assert.strictEqual(extras.weekCorrect, 7);
+  assert.strictEqual(extras.monthCorrect, 7);
+});
+
 test("seasonInfo / prevSeasonInfo は暦の四半期を返す", () => {
   const s = L.seasonInfo("2026-12-18");
   assert.strictEqual(s.key, "2026-Q4");
