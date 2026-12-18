@@ -26,6 +26,8 @@ alter table public.leap_push_subscriptions enable row level security;
 
 -- 端末（未ログインを含む）が自分の購読を登録・更新・解除できる。
 -- endpoint は推測できない長い文字列のため、他人の行を狙って書き換えることは事実上できない。
+-- 注意: SELECT ポリシーは意図的に作らない。そのため on_conflict の upsert は RLS エラー（42501）になる。
+-- クライアントは「通常の INSERT → 既存（409）なら endpoint 指定の PATCH」で保存する。
 drop policy if exists "leap_push_insert_any" on public.leap_push_subscriptions;
 create policy "leap_push_insert_any"
   on public.leap_push_subscriptions for insert

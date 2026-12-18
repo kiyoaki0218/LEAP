@@ -64,6 +64,90 @@
   function weekExpOf(expLog, today) { return sumBetween(expLog, weekStart(today), today); }
   function monthExpOf(expLog, today) { return sumBetween(expLog, monthStart(today), today); }
 
+  // ---- シーズン制・階級（R4） ----
+  // シーズンは暦の四半期（1〜3月 / 4〜6月 / 7〜9月 / 10〜12月）
+  function seasonInfo(today) {
+    const d = parseDate(today);
+    if (!d) return null;
+    const year = d.getFullYear();
+    const q = Math.floor(d.getMonth() / 3) + 1;
+    const startMonth = (q - 1) * 3;
+    const start = new Date(year, startMonth, 1);
+    const nextStart = new Date(year, startMonth + 3, 1);
+    const end = new Date(nextStart.getTime() - 86400000);
+    return {
+      key: year + "-Q" + q,
+      name: year + " Q" + q,
+      start: dateString(start),
+      end: dateString(end),
+      nextStart: dateString(nextStart)
+    };
+  }
+
+  // 直前のシーズン（先月末を渡して求める）
+  function prevSeasonInfo(today) {
+    const cur = seasonInfo(today);
+    if (!cur) return null;
+    const start = parseDate(cur.start);
+    start.setDate(start.getDate() - 1);
+    return seasonInfo(dateString(start));
+  }
+
+  function seasonExpOf(expLog, today) {
+    const s = seasonInfo(today);
+    if (!s) return 0;
+    return sumBetween(expLog, s.start, today);
+  }
+
+  function prevSeasonExpOf(expLog, today) {
+    const p = prevSeasonInfo(today);
+    if (!p) return 0;
+    return sumBetween(expLog, p.start, p.end);
+  }
+
+  // 階級（週間EXPの上位%で決定）。上位ほど先頭。記号と称号IDはサーバーSQLと同じ定義。
+  const SEASON_TIERS = [
+    { key: "master", name: "マスター", icon: "👑", ratio: 0.01, prefixId: "pre_season_master", badgeClass: "bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200" },
+    { key: "platinum", name: "プラチナ", icon: "💎", ratio: 0.05, prefixId: "pre_season_platinum", badgeClass: "bg-sky-50 text-sky-700 border-sky-200" },
+    { key: "gold", name: "ゴールド", icon: "🥇", ratio: 0.15, prefixId: "pre_season_gold", badgeClass: "bg-amber-50 text-amber-700 border-amber-200" },
+    { key: "silver", name: "シルバー", icon: "🥈", ratio: 0.35, prefixId: "", badgeClass: "bg-slate-100 text-slate-600 border-slate-200" },
+    { key: "bronze", name: "ブロンズ", icon: "🥉", ratio: 1, prefixId: "", badgeClass: "bg-orange-50 text-orange-700 border-orange-200" }
+  ];
+
+  function tierByKey(key) {
+    for (let i = 0; i < SEASON_TIERS.length; i += 1) {
+      if (SEASON_TIERS[i].key === key) return SEASON_TIERS[i];
+    }
+    return SEASON_TIERS[SEASON_TIERS.length - 1];
+  }
+
+  // 参加者 n 人のうち rank 位（1始まり）の階級。上位1%以内は最小1人を保証する。
+  function tierFor(rank, participants) {
+    const n = num(participants);
+    const r = num(rank);
+    if (!n || !r) return tierByKey("bronze");
+    for (let i = 0; i < SEASON_TIERS.length; i += 1) {
+      const t = SEASON_TIERS[i];
+      const cutoff = Math.max(1, Math.ceil(n * t.ratio));
+      if (r <= cutoff) return t;
+    }
+    return tierByKey("bronze");
+  }
+
+  // 上位何%か（小数1位まで）
+  function percentileOf(rank, participants) {
+    const n = num(participants);
+    const r = num(rank);
+    if (!n || !r) return null;
+    return Math.ceil((r / n) * 1000) / 10;
+  }
+
+  // シーズン終了時の限定称号（ゴールド以上に配布）
+  function seasonAwardPrefixId(tierKey) {
+    const t = tierByKey(tierKey);
+    return t.ratio <= 0.15 ? t.prefixId : "";
+  }
+
   // EXP は正解1問につき EXP_PER_CORRECT のみ加算される（quests.js と同じ換算）
   function correctFromExp(exp) { return Math.floor(num(exp) / EXP_PER_CORRECT); }
 
@@ -102,12 +186,18 @@
     const d = (data && typeof data === "object") ? data : {};
     const weekExp = weekExpOf(d.expLog, today);
     const monthExp = monthExpOf(d.expLog, today);
+    const season = seasonInfo(today);
+    const prevSeason = prevSeasonInfo(today);
     return {
       exp: num(d.exp),
       weekExp: weekExp,
       monthExp: monthExp,
       weekCorrect: correctFromExp(weekExp),
       monthCorrect: correctFromExp(monthExp),
+      seasonKey: season ? season.key : "",
+      seasonExp: seasonExpOf(d.expLog, today),
+      prevSeasonKey: prevSeason ? prevSeason.key : "",
+      prevSeasonExp: prevSeasonExpOf(d.expLog, today),
       partStats: partStatsOf(d.wordStats, wordsById || {})
     };
   }
@@ -157,6 +247,15 @@
     monthStart: monthStart,
     weekExpOf: weekExpOf,
     monthExpOf: monthExpOf,
+    seasonInfo: seasonInfo,
+    prevSeasonInfo: prevSeasonInfo,
+    seasonExpOf: seasonExpOf,
+    prevSeasonExpOf: prevSeasonExpOf,
+    SEASON_TIERS: SEASON_TIERS,
+    tierByKey: tierByKey,
+    tierFor: tierFor,
+    percentileOf: percentileOf,
+    seasonAwardPrefixId: seasonAwardPrefixId,
     correctFromExp: correctFromExp,
     indexWords: indexWords,
     partKey: partKey,

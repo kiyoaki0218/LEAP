@@ -8,6 +8,7 @@
     let selectedRange = { start: 1, end: 400, label: "Part 1" };
     let questionLimit = 10;
     let isWeakMode = false;
+    let isSummaryMode = false;
 
     
     // ===== カスタム範囲（LEAP と 古文単語で別々に保存・番号基準） =====
@@ -452,6 +453,99 @@
       startQuiz();
     }
 
+    // ===== まとめ問題（時間がかかった問題・間違えた問題） =====
+    const SUMMARY_QUIZ_LIMIT = 20;
+    function getSummaryEntries() {
+      return (typeof LeapSummaryQuiz !== "undefined") ? LeapSummaryQuiz.list(window.localStorage, currentSubject) : [];
+    }
+    function renderHomeSummaryBanner() {
+      const banner = document.getElementById("home-summary-banner");
+      if (!banner) return;
+      const count = getSummaryEntries().length;
+      const text = document.getElementById("home-summary-count-text");
+      if (count > 0) {
+        banner.classList.remove("hidden");
+        if (text) text.textContent = `時間がかかった問題・間違えた問題が ${count} 語まとまっています`;
+      } else {
+        banner.classList.add("hidden");
+      }
+    }
+    function startSummaryQuiz() {
+      if (typeof LeapSummaryQuiz === "undefined") return;
+      const entries = LeapSummaryQuiz.pick(window.localStorage, currentSubject, SUMMARY_QUIZ_LIMIT);
+      const byId = new Map(ALL_WORDS.map(w => [w.id, w]));
+      const targetList = entries.map(e => byId.get(Number(e.id))).filter(Boolean);
+      if (targetList.length === 0) {
+        showAlert({
+          title: "まとめ問題はまだありません",
+          message: "クイズで時間がかかった問題（8秒以上）や間違えた問題が、ここに自動でまとまります。",
+          icon: "📝"
+        });
+        return;
+      }
+      closeSummaryModal();
+      selectedRange = { start: 1, end: 1000, label: `まとめ問題 (${targetList.length}語)` };
+      questionLimit = targetList.length;
+      startQuizWithPool(targetList, {
+        forceNormalMode: true,
+        forceNormalStyle: true,
+        summaryMode: true,
+        questionCount: targetList.length
+      });
+    }
+    function openSummaryModal() {
+      const modal = document.getElementById("modal-summary-words");
+      const listEl = document.getElementById("modal-summary-list");
+      if (!modal || !listEl) return;
+      const entries = getSummaryEntries();
+      listEl.innerHTML = "";
+      if (entries.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-8 text-slate-400 text-xs">まだまとめ問題はありません。時間がかかった問題（8秒以上）や間違えた問題が自動で入ります。</div>`;
+      } else {
+        entries.forEach(e => {
+          const row = document.createElement("div");
+          row.className = "p-3 rounded-xl border border-amber-200 bg-amber-50/60 flex items-center justify-between gap-2 text-xs";
+          const sec = Math.max(1, Math.round((e.lastElapsedMs || 0) / 1000));
+          row.innerHTML = `
+            <div class="min-w-0 flex-1">
+              <div class="font-bold text-slate-900 text-sm flex items-center gap-1.5 flex-wrap">
+                <span>${escapeHtml(e.word || "")}</span>
+                <span class="text-[10px] bg-amber-100 text-amber-800 font-extrabold px-1.5 py-0.2 rounded-full">⏱ 前回 ${sec}秒</span>
+                ${e.wrong ? `<span class="text-[10px] bg-rose-100 text-rose-700 font-extrabold px-1.5 py-0.2 rounded-full">ミス ${e.wrong}回</span>` : ""}
+                ${e.slow ? `<span class="text-[10px] bg-sky-100 text-sky-800 font-bold px-1.5 py-0.2 rounded">時間超過 ${e.slow}回</span>` : ""}
+              </div>
+              <div class="text-slate-500 mt-0.5 truncate">${escapeHtml(e.meaning || "")}</div>
+            </div>
+            <button type="button" onclick="removeSummaryWord(${Number(e.id)})" class="text-slate-400 hover:text-rose-600 text-xs px-2 py-1 rounded shrink-0 cursor-pointer">削除</button>
+          `;
+          listEl.appendChild(row);
+        });
+      }
+      modal.classList.remove("hidden");
+    }
+    function closeSummaryModal() {
+      const modal = document.getElementById("modal-summary-words");
+      if (modal) modal.classList.add("hidden");
+    }
+    function removeSummaryWord(id) {
+      if (typeof LeapSummaryQuiz !== "undefined") LeapSummaryQuiz.remove(window.localStorage, id);
+      openSummaryModal();
+      renderHomeSummaryBanner();
+    }
+    async function clearSummaryWords() {
+      const ok = await showConfirm({
+        title: "まとめ問題をすべて消去しますか？",
+        message: "もう一方のゾーンのまとめ問題は残ります。この操作は取り消せません。",
+        okText: "消去する",
+        cancelText: "キャンセル",
+        icon: "🗑️"
+      });
+      if (!ok) return;
+      if (typeof LeapSummaryQuiz !== "undefined") LeapSummaryQuiz.clearSubject(window.localStorage, currentSubject);
+      openSummaryModal();
+      renderHomeSummaryBanner();
+    }
+
     // 苦手単語復習モードの開始
     function startWeakWordsQuiz(forceAll) {
       const allWeakList = getSubjectWeakWords();
@@ -510,9 +604,13 @@
       endReason: "",
       timeLeftMs: SPRINT_TOTAL_MS,
       questionTimeLeftMs: SUDDEN_MS,
-      style: null
+      style: null,
+      slowWords: []
     };
 
+    // 非同期1対1対戦（B1）の実行状態。startQuizWithPool の battleRun で設定する
+    let battleRunning = null;
+    let battleStartedAt = 0;
     // デイリーチャレンジモードフラグ（startDailyChallenge() でtrue/false制御）
     let isDailyMode = false;
     // デイリーチャレンジの出題数と段階報酬（計画書 R3）
@@ -771,9 +869,10 @@
     function updateQuizStatusCounts(base) {
       const pool = base || getQuizBasePool();
       const counting = effectiveQuizStyle() === "context" ? pool.filter(w => getContextData(w)) : pool;
+      const style = effectiveQuizStyle();
       document.querySelectorAll("[data-quiz-status]").forEach(btn => {
         const st = btn.dataset.quizStatus;
-        const count = st === "all" ? counting.length : counting.filter(w => getWordStatus(w.id) === st).length;
+        const count = st === "all" ? counting.length : counting.filter(w => getWordStatus(w.id, style) === st).length;
         const num = btn.querySelector(".quiz-status-count");
         if (num) num.textContent = String(count);
       });
@@ -1416,8 +1515,17 @@
 
 
     function startQuizWithPool(pool, options) {
-      const forceNormal = !!(options && options.forceNormalMode);
-      const forceNormalStyle = !!(options && options.forceNormalStyle);
+      isSummaryMode = !!(options && options.summaryMode);
+      const battleRun = (options && options.battleRun) ? options.battleRun : null;
+      battleRunning = battleRun ? {
+        id: battleRun.id,
+        questionIds: Array.isArray(battleRun.questionIds) ? battleRun.questionIds.slice() : [],
+        subject: battleRun.subject || "leap",
+        label: battleRun.label || ""
+      } : null;
+      battleStartedAt = battleRun ? Date.now() : 0;
+      const forceNormal = !!(options && options.forceNormalMode) || !!battleRun;
+      const forceNormalStyle = !!(options && options.forceNormalStyle) || !!battleRun;
       const mockRun = !!(options && options.mockExam);
       const examRun = !!(options && options.examMode) || mockRun;
       const forcedCount = Number(options && options.questionCount) || 0;
@@ -1433,7 +1541,16 @@
       const mode = examRun ? "exam" : (forceNormal ? "normal" : gameMode);
       quizGameMode = mode;
       quizState.style = style;
-      let candidates = shuffleArray([...pool]);
+      let candidates;
+      if (battleRunning && battleRunning.questionIds.length) {
+        // 対戦は同じ問題セットを同じ順番で出題する（シャッフルもしない）
+        const byId = new Map((ALL_WORDS || []).map(w => [Number(w.id), w]));
+        candidates = battleRunning.questionIds
+          .map(id => byId.get(Number(id)) || pool.find(w => Number(w.id) === Number(id)))
+          .filter(Boolean);
+      } else {
+        candidates = shuffleArray([...pool]);
+      }
 
       // 例文データが未読み込み（defer の直後など）なら一度だけ待って再試行
       if (style === "context" && typeof LEAP_WORD_DETAILS === "undefined" && !(options && options.__examplesRetried)) {
@@ -1548,7 +1665,9 @@
       quizState.timeLeftMs = mode === "exam" ? examSessionTotalMs : SPRINT_TOTAL_MS;
       quizState.questionTimeLeftMs = SUDDEN_MS;
       quizState.answerLog = {}; // 模試の提出用（index → 正誤）
-      quizState.answerTimes = {}; // 模試の時間配分ログ（index → 解答までの秒数）
+      quizState.answerTimes = {}; // 解答までの秒数（模試の時間配分ログ・まとめ問題）
+      quizState.slowWords = []; // このセットで時間がかかった単語（8秒以上）
+      if (typeof renderHomeSummaryBanner === "function") renderHomeSummaryBanner();
       quizState.questionShownAt = 0;
       quizState.isMistakeReviewLoop = !!(options && options.isMistakeReviewLoop);
       quizState.mistakeReviewRound = Number(options && options.mistakeReviewRound) || 0;
@@ -2411,18 +2530,40 @@
       });
 
       const q = quizState.questions[quizState.currentIndex];
+      // 解答までの時間（全モードで記録。模試の時間配分ログ＋まとめ問題に使う）
+      const answerElapsedMs = Math.max(0, Date.now() - (quizState.questionShownAt || Date.now()));
+      quizState.answerTimes = quizState.answerTimes || {};
+      quizState.answerTimes[quizState.currentIndex] = Math.max(0, Math.round(answerElapsedMs / 1000));
+      // まとめ問題: 時間がかかった問題・間違えた問題を保存する
+      if (typeof LeapSummaryQuiz !== "undefined" && q && q.word) {
+        if (LeapSummaryQuiz.isSlow(answerElapsedMs)) {
+          if (!Array.isArray(quizState.slowWords)) quizState.slowWords = [];
+          if (!quizState.slowWords.some(w => w && w.id === q.word.id)) quizState.slowWords.push(q.word);
+        }
+        if (isSummaryMode && selectedOption.isCorrect && !LeapSummaryQuiz.isSlow(answerElapsedMs)) {
+          // まとめ問題で速く正解できた語はプールから外す
+          LeapSummaryQuiz.remove(window.localStorage, q.word.id);
+        } else {
+          LeapSummaryQuiz.record(window.localStorage, q.word, {
+            subject: currentSubject,
+            elapsedMs: answerElapsedMs,
+            isCorrect: !!selectedOption.isCorrect,
+            now: Date.now()
+          });
+        }
+      }
       // 全国一斉模試: 提出用に問題ごとの正誤を記録する
       if (mockExamRunning) {
         quizState.answerLog = quizState.answerLog || {};
         quizState.answerLog[quizState.currentIndex] = !!selectedOption.isCorrect;
-        quizState.answerTimes = quizState.answerTimes || {};
-        quizState.answerTimes[quizState.currentIndex] = Math.max(0, Math.round((Date.now() - (quizState.questionShownAt || Date.now())) / 1000));
       }
       const container = document.getElementById("quiz-options-container");
       const buttons = container ? container.querySelectorAll("button") : [];
 
       // 学習カレンダー用に日別の解答数を記録
       bumpDailyLog();
+      // 共同目標（S3）: 解答数・正解数を端末内にためる（送信はフレンド画面の更新時）
+      if (typeof noteFriendGoalAnswer === "function") noteFriendGoalAnswer(!!selectedOption.isCorrect);
       // コンボ数を渡して、連続正解ほど効果音の音程を上げる（演出⑧）
       if (typeof playAnswerFeedback === "function") playAnswerFeedback(!!selectedOption.isCorrect, quizState.combo || 0);
 
@@ -2717,6 +2858,20 @@
       const accuracy = totalQ > 0 ? Math.round((quizState.correctCount / totalQ) * 100) : 0;
       const finalScore = Math.round(quizState.score);
 
+      // 非同期1対1対戦（B1）: 終了時に自分のスコアと時間をサーバーへ送る
+      let battleFinishSummary = null;
+      if (battleRunning) {
+        const battleInfo = battleRunning;
+        battleRunning = null;
+        if (!isAborted && battleInfo && typeof onFriendBattleFinished === "function") {
+          const elapsedSec = Math.max(1, Math.round((Date.now() - battleStartedAt) / 1000));
+          battleFinishSummary = { id: battleInfo.id, score: quizState.correctCount, total: totalQ, elapsedSec: elapsedSec };
+          try {
+            onFriendBattleFinished({ id: battleInfo.id, score: quizState.correctCount, total: totalQ, elapsedSec: elapsedSec });
+          } catch (e) {}
+        }
+      }
+
       // 全国一斉模試: ローカル履歴ではなく全国集計へ提出し、成績表画面へ戻す
       if (mockExamRunning) {
         const mockExam = mockExamCurrent;
@@ -2831,9 +2986,11 @@
 
       if (rHead) {
         if (isAborted) rHead.textContent = "QUIZ ABORTED (中断結果)";
+        else if (battleFinishSummary) rHead.textContent = "⚔️ BATTLE RESULT";
         else if (examRunning) rHead.textContent = "🎓 到達度テスト RESULT";
         else if (reason === "timeup") rHead.textContent = "⏱ TIME ATTACK RESULT";
         else if (reason === "sudden") rHead.textContent = "💀 SUDDEN DEATH RESULT";
+        else if (isSummaryMode) rHead.textContent = "📝 まとめ問題 RESULT";
         else if (quizState.style === "spelling") rHead.textContent = "🔤 SPELLING RESULT";
         else if (quizState.style === "listening") rHead.textContent = "🎧 LISTENING RESULT";
         else if (quizState.style === "ja_to_en") rHead.textContent = "🇯🇵→🇺🇸 JA→EN RESULT";
@@ -2852,6 +3009,19 @@
         if (isDailyBonus && dailyBonusInfo) dailyBadgeEl.textContent = `🌟 デイリー達成！ボーナス +${dailyBonusInfo.total} コイン`;
         if (isDailyBonus) dailyBadgeEl.classList.remove("hidden");
         else dailyBadgeEl.classList.add("hidden");
+      }
+
+      // 対戦バッジ（終了後にクラウド側 onFriendBattleFinished が勝敗や送信結果を書き込む）
+      const battleBannerEl = document.getElementById("result-battle-banner");
+      const battleTextEl = document.getElementById("result-battle-text");
+      if (battleBannerEl) {
+        if (battleFinishSummary) {
+          battleBannerEl.classList.remove("hidden");
+          battleBannerEl.className = "rounded-xl p-3 text-left space-y-1 mt-2 border bg-rose-50 border-rose-200";
+          if (battleTextEl) battleTextEl.textContent = `あなたの結果: ${battleFinishSummary.score}/${battleFinishSummary.total}問 ・ ${battleFinishSummary.elapsedSec}秒（送信中…）`;
+        } else {
+          battleBannerEl.classList.add("hidden");
+        }
       }
 
       // 到達度テストの判定バナー
@@ -2994,6 +3164,34 @@
         if (mistakeSection) mistakeSection.classList.add("hidden");
       }
 
+      // まとめ問題の案内（時間がかかった問題・間違えた問題を自動でまとめたことを知らせる）
+      const summarySection = document.getElementById("result-summary-section");
+      if (summarySection) {
+        const summaryCount = (typeof LeapSummaryQuiz !== "undefined") ? LeapSummaryQuiz.count(window.localStorage, currentSubject) : 0;
+        const slowNow = Array.isArray(quizState.slowWords) ? quizState.slowWords.length : 0;
+        if (!isAborted && summaryCount > 0) {
+          summarySection.classList.remove("hidden");
+          const summaryText = document.getElementById("result-summary-text");
+          if (summaryText) {
+            if (isSummaryMode) {
+              summaryText.textContent = `まとめ問題の残り ${summaryCount} 語です。速く正解できた語は自動で外れます。`;
+            } else if (slowNow > 0) {
+              summaryText.textContent = `このセットで時間がかかった問題が ${slowNow} 語ありました。まとめ問題に ${summaryCount} 語入っています。`;
+            } else {
+              summaryText.textContent = `まとめ問題に ${summaryCount} 語入っています。`;
+            }
+          }
+          const summaryBtn = document.getElementById("result-summary-btn");
+          if (summaryBtn) summaryBtn.textContent = `📝 まとめ問題を解く（${summaryCount}語）`;
+        } else if (!isAborted && isSummaryMode && summaryCount === 0) {
+          summarySection.classList.add("hidden");
+          showToast("📝 まとめ問題をクリア！");
+        } else {
+          summarySection.classList.add("hidden");
+        }
+        if (typeof renderHomeSummaryBanner === "function") renderHomeSummaryBanner();
+      }
+
       if (isAborted) {
         showToast(`中断しました。🪙 ${quizState.earnedCoins} Coin を獲得しました！`);
       }
@@ -3021,7 +3219,7 @@
     let resumeRestoring = false;
 
     function canSaveResume() {
-      return !mockExamRunning && !examRunning && quizGameMode === "normal" && quizState.questions.length > 0;
+      return !mockExamRunning && !examRunning && !isSummaryMode && !battleRunning && quizGameMode === "normal" && quizState.questions.length > 0;
     }
 
     function currentQuizWordIds() {

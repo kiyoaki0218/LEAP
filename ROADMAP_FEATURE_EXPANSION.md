@@ -70,10 +70,10 @@ Phase 0 の残り（現在はすべて実装済み。次は Phase 1）：
 | ③ | 忘却曲線アルゴリズム刷新（SM-2） | ✅ 実装済み（`js/sm2.js`・`userData.sm2Data`・`leap-v71-sm2`） |
 | R1 | フレンド内週間ランキング（EXP/正解数） | ✅ 実装済み（`js/weekly-ranking.js`＋`userData.expLog`。スキーマ変更なしで同期済み `user_data` から集計） |
 | R6 | 月間MVP・称賛 | ✅ 実装済み（今月タブ＋`topEntry`のMVP表示、`friend_praises` への称賛。要SQL適用） |
-| S3 | 相互目標（共同クエスト） | `friend_goals` テーブル |
-| B1 | 非同期1対1対戦 | `friend_battles` テーブル |
-| B4 | 通算戦績・因縁表示 | B1の集計ビュー |
-| B5 | 挑戦状の拡張（結果返送付き） | 既存 `sharedResults` を格上げ |
+| S3 | 相互目標（共同クエスト） | ✅ 実装済み（`js/friend-goals.js`・`friend_goals`・`supabase/migration_friend_goals.sql`・`leap-v98-friend-goals`。要SQL適用） |
+| B1 | 非同期1対1対戦 | ✅ 実装済み（`js/friend-battles.js`・`friend_battles`・`supabase/migration_friend_battles.sql`・`leap-v100-friend-battles`。要SQL適用） |
+| B4 | 通算戦績・因縁表示 | ✅ 実装済み（`js/friend-battles.js` の `headToHead`・フレンド詳細の「⚔️ 対戦戦績」・`leap-v102-friend-battle-record`） |
+| B5 | 挑戦状の拡張（結果返送付き） | ✅ 実装済み（`sendResultShare` → `friend_battles`・`battleByUser`・`leap-v103-friend-challenge`。要SQL再実行） |
 
 ---
 
@@ -85,7 +85,7 @@ Phase 0 の残り（現在はすべて実装済み。次は Phase 1）：
 | ① | チャンク特化クイズ | ✅ 実装済み（`chunks_data.js` 455語642パターン・`chunk` スタイル・`js/chunk-quiz.js`・`patches/build_chunk_data.js`） |
 | R2 | 全ユーザーランキング | ✅ 実装済み（`supabase/migration_leaderboard.sql` の `get_leaderboard`・`js/leaderboard.js`・ランキングタブの「🌏 全国」）。**SQL適用が必要** |
 | R3 | 学科・Part別ランキング | ✅ 実装済み（Part セレクタで `p_part` を切替え。通算正解数で順位付け） |
-| B3 | 週間対戦リーグ | B1の週次集計 |
+| B3 | 週間対戦リーグ | ✅ 実装済み（`LeapFriendBattles.weeklyLeague`・対戦タブ `#social-battle-league`・追加SQL不要・`leap-v104-weekly-battle-league`） |
 | ⑦ | デイリー＆ウィークリークエスト | ✅ 実装済み（`js/quests.js`・`userData.quests` / `quizLog`・`leap-v75-quests`） |
 
 ---
@@ -96,7 +96,7 @@ Phase 0 の残り（現在はすべて実装済み。次は Phase 1）：
 |---|---|---|
 | ⑨ | ワンタップ誤字脱字報告 | ✅ 実装済み（`content-report-modal`・`js/content-report.js`・`submit_feedback` に `category=bug`/`page=word:<id>` で送信。DB変更なし） |
 | ⑩ | フレンド週間ランキング（全体） | R2 RPC と統合 |
-| R4 | シーズン制・階級 | `rank_seasons` テーブル |
+| R4 | シーズン制・階級 | ✅ 実装済み（`supabase/migration_rank_seasons.sql`・`js/leaderboard.js` の階級ロジック・ランキングの `#ranking-season-card`・限定前称号3種・`leap-v105-rank-seasons`）。**SQL適用が必要** |
 | B2 | リアルタイム対戦 | Supabase Realtime |
 | B8 | チーム対抗戦 | 工数大 |
 
@@ -244,11 +244,13 @@ R2 の `scope` パラメータで実現。UI はタブ切替。
 
 ---
 
-### R4. シーズン制・階級
+### R4. シーズン制・階級 ✅ 実装済み（`leap-v105-rank-seasons`・要SQL実行）
 
 - シーズン期間（四半期 or 月）を `rank_seasons` テーブルで管理
 - 階級: ブロンズ/シルバー/ゴールド/プラチナ/マスター（週間EXP上位%で決定）
 - シーズン終了時に上位者へ限定称号を配布（`userData.purchasedPrefixes` へ追加）
+
+- 実装メモ: シーズンは暦の四半期（日本時間）。`rank_seasons` に 2025 Q1〜2027 Q4 をシード。階級は全国の週間EXP上位%（マスター1%/プラチナ5%/ゴールド15%/シルバー35%/ブロンズ）。`profiles.quick_stats` に `seasonKey` / `seasonExp` / `prevSeasonKey` / `prevSeasonExp` を同期し、RPC `get_rank_season_status` が階級・順位・受取可能な前シーズン称号を返す。`claim_rank_season_award` で前シーズン最終EXPがゴールド以上の人に限定前称号（`pre_season_master` / `pre_season_platinum` / `pre_season_gold`）を1回だけ付与し、クライアントが `userData.purchasedPrefixes` に追加する。
 
 ---
 
@@ -271,10 +273,11 @@ R2 の `scope` パラメータで実現。UI はタブ切替。
 
 ---
 
-### S3. 相互目標（共同クエスト）
+### S3. 相互目標（共同クエスト）✅ 実装済み（`leap-v98-friend-goals`）
 
 - `friend_goals` テーブル: `creator_id`, `partner_id`, `target_type`（questions/correct/streak）, `target_value`, `progress_creator`, `progress_partner`, `status`, `expires_at`
 - フレンドタブに「🎯 共同目標」カード。達成で双方にコイン付与
+- 実装メモ: `js/friend-goals.js`（`LeapFriendGoals`）が目標の正規化・合計/最大進捗・達成/期限判定を担当。`js/cloud-sync.js` が `friend_goals` の取得・作成・自分の進捗 PATCH・達成コイン（🪙 50）付与を担う。進捗は端末内にためて画面を開く/更新するときに送信する。移行SQLは `supabase/migration_friend_goals.sql`。
 
 ---
 
@@ -290,7 +293,9 @@ R2 の `scope` パラメータで実現。UI はタブ切替。
 
 ---
 
-### B1. 非同期1対1対戦
+### B1. 非同期1対1対戦 ✅ 実装済み（`leap-v100-friend-battles`）
+
+- 実装メモ: `js/friend-battles.js`（`LeapFriendBattles`）が問題ID選定・期限・勝敗計算・挑戦/断り可否を担当。フレンド画面の「⚔️ 対戦」タブから作成（10問・通常4択・同じ問題を同じ順番）してそのまま自分が挑戦し、相手は「挑戦する」で同じセットに挑戦する。結果は RPC `submit_friend_battle_result` で1人1回だけ記録し、両者そろったら正解数→同点は時間で勝敗を確定する。直接 UPDATE は RLS で禁止。勝敗確定後の報酬（勝利 🪙100 Coin + ✨50 EXP / 引き分け 🪙50 Coin + ✨25 EXP）は RPC `claim_friend_battle_reward` が1人1回だけ付与する（`rewarded_challenger` / `rewarded_opponent`）。移行SQLは `supabase/migration_friend_battles.sql`。
 
 - 新テーブル `friend_battles`:
   - `id`, `challenger_id`, `opponent_id`, `question_ids int[]`, `subject`, `range_label`, `status`（pending/accepted/completed/expired/declined）, `challenger_score`, `challenger_elapsed`, `opponent_score`, `opponent_elapsed`, `winner_id`, `created_at`, `expires_at`（7日）
@@ -307,21 +312,27 @@ R2 の `scope` パラメータで実現。UI はタブ切替。
 
 ---
 
-### B3. 週間対戦リーグ
+### B3. 週間対戦リーグ ✅ 実装済み（`leap-v104-weekly-battle-league`）
 
 B1 の週次集計。フレンド間の勝ち点（勝=3/引分=1/負=0）で週間順位。
 
+- 実装メモ: `js/friend-battles.js` の `weeklyLeague` が今週（月曜 00:00〜来週月曜未満）の `completed` 対戦だけを集計。同点は勝数→引分数→敗数→自分優先で並べる。対戦タブ上部の `#social-battle-league` に表示。
+
 ---
 
-### B4. 通算戦績・因縁表示
+### B4. 通算戦績・因縁表示 ✅ 実装済み（`leap-v102-friend-battle-record`）
 
 `friend_battles` から `user_id` ペアごとに勝敗・勝率・連勝を集計。フレンド詳細モーダルに「対戦戦績: 3勝2敗（勝率60%）」を表示。
 
+- 実装メモ: `LeapFriendBattles.headToHead()` が確定済み対戦だけを時系列で集計する。勝率は引き分けを除いて計算し、現在の連勝/連敗（引き分けでリセット）も表示する。
+
 ---
 
-### B5. 挑戦状の拡張（結果返送付き）
+### B5. 挑戦状の拡張（結果返送付き）✅ 実装済み（`leap-v103-friend-challenge`）
 
 既存の共有URL（一方向）を「フレンド限定・結果返送付き」に格上げ。送信時に `friend_battles` を作成し、受信側が同じ問題で挑戦 → 結果が送信者に返る。非ログイン時は従来のURL共有にフォールバック。
+
+- 実装メモ: ログイン中の通常クイズ共有時に `sendResultShare()` が宛先フレンドごとに `friend_battles` を作成し、送信者の結果を RPC で登録する。共有エントリの `battleByUser` を受信側が読み、「📥 共有」の「同じ問題で対戦する」から `startFriendBattle()` で挑戦する。未ログイン時は `shareResult('copy')` にフォールバック。
 
 ---
 

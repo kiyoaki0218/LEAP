@@ -261,6 +261,9 @@
     const cfg = getConfig();
     if (!cfg.enabled && !force) return false;
     if (getPermission() !== "granted") return false;
+    // サーバー経由の Web Push が有効なときは、アプリを開いたときのローカル通知を出さない
+    // （アプリ起動時に通知がまとめて届く・二重になるのを防ぐ）。
+    if (!force && isPushSupported() && getPushStatus() === "ok") return false;
 
     const today = getTodayString();
     const lastNotified = localStorage.getItem(STORAGE_KEYS.LAST_DATE);
@@ -326,6 +329,22 @@
   const PUSH_CONFIG =
     typeof global.LEAP_PUSH_CONFIG === "object" && global.LEAP_PUSH_CONFIG ? global.LEAP_PUSH_CONFIG : {};
   const PUSH_SYNC_KEY = "LEAP_PUSH_SYNCED_TIME_V1";
+  const PUSH_STATUS_KEY = "LEAP_PUSH_SYNC_STATUS_V1";
+
+  function getPushStatus() {
+    try {
+      return localStorage.getItem(PUSH_STATUS_KEY) || "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function setPushStatus(status) {
+    try {
+      if (status) localStorage.setItem(PUSH_STATUS_KEY, String(status));
+      else localStorage.removeItem(PUSH_STATUS_KEY);
+    } catch (e) {}
+  }
 
   function getPushPublicKey() {
     return typeof PUSH_CONFIG.publicKey === "string" ? PUSH_CONFIG.publicKey.trim() : "";
@@ -394,26 +413,34 @@
     const json = sub && typeof sub.toJSON === "function" ? sub.toJSON() : {};
     const keys = json.keys || {};
     if (!json.endpoint || !keys.p256dh || !keys.auth) return false;
+    const payload = {
+      endpoint: json.endpoint,
+      p256dh: keys.p256dh,
+      auth: keys.auth,
+      reminder_time: reminderTime,
+      timezone: getTimezone(),
+      enabled: true,
+      updated_at: new Date().toISOString()
+    };
     try {
-      const res = await fetch(
-        `${settings.url}/rest/v1/leap_push_subscriptions?on_conflict=endpoint`,
+      // upsert（on_conflict）は、SELECT 権限のない RLS テーブルでは失敗する。
+      // 新規登録は通常の INSERT、既存（409）は endpoint 指定の UPDATE で行う。
+      const insertRes = await fetch(`${settings.url}/rest/v1/leap_push_subscriptions`, {
+        method: "POST",
+        headers: supabaseHeaders(settings, { Prefer: "return=minimal" }),
+        body: JSON.stringify(payload)
+      });
+      if (insertRes.ok) return true;
+      if (insertRes.status !== 409) return false;
+      const updateRes = await fetch(
+        `${settings.url}/rest/v1/leap_push_subscriptions?endpoint=eq.${encodeURIComponent(json.endpoint)}`,
         {
-          method: "POST",
-          headers: supabaseHeaders(settings, {
-            Prefer: "resolution=merge-duplicates,return=minimal"
-          }),
-          body: JSON.stringify({
-            endpoint: json.endpoint,
-            p256dh: keys.p256dh,
-            auth: keys.auth,
-            reminder_time: reminderTime,
-            timezone: getTimezone(),
-            enabled: true,
-            updated_at: new Date().toISOString()
-          })
+          method: "PATCH",
+          headers: supabaseHeaders(settings, { Prefer: "return=minimal" }),
+          body: JSON.stringify(payload)
         }
       );
-      return res.ok;
+      return updateRes.ok;
     } catch (e) {
       console.warn("[notification] push subscription save failed:", e);
       return false;
@@ -441,13 +468,18 @@
         });
       }
       const saved = await savePushSubscriptionToServer(sub, cfg.time);
-      if (!saved) return { ok: false, reason: "save_failed" };
+      if (!saved) {
+        setPushStatus("failed");
+        return { ok: false, reason: "save_failed" };
+      }
+      setPushStatus("ok");
       try {
         localStorage.setItem(PUSH_SYNC_KEY, cfg.time);
       } catch (e) {}
       return { ok: true, reason: null };
     } catch (e) {
       console.warn("[notification] push subscribe failed:", e);
+      setPushStatus("failed");
       return { ok: false, reason: "subscribe_failed" };
     }
   }
@@ -476,6 +508,7 @@
       try {
         localStorage.removeItem(PUSH_SYNC_KEY);
       } catch (e) {}
+      setPushStatus("");
       return { ok: true, reason: null };
     } catch (e) {
       console.warn("[notification] push unsubscribe failed:", e);
@@ -569,8 +602,17 @@
         pushEl.textContent = "※ この環境では「アプリを閉じている間の通知」が未設定です。通知はアプリを開いている間だけ届きます。";
         pushEl.className = "text-[11px] text-slate-400 leading-relaxed px-1";
       } else if (cfg.enabled && perm === "granted") {
-        pushEl.textContent = "✓ アプリを閉じていても届く通知が有効です。";
-        pushEl.className = "text-[11px] text-emerald-600 font-bold leading-relaxed px-1";
+        const pushStatus = getPushStatus();
+        if (pushStatus === "failed") {
+          pushEl.textContent = "⚠ サーバーへの通知登録に失敗しました。通信環境を確認し、通知をONにし直してください。";
+          pushEl.className = "text-[11px] text-rose-600 font-bold leading-relaxed px-1";
+        } else if (pushStatus === "ok") {
+          pushEl.textContent = "✓ アプリを閉じていても届く通知が有効です。";
+          pushEl.className = "text-[11px] text-emerald-600 font-bold leading-relaxed px-1";
+        } else {
+          pushEl.textContent = "通知をサーバーに登録しています…";
+          pushEl.className = "text-[11px] text-slate-500 leading-relaxed px-1";
+        }
       } else {
         pushEl.textContent = "通知をONにすると、アプリを閉じていても設定時刻に届きます。";
         pushEl.className = "text-[11px] text-slate-500 leading-relaxed px-1";
@@ -822,6 +864,7 @@
     startReminderTimer,
     isNotificationActive,
     isPushSupported,
+    getPushStatus,
     getPushSubscription,
     syncPushSubscription,
     unsubscribePush,

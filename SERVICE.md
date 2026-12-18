@@ -11,7 +11,7 @@
 > 4. このルールは `AGENTS.md` にも記載している。
 > 5. 開発の鉄則（更新情報への追記・`APP_VER`/`CACHE`・検証手順など）は `docs/鉄則.md` にまとめている。
 
-最終更新: 2026-12-06
+最終更新: 2026-12-18
 
 ---
 
@@ -23,7 +23,7 @@
 - **収録**: 英単語 2,300 語（Part 1〜5）／例文・単語詳細 2,300 語分・例文クイズ 2,000 語分／参考資料 5 章／接辞 32 グループ・132 語根／古文単語 330 語（5 章・全語収録）・古文詳細 330 語分（例文 698 件）。
 - **主な遊び**: 通常4択・例文穴埋め・リスニング4択・スペル入力・和英4択（日本語→英単語）・チャンク穴埋め（コロケーション）・60秒スプリント・サドンデス、到達度テスト（50問・25分・S〜D判定）、**全国一斉模試（日時指定の時間割制・ハイブリッド偏差値・志望校判定）**、デイリーチャレンジ、忘却曲線の苦手復習、学習カレンダー/Part別マスター率の振り返り、コイン/EXP/レベル、称号・フレーム・アバター、実績 118 種（進捗バー・「あと少しで解除」付き）、共有URL（挑戦状）、任意ログインによるクラウド同期・相互フレンドの詳細ステータス閲覧。運営向けに **お知らせ**（ホーム表示）と **意見箱**（匿名可）、管理者用の `admin.html`（模試管理・新規模試作成・過去成績集約・お知らせ CRUD・意見トリアージ）を持つ。
 - **ホスティング**: 静的ホスティング（Vercel 想定）。Web Push の送信は Vercel の関数 `api/push/send.js`。1 分ごとの呼び出しは外部の cron-job.org が行う（Vercel の cron は Hobby プランで 1 日 1 回までなので使わない）。`.vercel/` は gitignore。
-- **主要ファイル**: `index.html`（アプリ本体）、`js/core.js`（称号・ゾーン・画面遷移の基盤）、`js/mock-exam.js`（全国一斉模試）、`js/cloud-sync.js`（Supabase 認証・クラウド同期・フレンド）、`js/quiz-engine.js`（出題エンジン・到達度テスト・タイマー）、`js/quiz-resume.js`（つづきからの保存データ）、`js/cloud-merge.js`（苦手単語・克服記録のクラウド統合）、`js/content-report.js`（データの誤り報告の本文組み立て）、`js/chunk-quiz.js`（チャンク問題の生成・選択肢）、`js/leaderboard.js`（全国ランキング用の公開集計）、`js/effects.js`（紙吹雪・演出 ON/OFF・コンボ効果音の音程）、`tests/`（`resume` / `cloud-merge` / `effects` などの単体テスト）、`js/ui-stats-dict.js`（辞典・単語詳細・参考資料・実績・ショップ）、`js/classic-mode.js`（初期版UI＝クラシック表示モード）、`assets/css/app.css`（アプリ固有 CSS）、`admin.html` ＋ `js/admin.js`（管理者ダッシュボード）、`supabase_config.js`（Supabase 公開設定の共有）、`words_data.js`、`examples_data.js`、`chunks_data.js`（頻出コラムから生成したチャンク）、`reference_data.js`、`affix_data.js`、`mock_schools_data.js`（模試の志望校マスタ）、`difficulty_data.js`（Part別の難易度）、`updates_data.js`（アプリ内の更新履歴）、`kobun/kobun_words_data.js`、`kobun/kobun_details_data.js`、`sw.js`、`manifest.json`、`supabase/schema.sql`（DB/RLS・模試集計RPC・意見箱RPC）、`supabase/migration_leaderboard.sql`（全国ランキングRPC `get_leaderboard`）、`supabase/admin_roles.sql`（管理者の一覧・付与・解除RPC）、`supabase/migration_mock_public.sql`（模試の公開スケジュールRPC）、`LEAP単語データ/`・`古文単語データ/`（元データ）、`patches/`（データ生成・一括改修スクリプト）。
+- **主要ファイル**: `index.html`（アプリ本体）、`js/core.js`（称号・ゾーン・画面遷移の基盤）、`js/mock-exam.js`（全国一斉模試）、`js/cloud-sync.js`（Supabase 認証・クラウド同期・フレンド）、`js/quiz-engine.js`（出題エンジン・到達度テスト・タイマー）、`js/quiz-resume.js`（つづきからの保存データ）、`js/cloud-merge.js`（苦手単語・克服記録のクラウド統合）、`js/content-report.js`（データの誤り報告の本文組み立て）、`js/chunk-quiz.js`（チャンク問題の生成・選択肢）、`js/summary-quiz.js`（まとめ問題の保存・優先度付き一覧）、`js/leaderboard.js`（全国ランキング用の公開集計）、`js/effects.js`（紙吹雪・演出 ON/OFF・コンボ効果音の音程）、`tests/`（`resume` / `cloud-merge` / `effects` などの単体テスト）、`js/ui-stats-dict.js`（辞典・単語詳細・参考資料・実績・ショップ）、`js/classic-mode.js`（初期版UI＝クラシック表示モード）、`assets/css/app.css`（アプリ固有 CSS）、`admin.html` ＋ `js/admin.js`（管理者ダッシュボード）、`supabase_config.js`（Supabase 公開設定の共有）、`words_data.js`、`examples_data.js`、`chunks_data.js`（頻出コラムから生成したチャンク）、`reference_data.js`、`affix_data.js`、`mock_schools_data.js`（模試の志望校マスタ）、`difficulty_data.js`（Part別の難易度）、`updates_data.js`（アプリ内の更新履歴）、`kobun/kobun_words_data.js`、`kobun/kobun_details_data.js`、`sw.js`、`manifest.json`、`supabase/schema.sql`（DB/RLS・模試集計RPC・意見箱RPC）、`supabase/migration_leaderboard.sql`（全国ランキングRPC `get_leaderboard`）、`supabase/migration_rank_seasons.sql`（シーズン制・階級RPC）、`supabase/admin_roles.sql`（管理者の一覧・付与・解除RPC）、`supabase/migration_mock_public.sql`（模試の公開スケジュールRPC）、`LEAP単語データ/`・`古文単語データ/`（元データ）、`patches/`（データ生成・一括改修スクリプト）。
 
 ---
 
@@ -73,13 +73,13 @@
 | 永続化 | localStorage（＋任意で Supabase） | キー一覧は §11 |
 | クラウド（任意） | Supabase JS v2（CDN） / Postgres / Auth / RLS | `supabase_config.js` が未設定なら初期化しない。anon / publishable key のみ使用（service_role は使わない） |
 | 管理画面 | `admin.html` ＋ `js/admin.js`（別ページ・`noindex`） | Supabase Auth ＋ `admin_users` 許可リスト。`admin.html` と `js/admin.js` は SW のキャッシュ対象外（Network-First）。`js/admin.js` は `?v=` 付きで読み込む |
-| オフライン | `sw.js`（Cache API） | キャッシュ名 `leap-v117`、Network-First。Supabase・認証コールバック・`admin.html`・`js/admin.js` は Network-Only |
+| オフライン | `sw.js`（Cache API） | キャッシュ名 `leap-v129`、Network-First。Supabase・認証コールバック・`admin.html`・`js/admin.js` は Network-Only |
 | PWA | `manifest.json`、アイコン各種 | standalone 表示、theme `#059669` |
 | ビルド | なし | `.js` データは `<script>` で直接読む |
 
 ### キャッシュ更新の仕組み
 
-- `index.html` 冒頭の `APP_VER`（現在 `leap-v96-disclaimer`）が `localStorage.LEAP_APP_CACHE_VER` と違えば、全 Cache を削除。
+- `index.html` 冒頭の `APP_VER`（現在 `leap-v105-rank-seasons`）が `localStorage.LEAP_APP_CACHE_VER` と違えば、全 Cache を削除。
 - `sw.js` は `install` で `skipWaiting()`、`activate` で旧キャッシュ削除＋`clients.claim()`。
 - 新しい Service Worker が `installed` になったときは**勝手にリロードせず**、画面下に「✨ 新しいバージョンがあります / 更新する」バナー（`#app-update-banner`、`showAppUpdateBanner` / `applyAppUpdate`）を出す。
 - 取得は Network-First（HTML は常に最新、オフライン時のみキャッシュ）。
@@ -96,7 +96,7 @@
 | `screen-quiz` | クイズ | 問題カード、4択、タイマー、コンボ、次へ |
 | `screen-result` | 結果 | スコア、正答率、間違い一覧、共有・画像保存・再挑戦 |
 | `screen-shop` | ショップ | 前称号／後称号／フレーム／アバターの購入・装着 |
-| `screen-friends` | 👥 フレンド（ハブ） | 自分のカード（フレーム・アバター・称号・Lv・連続学習・フレンドコード＋コピー／招待／更新）、通知バッジ（申請＋未読共有）、5タブ（👥フレンド／📨申請／📥共有／🏆順位＝準備中／⚔️対戦＝準備中）。未ログイン時はローカルプレビュー（この端末の称号・Lv・連続日数・コイン）＋ログイン導線 |
+| `screen-friends` | 👥 フレンド（ハブ） | 自分のカード（フレーム・アバター・称号・Lv・連続学習・フレンドコード＋コピー／招待／更新）、通知バッジ（申請＋未読共有）、5タブ（👥フレンド＝申請・🎯共同目標・一覧／📨申請／📥共有／🏆順位／⚔️対戦＝非同期1対1対戦の作成・挑戦・結果・リベンジ）。未ログイン時はローカルプレビュー（この端末の称号・Lv・連続日数・コイン）＋ログイン導線 |
 | `screen-social` | ☁️ アカウント・同期 | Google ログイン、フレンドコード、公開範囲設定、表示名、手動同期（フレンドの申請・共有は `screen-friends` へ分離） |
 | `screen-dictionary` | 単語辞典 | 検索・Part/ID範囲/学習状況フィルタ・ページ送り・単語詳細・本誌ビュー（見開き） |
 | `screen-reference` | 参考資料 | 語源・接頭辞・接尾辞・発音・英作文の解説と確認クイズ |
@@ -110,13 +110,13 @@
 | `screen-classic-home` ほか4画面 | 🕰️ クラシックUI | 初期版のシンプルUI一式（ホーム／範囲選択／クイズ／称号ショップ／結果）。設定の「表示モード」で切替。データは現在のものを共有（§7.3） |
 | `screen-mock-exam` | 🏫 全国一斉模試 | 開催スケジュール一覧、カウントダウン、志望校（第1〜第5）エントリー、制限時間つき受験、偏差値・順位・志望校判定・全大学×文理群の目安一覧、模試ごとの共有リンク（`?mock=<examId>`）。**受験はログイン不要**（結果は端末保存）、ログイン時に全国集計へ提出。Supabase 未設定でもオフライン練習模試（30問・20分）を表示 |
 
-モーダル／ダイアログ: **設定・その他シート（`settings-modal`）**、**使い方ガイド（`guide-modal`）**、**お知らせ一覧（`announcements-modal`）**、**意見箱（`feedback-modal`）**、**データの誤り報告（`content-report-modal`）**、実績、苦手単語一覧、単語詳細シート、フレンド詳細ステータスシート、結果のフレンド共有シート、初回ログイン時の競合解決ダイアログ、リーダー単語ポップ、確認ダイアログ（`showConfirm`/`showAlert`）、トースト。
+モーダル／ダイアログ: **設定・その他シート（`settings-modal`）**、**使い方ガイド（`guide-modal`）**、**お知らせ一覧（`announcements-modal`）**、**意見箱（`feedback-modal`）**、**データの誤り報告（`content-report-modal`）**、**まとめ問題一覧（`modal-summary-words`）**、実績、苦手単語一覧、単語詳細シート、フレンド詳細ステータスシート、結果のフレンド共有シート、初回ログイン時の競合解決ダイアログ、リーダー単語ポップ、確認ダイアログ（`showConfirm`/`showAlert`）、トースト。
 
 画面外のページ: `admin.html`（管理者ダッシュボード。`SCREENS` には含めない独立ページ）。意見箱の新着は1分ごとに確認し、トースト・ブラウザ通知・タブバッジ・タイトルで知らせる。
 
 ホームの副次的な入口（実績・ショップ・アカウント／同期・自分の詳細・音声ON/OFF・追加JSON読込）は「⚙️ 設定」シートに集約している（`openSettingsModal` / `closeSettingsModal`）。各ボタンは既存IDを保つため、バッジやラベルの自動更新はそのまま動作する。
 
-ホームの導線は「主導線を上・副次機能を下」の順に並べる。学習ツールとツール（辞典・ご意見・設定）は **`#home-more-menu` として常時表示**する（以前は「📚 ほかのメニュー」の `<details>` に折りたたんでいたが、ショップなどの準メイン機能が設定経由でしか開けず見つけにくかったため廃止）。2026-12 のホーム整理で、到達度テスト＋全国模試は「🎓 テスト」、ショップ＋実績は「🛍️ コレクション」の1タイルに統合し、タップで `#home-hub-modal` のシートから選ぶ（画面は残したまま入口だけ畳む）。今日のクエストと志望校ロードマップは `<details class="home-fold">` の要約カード（既定は閉・サマリに達成数と今日のノルマ）にし、開閉状態を `LEAP_HOME_LAYOUT_V1` に保存する。ヘッダーのコイン表示（`#header-coins-btn`）もタップでショップへ遷移する。ヘッダーの「?」ボタンと設定シートの「使い方ガイド」から `guide-modal`（3ステップ＋学習状況の見かた＋使える機能＋データ保存の説明）を開ける。`home-onboarding` は `totalQuizzes === 0` かつ `scoreHistory` と `wordStats` が空のときだけ表示し、閉じると `LEAP_ONBOARDING_DISMISSED_V1` に記録して以後は出さない。ガイドの「10問でためす」は先頭100語から10問を学習状況フィルタなしで開始する（`startBeginnerQuiz`）。
+ホームの導線は「主導線を上・副次機能を下」の順に並べる。学習ツールとツール（辞典・ご意見・設定）は **`#home-more-menu` として常時表示**する（以前は「📚 ほかのメニュー」の `<details>` に折りたたんでいたが、ショップなどの準メイン機能が設定経由でしか開けず見つけにくかったため廃止）。2026-12-18 の整理で、`#home-more-menu` は「学習・テスト」（テスト／学習記録／語源ラッシュ）・「交流・コレクション」（コレクション／フレンド）・「ツール」（単語辞典／ご意見／設定）・「お知らせ・アプリ」（アップデート情報／StudySync）の見出し付きグループに分けた。2026-12 のホーム整理で、到達度テスト＋全国模試は「🎓 テスト」、ショップ＋実績は「🛍️ コレクション」の1タイルに統合し、タップで `#home-hub-modal` のシートから選ぶ（画面は残したまま入口だけ畳む）。今日のクエストと志望校ロードマップは `<details class="home-fold">` の要約カード（既定は閉・サマリに達成数と今日のノルマ）にし、開閉状態を `LEAP_HOME_LAYOUT_V1` に保存する。苦手バナーの下には、時間がかかった問題・間違えた問題がたまったときだけ「📝 まとめ問題」バナー（`#home-summary-banner`）を出す。ヘッダーのコイン表示（`#header-coins-btn`）もタップでショップへ遷移する。ヘッダーの「?」ボタンと設定シートの「使い方ガイド」から `guide-modal`（3ステップ＋学習状況の見かた＋使える機能＋データ保存の説明）を開ける。`home-onboarding` は `totalQuizzes === 0` かつ `scoreHistory` と `wordStats` が空のときだけ表示し、閉じると `LEAP_ONBOARDING_DISMISSED_V1` に記録して以後は出さない。ガイドの「10問でためす」は先頭100語から10問を学習状況フィルタなしで開始する（`startBeginnerQuiz`）。
 
 模試の共有リンク `?mock=<examId>` で開くと、Supabase クライアントの初期化だけを待ってから該当模試を開く（`checkMockExamLink` → `scheduleLinkedMockExam` → `openLinkedMockExam`）。**ログインは不要**。お知らせの本文かタイトルに「模試」を含む場合、お知らせ一覧モーダルに「模試ページを開く」ボタンが出る（`announcementAction`。ホームの2件表示には付けない）。
 
@@ -284,17 +284,17 @@ const MOCK_TIER_LABELS = { 1: "最難関", 2: "難関", 3: "中堅", 4: "チャ�
 - 学習状況フィルタ（複数選択・OR）: `すべて` / `未学習` / `苦手` / `学習中` / `定着` / `マスター`。各チップには現在の範囲での該当語数を表示する（`updateQuizStatusCounts`）。**設定は出題スタイルごとに別々**に持ち、`getQuizStatusFilters()` が今のスタイル（`leap:|kobun:` ＋ `effectiveQuizStyle()`）の配列を返す。保存は `LEAP_QUIZ_STATUS_FILTER_V3`（`{"leap:normal":["weak"], ...}`）。見出しの `#quiz-status-scope` に「通常4択 の設定」のように対象スタイルを出す。
 - 例文・文脈テストでも同じ `wordStats` を更新するため、学習状況は通常4択と共通。例文モードでは「例文のある語」に絞ったうえで学習状況フィルタを適用し、ヒントに `該当 n 語 / 例文あり m 語` を表示する。
 
-学習状況の判定（`getWordStatus`）:
+学習状況の判定（`getWordStatus` / `LeapWordStatus.statusOfStyle`）:
 
-| 状態 | 条件 |
+| 状態 | 条件（出題スタイル別） |
 |---|---|
-| 未学習 | `wordStats[id]` が無い、または出題回数 0 |
-| 苦手 | 正答率 50% 未満 |
-| 学習中 | 正答率 50% 以上 |
-| 定着 | 正解 3 回以上 かつ 正答率 90% 以上（旧マスター）。片方向で覚えた状態 |
-| マスター | 定着に加えて、英→日（`normal`/`context`/`listening`/`spelling` の合算）と日→英（`ja_to_en`）の**両方**で正解 3 回以上・正答率 90% 以上 |
+| 未学習 | そのスタイルの出題回数 0（`byStyle[style].total === 0`） |
+| 苦手 | そのスタイルの正答率 50% 未満 |
+| 学習中 | そのスタイルの正答率 50% 以上（定着条件は未達） |
+| 定着 | そのスタイルで正解 3 回以上 かつ 正答率 90% 以上 |
+| マスター | 単語全体の状態。英→日（`normal`/`context`/`listening`/`spelling` の合算）と日→英（`ja_to_en`）の**両方**で正解 3 回以上・正答率 90% 以上。分野別フィルタでもマスター済みの語はマスターとして扱う |
 
-判定は `js/word-status.js` の `LeapWordStatus.statusOf()` に一元化している（`STRICT_MASTER = true`）。分野別の内訳がない旧データは、`jaToEnStats` を日→英、残りを英→日とみなすため、和英を解いていない語は「定着」で止まる。ロードマップの残り語数・Part 別進捗・フレンド比較の達成数は「定着以上」（`LeapWordStatus.isSettled()`）で数える（従来と同じ数え方）。
+判定は `js/word-status.js` の `LeapWordStatus.statusOf()`（単語全体）と `statusOfStyle()`（分野別）に一元化している（`STRICT_MASTER = true`）。**旧データ（`byStyle` がない語）は、和英（`jaToEnStats`）の記録だけ残し、それ以外の分野は未学習（0）から始める。旧データですでに両方向マスターだった語は `mastered: true` を残してマスターを維持する**（`legacyMastered()`）。クラウド同期の `wordStats` 統合も `byStyle` を分野ごとに多い方の端末から残す。ロードマップの残り語数・Part 別進捗・フレンド比較の達成数は「定着以上」（`LeapWordStatus.isSettled()` / `statusOf()`）で数える。
 
 ### 4.2 出題スタイル
 
@@ -392,6 +392,15 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
 - すべて正解（ミス 0 問）で完走した瞬間に「🎉 間違い直し完全制覇！」の専用祝福カードとトーストを表示し、そのセッション内での完全克服を実感できる。
 
 ---
+
+### 4.8.2 まとめ問題（時間がかかった問題・間違えた問題）
+
+- 全クイズ（通常・例文・和英・チャンク・到達度テスト・模試など）の解答ごとに、問題表示から解答までの秒数を `quizState.answerTimes` に記録する（模試の時間配分ログと共通）。
+- **8秒以上かかった問題（正解・不正解を問わない）**と**間違えた問題**を、`js/summary-quiz.js`（`LeapSummaryQuiz`）を通じて localStorage の `LEAP_SUMMARY_QUIZ_V1` に自動でまとめる（ゾーン別。`{ [id]: { id, word, meaning, subject, slow, wrong, lastElapsedMs, lastAt } }`、最大200語）。素早く正解した問題は追加しない。
+- ホームの「📝 まとめ問題」バナー（`#home-summary-banner`）から「解く」（`startSummaryQuiz`）／「一覧」（`openSummaryModal`、個別削除・全消去）を開ける。優先度（ミス×2＋時間超過）の高い順に最大20語を、通常モード・通常4択で出題する（`isSummaryMode`）。
+- まとめ問題モードでは、**8秒未満で正解できた語はプールから自動で外れる**。遅い正解や誤答は残る。
+- 結果画面には `#result-summary-section` を表示し、そのセットで時間がかかった語数とまとめ問題の残り語数を知らせる。
+- まとめ問題は「つづきから」の保存対象外（`canSaveResume` で除外）。
 
 ### 4.9 到達度テスト（`screen-exam`）
 
@@ -551,7 +560,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 
 | タブ | 内容 | 点数（現在） |
 |---|---|---|
-| 🏷️ 前称号 | 「〜の」「〜な」で終わる修飾語 | 86 |
+| 🏷️ 前称号 | 「〜の」「〜な」で終わる修飾語（シーズン限定3種を含む） | 89 |
 | 🎖️ 後称号 | 助詞なしの名詞（肩書き） | 84 |
 | 🖼️ フレーム | アバター枠 | 27 |
 | 🎭 アバター | 絵柄（絵文字） | 17 |
@@ -618,12 +627,32 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 - 未ログイン時は自分の成績のみ＋ログイン導線、フレンド0人時は「フレンドを追加すると順位が出ます」。
 - `expLog` は最大120日分を残して古い順に削除。端末間の統合は同じ日付の**大きい方（max）**（`dailyLog` と同じ方針で二重計上を避ける）。
 
+### 7.7 共同目標（S3: 相互目標・共同クエスト）
+
+- フレンド画面の「👥 フレンド」タブに「🎯 共同目標」カードを表示する。フレンドを選び、目標の種類と値を選んで「目標を作成」すると `friend_goals` テーブルに1件保存される（期限は7日後）。
+- 目標の種類: `questions`（2人合計の解答数）/ `correct`（2人合計の正解数）/ `streak`（どちらかの連続学習日数の最大）。純粋ロジックは `js/friend-goals.js`（`LeapFriendGoals`）。
+- 進捗: 解答のたびに `noteFriendGoalAnswer()` が端末内の `LEAP_FRIEND_GOALS_PENDING_V1` に解答数・正解数をため、フレンド画面を開いたとき・更新したときに `flushGoalProgress()` が RPC `advance_friend_goal(p_goal_id, p_amount)` を呼ぶ（解答ごとには通信しない）。進捗の加算と達成判定はサーバー側で行い、クライアントからの直接 UPDATE は RLS で禁止している。`streak` は `userData.streak` の値を自分の列に反映する。
+- 達成コイン: RPC `claim_friend_goal_reward(p_goal_id)` が行ロック付きで、実データの合計が `target_value` 以上かつ期限切れ・キャンセルでないことを確認し、作成者・相手それぞれに1回だけ `true` を返す（`rewarded_creator` / `rewarded_partner` を立てる）。クライアントは `true` のときだけ 🪙 50 コインを付与し、`LEAP_FRIEND_GOAL_REWARDS_V1` にも記録する。これにより、**進捗を偽って completed にしても報酬は出ず、同じアカウントの複数端末で同時に受け取ってもコインは1回だけ**になる。作成者は進行中の目標を RPC `cancel_friend_goal` で `cancelled` にできる。
+- **SQL未適用の環境では共同目標の取得・作成だけが使えず、通常のフレンド機能はそのまま動く**。移行SQLは `supabase/migration_friend_goals.sql`（何度実行しても安全。既存環境でも再実行が必要）。
+
+### 7.8 非同期1対1対戦（B1）
+
+- **週間対戦リーグ（B3）**: フレンド画面の「⚔️ 対戦」タブ上部に、今週（月曜 00:00〜来週月曜未満）に確定したフレンドとの対戦を勝点（勝ち=3 / 引き分け=1 / 負け=0）で集計した順位表を表示する（`LeapFriendBattles.weeklyLeague`）。自分とフレンドを並べ、同点は勝数→引分数→敗数→自分優先の順で並ぶ。追加SQL不要（`friend_battles` の最新100件から集計）。
+- フレンド画面の「⚔️ 対戦」タブ。フレンドと出題範囲（LEAP Part 1〜5 / 古文 1〜5章）を選び「対戦を作成して挑戦する」を押すと、`friend_battles` に10問のセット（`question_ids`）を保存し、そのまま自分が挑戦する。相手は「⚔️ 挑戦する」から同じ問題を同じ順番で解く。期限は7日間。結果共有からの挑戦状（B5）はクイズの問題数（1〜1000問）をそのまま `question_ids` に保存する。
+- 出題は通常4択・通常モード固定。勝利判定は正解数が多い方が勝ち、同点なら時間が短い方が勝ち、両方同じなら引き分け（`winner_id` は null）。
+- 純粋ロジックは `js/friend-battles.js`（`LeapFriendBattles`: 問題ID選定・期限・承諾/断り可否・勝敗計算）。
+- サーバー側: 直接 UPDATE は禁止し、承諾は RPC `accept_friend_battle`、断りは RPC `decline_friend_battle`、結果送信は RPC `submit_friend_battle_result`（自分の1回分だけ記録し、両者そろったら勝利判定して `completed`）。`supabase/migration_friend_battles.sql`（要適用、未適用でも通常のフレンド機能は動く）。
+- クイズ終了時に `quiz-engine.js` から `onFriendBattleFinished()` を呼び、スコアと時間を送信して結果画面の `#result-battle-banner` とフレンド画面の対戦一覧に勝敗を表示する。敗者・引き分け・期限切れの対戦からは「⚔️ リベンジ」で同じ問題の再戦を作成できる。
+- **対戦報酬**: 勝敗確定後（`status = completed` かつ両者のスコアあり）に、勝利で 🪙 100 Coin + ✨ 50 EXP、引き分けで 🪙 50 Coin + ✨ 25 EXP を、挑戦者・相手の両方がそれぞれ受け取れる（敗者は 0）。受取は RPC `claim_friend_battle_reward` が行ロック付きで `rewarded_challenger` / `rewarded_opponent` を立てるため、1人1回だけ・同じ対戦で二重に受け取れない。結果画面の終了時とフレンド画面を開いた/更新したときに `claimBattleRewards()` が受取済みのない確定対戦を確認し、`true` のときだけ `grantBattleReward()` でコイン・EXP（と日別 `expLog`）を加算する。処理済み ID は `LEAP_FRIEND_BATTLE_REWARDS_V1` にも保存する。
+- **通算戦績・因縁（B4）**: フレンド詳細モーダルに「⚔️ 対戦戦績」を表示する（`LeapFriendBattles.headToHead`）。2人の確定済み対戦だけを集計し、勝ち数・負け数・引き分け数・勝率（引き分けを除いて計算）と現在の連勝／連敗を出す（引き分けは連勝リセット）。データは通常の `loadSocialData()` で取得した `friend_battles`（最新100件）を使う。
+
 ---
 
 ## 8. 結果画面・共有・挑戦状
 
-- 結果画面に表示: スコア、正答数、正答率、最大コンボ、獲得コイン、EXP、レベルアップ、称号、間違えた単語一覧、デイリーバッジ。
+- 結果画面に表示: スコア、正答数、正答率、最大コンボ、獲得コイン、EXP、レベルアップ、称号、間違えた単語一覧、デイリーバッジ、まとめ問題への案内（`#result-summary-section`、時間がかかった語の追加と残り語数、まとめ問題を解くボタン）。
 - クイズ画面の「タップして次へ」は解答直後に即表示する。誤タップ防止は `NEXT_TAP_GUARD_MS`（120ms）の短いガードのみ（旧 350ms 待ちを廃止）。
+- **挑戦状の拡張（B5・結果返送付き）**: ログイン中に結果画面の「👥 フレンドに共有」から送ると、通常クイズ（到達度テスト以外）は `friend_battles` に選択したフレンドごとの対戦を自動作成する（送信者の正解数・解答時間をその場で RPC `submit_friend_battle_result` へ送信）。`sharedResults` のエントリには宛先ごとの `battleByUser: { [friendId]: battleId }` を付け、受信側の「📥 共有」には「⚔️ 同じ問題で対戦する（N問・結果返送つき）」を表示する（`startFriendBattle`）。受信側が同じ問題を解くと `friend_battles` の勝敗が確定し、送信者の「⚔️ 対戦」タブにも結果が返る。**未ログイン時は従来のURL挑戦状（`?r=`）コピーにフォールバックする**。SQL未適用時は従来の範囲共有として動く。
 - **共有URL**（`generateResultUrl`）: 現在の URL に `?r=` を付け、以下の JSON を UTF-8 安全 Base64 にしたもの。
 
 ```json
@@ -668,8 +697,9 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 
 ブラウザ標準の Web Notification API と Service Worker（`sw.js`）による学習リマインダー通知（`js/notification.js`）。**2つの経路**がある。
 
-1. **アプリ内通知（従来）**: アプリを開いている間、1分ごとのタイマーで `showNotification` を呼ぶ（設定時刻から 3 時間の猶予、同日は `LEAP_NOTIF_LAST_DATE` で 1 回）。
+1. **アプリ内通知（従来）**: アプリを開いている間、1分ごとのタイマーで `showNotification` を呼ぶ（設定時刻から 3 時間の猶予、同日は `LEAP_NOTIF_LAST_DATE` で 1 回）。**Web Push が有効（`LEAP_PUSH_SYNC_STATUS_V1 = "ok"`）のときは、アプリ起動時のローカル通知を出さない**（アプリを開いたときに通知がまとめて届く・二重になるのを防ぐ）。
 2. **Web Push（アプリを閉じていても届く）**: Service Worker の購読（`pushManager.subscribe`）を Supabase の `leap_push_subscriptions` に保存し、Vercel の関数 `api/push/send.js` が 1 分ごとに送る。設定時刻から 10 分の猶予、同じ日は `last_sent_on` で 1 回。404/410 の購読は自動で無効化。
+- **購読の保存方法（重要）**: `leap_push_subscriptions` は RLS で SELECT ポリシーを持たないため、`on_conflict` の upsert は RLS エラー（42501）で失敗する。クライアントは **通常の INSERT を試し、既存（409）なら `endpoint=eq.…` の PATCH** で更新する（`savePushSubscriptionToServer`）。保存結果は `LEAP_PUSH_SYNC_STATUS_V1`（`"ok"` / `"failed"`）に記録し、通知設定モーダルは失敗時に赤いエラーを表示する。
 
 - **Web Push の設定**: `supabase_config.js` の `window.LEAP_PUSH_CONFIG.publicKey` に VAPID 公開鍵が入っている（空ならアプリ内通知のみ）。関数の環境変数は `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `SUPABASE_SERVICE_ROLE_KEY` / `VAPID_SUBJECT` / `CRON_SECRET`（Vercel に設定済み）。公開鍵と秘密鍵は同じ組で使う。鍵を作り直すと既存の購読は無効になる。手順は `docs/PUSH_SETUP.md`。
 - **サーバー送信のテスト**: 設定モーダルの「📢 テスト通知を送信」はアプリ内通知と `POST /api/push/send`（本文 `{"endpoint":"..."}`）の両方を試す。
@@ -721,6 +751,9 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 | `LEAP_CLOUD_SHARE_DETAILS_V1` | 詳細ログ公開フラグ（`"1"` = 公開 / `"0"` = 集計とバッジのみ） |
 | `LEAP_CLOUD_DISPLAY_NAME_V1` | フレンド一覧に表示する表示名（ローカル控え） |
 | `LEAP_SHARED_RESULTS_SEEN_V1` | 既読にしたフレンド共有結果の ID 配列（「📥 共有」の未読バッジ用） |
+| `LEAP_FRIEND_GOALS_PENDING_V1` | 共同目標へまだ送っていない解答数・正解数（`{ questions, correct }`） |
+| `LEAP_FRIEND_GOAL_REWARDS_V1` | 達成コインを付与済みの共同目標 ID 配列（最大200件） |
+| `LEAP_FRIEND_BATTLE_REWARDS_V1` | 対戦報酬を処理済みの対戦 ID 配列（最大300件。最終判定はサーバー） |
 | `LEAP_EXAM_RANGE_V1` | 到達度テストの範囲（Part ID。空文字 = 全範囲） |
 | `LEAP_MOCK_CHOICES_V1` | 全国一斉模試の志望校下書き（`{ examId, choices: [...] }`）。サーバー保存前の控え |
 | `LEAP_MOCK_REMINDERS_V1` | 模試のリマインド設定（`{ [examId]: { examId, title, start_at, end_at, created } }`）。開始24時間前〜終了まで通知対象 |
@@ -735,6 +768,9 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 | `LEAP_NOTIF_REVIEW` | 復習待ち単語の通知（`"true"` / `"false"`） |
 | `LEAP_NOTIF_STREAK` | 連続記録（ストリーク維持）の通知（`"true"` / `"false"`） |
 | `LEAP_NOTIF_LAST_DATE` | 最後にリマインダー通知を発行した日付（`"YYYY-MM-DD"`、同日重複防止） |
+| `LEAP_PUSH_SYNCED_TIME_V1` | Web Push 購読を最後にサーバーへ保存できた通知時刻（`"HH:MM"`） |
+| `LEAP_PUSH_SYNC_STATUS_V1` | Web Push 購読の保存結果（`"ok"` / `"failed"`。未設定は未確認） |
+| `LEAP_SUMMARY_QUIZ_V1` | まとめ問題のプール（`{ [wordId]: { id, word, meaning, subject, slow, wrong, lastElapsedMs, lastAt } }`、ゾーン別・最大200語） |
 
 ### 11.2 `userData` の主なフィールド
 
@@ -747,7 +783,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
   weakWords: { [wordId]: { id, word, meaning, count, stage, nextReview, lastReviewed, source, interval, ef } }, // source: quiz / mock / exam / review / daily
   sm2Data: { [wordId]: { ef, interval, repetitions, lastReviewed } }, // 忘却曲線SM-2（ef=難易度・interval=次回間隔日数）
   scoreHistory: [ { score, correct, total, accuracy, combo, coins, range, date, isDaily } ], // 最大5件
-  sharedResults: [ { id, at, to[], subject, range{start,end,label}, correct, total, accuracy, combo, score, title } ], // フレンド共有 最大20件
+  sharedResults: [ { id, at, to[], subject, range{start,end,label}, correct, total, accuracy, combo, score, title, exam?, battleByUser?: { [friendId]: battleId } } ], // フレンド共有 最大20件（battleByUser は B5 の挑戦状）
   examHistory: [ { id, date, subject, range, correct, total, accuracy, grade, seconds } ], // 到達度テスト 最大20件
   dailyLog: { "YYYY-MM-DD": n }, // 学習カレンダー用の日別解答数（最大400日分）
   expLog: { "YYYY-MM-DD": n }, // 日別の獲得EXP（フレンド内週間ランキング用・最大120日分）
@@ -823,13 +859,15 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 - フレンド一覧カード: アバター／フレーム／前称号＋後称号／Lv／連続学習日数／マスター率／通算正答率／実績解放状況。
 - フレンドをタップ → `friend-detail-modal` に以下を表示（`accepted` のみ。RLS でも保証）。
   - 総合・LEAP 全体・古文全体・Part 1〜5 別・古文 1〜2 章別の「未学習／学習中／苦手／マスター」内訳とマスター率、累計解答・正解、最大コンボ。
-  - 前称号（86）・後称号（84）・フレーム（27）・アバター（17）・実績（118）の解放率と獲得バッジ一覧。
+  - 前称号（89）・後称号（84）・フレーム（27）・アバター（17）・実績（118）の解放率と獲得バッジ一覧。
   - 直近のプレイ履歴（`scoreHistory` 最大5件）、苦手単語 TOP10（`weakWords` ＋ 正答率60%未満の単語）、語源ラッシュ／接辞神経衰弱のベスト。
   - 苦手単語セットで自分がクイズに挑戦する導線（`startFriendWeakQuiz`）。
 - **公開範囲**: `user_progress.share_detailed_logs`。`false` のときフレンドには集計率・バッジのみ表示し、履歴・苦手単語はロック表示。設定は「設定」タブから切替。
 - **自分の詳細**: ホームの「⚙️ 設定・その他」→「📊 自分の詳細」、および「☁️ アカウント・同期」画面右上の「📊 自分の詳細」から、フレンド詳細と同じシート（`friend-detail-modal` + `renderFriendDetail`）を自分のローカルデータで表示する（`openSelfDetail`。ログイン不要）。このとき「解除」ボタンは隠す。
-- **全国ランキング（R2 / R3）**: ランキングタブのスコープ切替（👥 フレンド / 🌏 全国）。全国は `get_leaderboard()` RPC の結果を並べ、期間（今週 / 今月）と EXP で順位を出す。Part セレクタ（全体＋LEAP Part 1〜5＋古文 1〜5章）を選ぶと「その Part の通算正解数」で並ぶ。順位付けは **`profiles.quick_stats` の公開集計だけ**を使い、`user_progress` の生データは返さない。集計項目は `exp` / `weekExp` / `monthExp` / `partStats`（`{ "leap:1": {answered, correct} }`）で、同期時に `js/leaderboard.js`（`LeapLeaderboard.quickStatsExtras`）が計算して `buildCloudQuickStats()` に渡す。未ログイン時はログイン導線、SQL未適用時は適用案内を出す。**既存プロジェクトでは `supabase/migration_leaderboard.sql` の実行が必要**。関数を更新したら必ず本番DBへ再実行する（古い版のままだと `p_metric='correct'` が ELSE に落ち、正解数の欄に累計EXPが出る）。全国一覧の名前は `LeapLeaderboard.displayNameOf()` で組み立て、`display_name` に称号が入っている旧データでも二重表示しない。
-- **サービス内の結果共有**: 結果画面の「👥 フレンドに共有」→ フレンド選択シート（`share-result-modal`）→ `sendResultShare` で `userData.sharedResults` に追加し `cloudPush("share")`。受信側は「📥 共有」タブに一覧表示し、未読バッジ（`LEAP_SHARED_RESULTS_SEEN_V1`）と「⚔️ 同じ範囲で挑戦する」（`startSharedResultChallenge`）を提供。未ログイン時はログイン導線を表示。
+- **全国ランキング（R2 / R3）**: ランキングタブのスコープ切替（👥 フレンド / 🌏 全国）。全国は `get_leaderboard()` RPC の結果を並べ、期間（今週 / 今月）と EXP で順位を出す。Part セレクタ（全体＋LEAP Part 1〜5＋古文 1〜5章）を選ぶと「その Part の通算正解数」で並ぶ。順位付けは **`profiles.quick_stats` の公開集計だけ**を使い、`user_progress` の生データは返さない。集計項目は `exp` / `weekExp` / `monthExp` / `partStats`（`{ "leap:1": {answered, correct} }`）に加え、シーズン制（R4）用の `seasonKey` / `seasonExp`（今シーズンのEXP）と `prevSeasonKey` / `prevSeasonExp`（直前シーズンのEXP）で、同期時に `js/leaderboard.js`（`LeapLeaderboard.quickStatsExtras`）が計算して `buildCloudQuickStats()` に渡す。
+- **シーズン制・階級（R4）**: シーズンは暦の四半期（日本時間・`2026 Q4` など）。`supabase/migration_rank_seasons.sql` の `rank_seasons` / `rank_season_awards` と RPC `get_rank_season_status` / `claim_rank_season_award` で管理する。階級は今週の全国EXP上位％で決定（👑マスター上位1%・💎プラチナ上位5%・🥇ゴールド上位15%・🥈シルバー上位35%・🥉ブロンズ）。ランキングタブ上部の `#ranking-season-card`（`renderSeasonCard`）にシーズン名・残り日数・現在の階級・週間順位/上位％・シーズンEXP/順位を表示する。直前シーズンの最終シーズンEXPがゴールド以上なら RPC で限定前称号（`pre_season_master`「頂点を極めし」/`pre_season_platinum`「白金の」/`pre_season_gold`「黄金の」）を受け取り、`userData.purchasedPrefixes` に追加してクラウド同期する。称号はショップで「シーズン称号」として表示され、購入不可。**既存プロジェクトでは `supabase/migration_rank_seasons.sql` の実行が必要**（SQL未適用時はランキング上部に案内を表示）。
+- **全国ランキングの表示**: 未ログイン時はログイン導線、SQL未適用時は適用案内を出す。**既存プロジェクトでは `supabase/migration_leaderboard.sql` の実行が必要**。関数を更新したら必ず本番DBへ再実行する（古い版のままだと `p_metric='correct'` が ELSE に落ち、正解数の欄に累計EXPが出る）。全国一覧の名前は `LeapLeaderboard.displayNameOf()` で組み立て、`display_name` に称号が入っている旧データでも二重表示しない。
+- **サービス内の結果共有**: 結果画面の「👥 フレンドに共有」→ フレンド選択シート（`share-result-modal`）→ `sendResultShare` で `userData.sharedResults` に追加し `cloudPush("share")`。ログイン中の通常クイズではあわせて `friend_battles` を作成し、`entry.battleByUser` に宛先ごとの対戦 ID を保存する（B5）。受信側は「📥 共有」タブに一覧表示し、未読バッジ（`LEAP_SHARED_RESULTS_SEEN_V1`）と、対戦がある場合は「⚔️ 同じ問題で対戦する」（`startFriendBattle`）／結果表示、無い場合・SQL未適用時は従来の「⚔️ 同じ範囲で挑戦する」（`startSharedResultChallenge`）を提供。未ログイン時はURL挑戦状のコピーにフォールバックする。
 
 ### 12.5 DB / RLS（`supabase/schema.sql`）
 
@@ -839,6 +877,10 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 | `friendships` | `id`, `requester_id`, `addressee_id`, `status` (pending/accepted), 日時 | 当事者のみ SELECT/DELETE。INSERT は requester 本人。UPDATE（承認）は addressee のみ |
 | `user_progress` | `user_id` PK, `user_data` jsonb, `achievements` jsonb, `share_detailed_logs`, `client_updated_at`, `updated_at` | 書き込みは本人のみ。SELECT は本人または `accepted` フレンド |
 | `friend_praises` | `id`, `from_id`, `to_id`, `month`（`YYYY-MM`）, `created_at`。`(from_id, to_id, month)` で一意 | SELECT は当事者（送信者・受信者）のみ。INSERT は本人が承認済みフレンドへ送る場合のみ。UPDATE/DELETE は不可（`supabase/migration_friend_praises.sql`） |
+| `friend_goals` | `id`, `creator_id`, `partner_id`, `target_type` (questions/correct/streak), `target_value`, `progress_creator`, `progress_partner`, `status` (active/completed/expired/cancelled), `rewarded_creator`, `rewarded_partner`, `created_at`, `expires_at` | SELECT は当事者のみ。INSERT は作成者本人・初期進捗0・active のみ。UPDATE ポリシーは無し（進捗・状態は security definer の `advance_friend_goal` / `claim_friend_goal_reward` / `cancel_friend_goal` だけが変更できる）（`supabase/migration_friend_goals.sql`） |
+| `friend_battles` | `id`, `challenger_id`, `opponent_id`, `subject`, `range_label`, `question_ids` int[], `status` (pending/accepted/completed/expired/declined), `challenger_score`, `challenger_elapsed`, `challenger_at`, `opponent_score`, `opponent_elapsed`, `opponent_at`, `winner_id`, `rewarded_challenger`, `rewarded_opponent`, `created_at`, `expires_at` | SELECT は当事者のみ。INSERT は挑戦者本人・1〜1000問セット・pending のみ。UPDATE ポリシーは無し（承諾・断り・結果送信・報酬受取は security definer の `accept_friend_battle` / `decline_friend_battle` / `submit_friend_battle_result` / `claim_friend_battle_reward` だけ）（`supabase/migration_friend_battles.sql`） |
+| `rank_seasons` | `id`, `name`, `season_key`, `start_at`, `end_at`, `created_at`（2025 Q1〜2027 Q4 をシード） | SELECT はログイン済み全員。書き込みポリシー無し（管理者が SQL Editor で管理）（`supabase/migration_rank_seasons.sql`） |
+| `rank_season_awards` | `season_id`, `user_id`, `tier` (master/platinum/gold), `prefix_id`, `claimed_at`（主キー `season_id, user_id`） | SELECT は本人的み。INSERT/UPDATE ポリシー無し（付与は security definer の `claim_rank_season_award` だけ）（`supabase/migration_rank_seasons.sql`） |
 | `mock_exams` | `id`, `title`, `subject` (leap/kobun), `range_label`, `question_ids` int[], `expected_rates` float8[], `start_at`, `end_at`, `duration_sec` (既定1500), `created_at` | 認証済みは SELECT 可（開催回マスタ）。未ログインへは公開 RPC `get_mock_exam_schedule()` 経由で開催日時・問題数のみ公開 |
 | `mock_exam_entries` | `id`, `exam_id`, `user_id`, `choices` jsonb（第1〜第5志望）, `updated_at`。`(exam_id,user_id)` unique | 本人のみ SELECT / INSERT / UPDATE / DELETE |
 | `mock_exam_results` | `id`, `exam_id`, `user_id`, `score`, `total`, `elapsed_sec`, `answers` jsonb, `is_late`, `submitted_at`。`(exam_id,user_id)` unique | 本人のみ INSERT / SELECT（UPDATE/DELETE 不可） |
@@ -991,6 +1033,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 1. Supabase でプロジェクト作成 → **SQL Editor** で `supabase/schema.sql` を実行。
    **既存プロジェクトに Phase 1 だけを追加する場合は、`schema.sql` 全体ではなく `supabase/migration_community.sql` を実行する**（既存テーブルのロックを取らず、デッドロックを避けられる）。
    全国ランキングを使う場合は **`supabase/migration_leaderboard.sql`** も実行する（`get_leaderboard()` を作成。何度実行しても可）。
+   シーズン制・階級（R4）を使う場合は **`supabase/migration_rank_seasons.sql`** も実行する（`rank_seasons` / `rank_season_awards` と RPC `get_rank_season_status` / `claim_rank_season_award` を作成。何度実行しても可）。
 2. **Project Settings → API** の Project URL と anon / publishable key を **`supabase_config.js`** に設定（`index.html` と `admin.html` が共有。`service_role` は使わない）。
 3. **Authentication → URL Configuration** に Site URL（本番）と Redirect URLs（`https://本番/**`, `https://*.vercel.app/**`, `http://localhost:8000/**`）を登録。
 4. **Authentication → Sign In / Providers → Google** を有効化。Google Cloud の OAuth クライアント（Web）で Authorized redirect URI に `https://<project-ref>.supabase.co/auth/v1/callback` を登録し、Client ID / Secret を貼る。
@@ -1065,7 +1108,8 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 │   ├── schema.sql             Supabase のテーブル・RLS・トリガー（新規プロジェクトはこれを実行）
 │   ├── migration_community.sql  既存プロジェクト向け Phase 1 追加分のみの移行SQL
 │   ├── migration_mock_public.sql  模試の公開スケジュールRPC（未ログイン受験用）
-│   └── migration_leaderboard.sql  全国・Part別ランキングRPC（get_leaderboard）
+│   ├── migration_leaderboard.sql  全国・Part別ランキングRPC（get_leaderboard）
+│   └── migration_rank_seasons.sql  シーズン制・階級（rank_seasons / rank_season_awards / RPC）
 ├── patches/                   データ生成・一括改修スクリプト（開発用、実行は任意）
 ├── favicon.png / icon.svg / icon-192.png / icon-512.png / apple-touch-icon.png
 └── SERVICE.md                 このファイル（サービス全体仕様・更新履歴）
@@ -1157,6 +1201,16 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-18 | 🏆 **シーズン制・階級（計画書 Phase 3 の R4）を実装**。① 純粋ロジック: `js/leaderboard.js` に四半期シーズン（`seasonInfo` / `prevSeasonInfo` / `seasonExpOf` / `prevSeasonExpOf`）、階級定義 `SEASON_TIERS`（マスター上位1%/プラチナ5%/ゴールド15%/シルバー35%/ブロンズ・小規模でも上位1人はマスター）、`tierFor` / `percentileOf` / `seasonAwardPrefixId` を追加。`quickStatsExtras` に `seasonKey` / `seasonExp` / `prevSeasonKey` / `prevSeasonExp` を追加し、`profiles.quick_stats` 経由で全国集計に使う。② SQL: 新規 `supabase/migration_rank_seasons.sql`（`rank_seasons` 2025Q1〜2027Q4 シード、`rank_season_awards`、RPC `get_rank_season_status` / `claim_rank_season_award`、RLSで自分の受取だけ閲覧可）。**要SQL実行**。③ UI: ランキングタブ上部に `#ranking-season-card`（`renderSeasonCard` / `loadSeasonStatus` / `claimRankSeasonAward`）を追加し、シーズン名・残り日数・階級・週間順位と上位％・シーズンEXP順位・前シーズンの称号受取ボタンを表示。④ 限定前称号3種（`pre_season_master`「頂点を極めし」/`pre_season_platinum`「白金の」/`pre_season_gold`「黄金の」）を `js/core.js` の `PREFIX_TITLES` に追加（前称号86→89）し、ショップ（`js/ui-stats-dict.js`）で購入不可の「シーズン称号」として表示。全称号実績の必要数はシーズン称号を除く。`tests/leaderboard.test.js` にシーズンのテストを追加（計11件）。`SERVICE.md`・`ROADMAP_FEATURE_EXPANSION.md` 更新。`cloud-sync.js?v=leap-v105`。`updates_data.js` v97 追加。`APP_VER=leap-v105-rank-seasons` / `CACHE=leap-v129`。|
+| 2026-12-18 | 🏆 **週間対戦リーグ（計画書 Phase 2 の B3）を追加**。`js/friend-battles.js` に `weekRange` / `weeklyLeague` を追加し、今週確定した対戦を勝点（勝3/分1/負0）で集計して順位付け（同点は勝数→引分数→敗数→自分優先）。フレンド画面「⚔️ 対戦」タブ上部に `#social-battle-league`（`renderFriendsBattleLeague`）を追加し、自分とフレンドの順位・勝分敗・勝点を表示。`tests/friend-battles.test.js` に1件追加（計10件）。追加SQL不要。`SERVICE.md`・`ROADMAP_FEATURE_EXPANSION.md` 更新。`cloud-sync.js?v=leap-v104`。`updates_data.js` v96 追加。`APP_VER=leap-v104-weekly-battle-league` / `CACHE=leap-v128`。|
+| 2026-12-18 | ✉️ **挑戦状の拡張（計画書 Phase 1 の B5・結果返送付き）を実装**。`index.html` の `sendResultShare()` を拡張し、ログイン中の通常クイズ共有時に宛先フレンドごとの `friend_battles` を作成して送信者の結果（正解数・解答時間）を RPC `submit_friend_battle_result` で登録するようにした。`sharedResults` エントリに `battleByUser` を保存し、「📥 共有」タブでは対戦があれば「⚔️ 同じ問題で対戦する（N問・結果返送つき）」／完了後の勝敗表示を出す（`startFriendBattle`）。未ログイン時は従来のURL挑戦状コピー（`shareResult('copy')`）にフォールバック。`supabase/migration_friend_battles.sql` の INSERT 条件を1〜1000問に緩和し、結果スコア上限を1000に変更（**要再実行**）。`js/cloud-sync.js` の対戦スコア表示を問題数基準に変更。`SERVICE.md`・`ROADMAP_FEATURE_EXPANSION.md` 更新。`cloud-sync.js?v=leap-v103`。`updates_data.js` v95 追加。`APP_VER=leap-v103-friend-challenge` / `CACHE=leap-v127`。|
+| 2026-12-18 | 📊 **非同期対戦の通算戦績・因縁表示（計画書 Phase 1 の B4）を追加**。`js/friend-battles.js` に `headToHead(battles, userId, opponentId)` を追加し、2人の確定済み対戦だけを時系列で集計して勝ち・負け・引き分け・勝率（引き分けを除く）・現在の連勝/連敗（引き分けでリセット）を計算。`js/cloud-sync.js` の `renderFriendDetail` に「⚔️ 対戦戦績」（3勝2敗（勝率60%）・🔥現在◯連勝中 など）を追加し、`loadSocialData` の `friend_battles` 取得上限を100件に拡大。`tests/friend-battles.test.js` に `headToHead` テストを追加（9件）。`SERVICE.md`・`ROADMAP_FEATURE_EXPANSION.md` 更新。`cloud-sync.js?v=leap-v102`。`updates_data.js` v94 追加。`APP_VER=leap-v102-friend-battle-record` / `CACHE=leap-v126`。|
+| 2026-12-18 | 🏆 **非同期対戦の勝利報酬（コイン・EXP）を追加**。`js/friend-battles.js` に `rewardFor()` と報酬定義（勝利 🪙100 Coin + ✨50 EXP / 引き分け 🪙50 Coin + ✨25 EXP / 敗北 0）を追加。`supabase/migration_friend_battles.sql` に `rewarded_challenger` / `rewarded_opponent` 列と RPC `claim_friend_battle_reward`（`status = completed` かつ両者スコアありのときだけ対象、行ロック付きで1人1回だけ付与）を追加。`js/cloud-sync.js` の `claimBattleRewards()` / `grantBattleReward()` が結果確定時・フレンド画面の更新時に受取を行い、コイン・EXP・日別 `expLog` を加算（`LEAP_FRIEND_BATTLE_REWARDS_V1` に処理済み ID）。`tests/friend-battles.test.js` に報酬テストを追加（8件）。`SERVICE.md`・`ROADMAP_FEATURE_EXPANSION.md` 更新。`supabase/migration_friend_battles.sql` は**既存環境も再実行が必要**。`cloud-sync.js?v=leap-v101`。`updates_data.js` v93 追加。`APP_VER=leap-v101-friend-battle-reward` / `CACHE=leap-v125`。|
+| 2026-12-18 | ⚔️ **非同期1対1対戦（計画書 Phase 1 の B1）を実装**。新規 `js/friend-battles.js`（`LeapFriendBattles`: 問題ID選定、7日期限、勝敗計算、プレイ/断り可否）と `tests/friend-battles.test.js`（7件）。`index.html` / `js/cloud-sync.js` に対戦タブのUI（フレンド・範囲選択、作成して挑戦、一覧、挑戦する、断る、リベンジ、勝敗・スコア・時間表示）を追加。`js/quiz-engine.js` に `battleRun` を追加し、同じ `question_ids` を同じ順番で通常4択・通常モードで出題、終了時に `onFriendBattleFinished()` が RPC `submit_friend_battle_result` へ結果を送信、結果画面の `#result-battle-banner` に勝敗を表示。新規 `supabase/migration_friend_battles.sql`（RLS は SELECT/INSERT のみ、承諾・断り・結果送信は security definer RPC、直接 UPDATE 不可。**要適用**）。`sw.js` の `ASSETS` に `js/friend-battles.js` を追加、`cloud-sync.js?v=leap-v100`。`ROADMAP_FEATURE_EXPANSION.md` の B1 を実装済みに更新。`updates_data.js` v92 追加。`APP_VER=leap-v100-friend-battles` / `CACHE=leap-v124`。|
+| 2026-12-18 | 🛡️ **共同目標の達成コインが二重に付与される問題を修正**。①`friend_goals` に `rewarded_creator` / `rewarded_partner` を追加し、クライアント直接 UPDATE の RLS ポリシーを削除（進捗・状態は security definer 関数だけが変更）。②進捗加算は RPC `advance_friend_goal`（行ロック・自分の列のみ・上限付き・合計が目標到達で completed）、達成判定は RPC `claim_friend_goal_reward`（実データの進捗が目標未満なら status が completed でも false、本人ごとに1回だけ `rewarded_*` を立てて true）、取り消しは RPC `cancel_friend_goal`。③`js/cloud-sync.js` の `flushGoalProgress` / `claimGoalRewards` / `cancelFriendGoal` を RPC 経由に変更。コイン付与はサーバーが true を返したときだけ。これにより未達成なのに completed にしてコインだけ受け取る偽装と、複数端末で同時に受け取る二重付与を防ぐ。`supabase/migration_friend_goals.sql` 更新（**既存環境も再実行が必要**）。`cloud-sync.js?v=leap-v99`。`updates_data.js` v91 追加。`APP_VER=leap-v99-friend-goal-reward` / `CACHE=leap-v123`。|
+| 2026-12-18 | 🤝 **共同目標（計画書 Phase 1 の S3: 相互目標・共同クエスト）を実装**。新規 `js/friend-goals.js`（`LeapFriendGoals`: 目標種別 `questions`/`correct`/`streak`、7日期限、合計・最大進捗、達成判定、コイン報酬計算）と `tests/friend-goals.test.js`（6件）。フレンド画面の「👥 フレンド」タブに「🎯 共同目標」カード（フレンド選択・種類・値の選択、作成、進行状況バー、やめる、終わった目標）を追加（`index.html` / `js/cloud-sync.js` の `renderFriendsGoals`・`createFriendGoal`・`cancelFriendGoal`）。解答のたびに `noteFriendGoalAnswer()` が端末内にため、画面を開く/更新するときに `flushGoalProgress()` が `friend_goals` の自分の列へ反映する。達成で双方に 🪙 50 コインを1回だけ付与（`claimGoalRewards()`）。移行SQL `supabase/migration_friend_goals.sql` 追加（要適用、未適用でも通常のフレンド機能は動く）。保存キー `LEAP_FRIEND_GOALS_PENDING_V1` / `LEAP_FRIEND_GOAL_REWARDS_V1`。`sw.js` の `ASSETS` に `js/friend-goals.js` を追加、`cloud-sync.js?v=leap-v98`。`ROADMAP_FEATURE_EXPANSION.md` の S3 を実装済みに更新。`updates_data.js` v90 追加。`APP_VER=leap-v98-friend-goals` / `CACHE=leap-v122`。|
+| 2026-12-18 | 🗂️ **学習状況を出題スタイル別に完全分離**。①`js/word-status.js`: `statusOfStyle(stat, style)` を追加し、分野別は `byStyle[style]` の正解数・正答率だけで判定。マスターは単語全体の状態（英→日と和英の両方が定着）として扱い、分野別フィルタでもマスター済みはマスター。②旧データ移行: `byStyle` が無い語は和英（`jaToEnStats`）だけ残し、他分野は未学習（0）から開始。旧データで両方向マスターだった語は `mastered: true` を保存して維持（`legacyMastered()` / `recordAnswer()`）。③`js/quiz-engine.js`: 出題設定の学習状況フィルタ・語数・開始時の絞り込みを `effectiveQuizStyle()` 基準に変更（`wordMatchesStatuses(id, statuses, style)`）。④`js/ui-stats-dict.js` / `index.html`: 辞典の学習状況フィルタ・一覧バッジを選択中の出題スタイル基準にし、`#dict-status-style-label` を追加。単語詳細の分野別表に判定列を追加。⑤`js/cloud-sync.js`: `wordStats` クラウド統合で `byStyle` を分野ごとにマージし、`mastered` を引き継ぐ。⑥`tests/word-status.test.js` を分野別・旧データ移行の内容に更新（18件）。`updates_data.js` v89 追加。`APP_VER=leap-v97-style-status` / `CACHE=leap-v121`。|
+| 2026-12-18 | 📝 **まとめ問題とホームメニューの項目分けを追加し、通知がアプリ起動時にまとめて来る不具合を修正**。①**まとめ問題**（新規 `js/summary-quiz.js` / `tests/summary-quiz.test.js`）: 全クイズの解答時間を記録し、8秒以上かかった問題と間違えた問題を `LEAP_SUMMARY_QUIZ_V1` に自動でまとめる（ゾーン別・最大200語）。ホームの `#home-summary-banner` から最大20語を通常4択で解け、8秒未満で正解できた語は自動で外れる。結果画面に `#result-summary-section`、一覧モーダル `#modal-summary-words` を追加（`isSummaryMode`・`startSummaryQuiz`）。②**ホームの下部メニュー**（`#home-more-menu`）を「学習・テスト／交流・コレクション／ツール／お知らせ・アプリ」の見出し付きグループに整理。③**通知修正**（`js/notification.js`）: `leap_push_subscriptions` は SELECT ポリシーが無いため upsert が RLS エラーで失敗していた（実測: INSERT 201 / PATCH 204、upsert 42501）。保存を「INSERT を試し、409 なら PATCH」に変更し、保存結果を `LEAP_PUSH_SYNC_STATUS_V1` に記録して設定画面にエラー表示。Web Push が有効なときはアプリ起動時のローカル通知を抑止。`sw.js` の `ASSETS` に `js/summary-quiz.js` を追加。`updates_data.js` v88 追加。`APP_VER=leap-v96-summary-quiz` / `CACHE=leap-v120`。|
 | 2026-12-10 | 🔊 **単語辞典の本誌ビューで発音を聞けるようにした**。各単語カードの見出し語（`.db-word`）の右に 🔊 ボタン（`.db-speak`）を追加し、押すと見出し語を読み上げる。実装は `js/dict-book.js` の `dictBookSpeak(id)`（`list` または `ALL_WORDS` から語を引く）が index.html の `speakEnglish(word, { lang: "en-US", rate: 0.9 })` を呼ぶ（読み上げ設定・音声選択は既存の共通処理）。オーバーレイのクリック処理で `.db-speak` を `.db-report` より先に判定し、ページめくりに巻き込まない。CSS は `assets/css/app.css` の `.db-speak`（見出し語の横に並ぶ丸ボタン、ダークモード対応）。`APP_VER=leap-v99-dict-audio` / `CACHE=leap-v123`。|
 | 2026-12-10 | 🗄️ **Supabase の Disk IO 予算切れ対策として、同期の書き込み・読み取りを間引いた**（`js/cloud-sync.js`）。① `cloudPush()` の先頭で内容の指紋（`cloudPushFingerprint()`＝`userData` / `achievements` / 公開範囲 / 表示名 / フレンドコード）を前回の書き込みと比べ、同じなら `mergeNewerCloudIntoLocal()` の読み取りも upsert もせずに終える（`reason="manual"` のときだけ必ず書く）。② `cloudPushSoon()` は前回の書き込みから 20 秒あける（`CLOUD_PUSH_MIN_INTERVAL_MS`）。③ `pagehide` / `beforeunload` / `visibilitychange(hidden)` で `flushCloudPush()` を呼び、待たずに1回書く（取りこぼし防止）。④ `loadSocialData(force)` は 60 秒（`CLOUD_SOCIAL_CACHE_MS`）は再取得しない（フレンドの大きい `user_data` の読み取りを減らす）。承認・拒否・取消・解除・申請送信・手動同期・ログイン直後は `loadSocialData(true)` で強制取得する。ログアウト時に `socialLoadedAt` / `pushedFingerprint` を戻す。`index.html` の読み込みを `cloud-sync.js?v=leap-v98` に変更。`APP_VER=leap-v98-cloud-io` / `CACHE=leap-v122`。|
 | 2026-12-10 | 🎯 **学習状況フィルタを出題スタイルごとに分けた**。`js/quiz-engine.js` の `quizStatusFilters`（配列）を `quizStatusFiltersByStyle`（オブジェクト）に変え、`quizStatusStyleKey()`（`leap:` / `kobun:` ＋ `effectiveQuizStyle()`）ごとに別の配列を持つようにした。新しい `getQuizStatusFilters()` をチップ表示・語数・出題絞り込みの全箇所で使う。保存は `LEAP_QUIZ_STATUS_FILTER_V3` で、旧 `_V2`（配列）／`_V1`（単一値）しか無い場合はその値を全スタイルへコピーして引き継ぐ。`updateQuizStatusHint()` の先頭で `syncQuizStatusUi()` を呼び、スタイル切替時（`setQuizStyle` は既存の `updateQuizStatusHint()` 経由、画面遷移は `navigate()` 経由）にチップの選択状態も切り替わる。`index.html` のフィルタ欄に `#quiz-status-scope`（例: 「和英4択 の設定」）を追加し、説明文を更新。`quiz-engine.js` の読み込みに `?v=leap-v97` を付けて旧キャッシュを避ける（`sw.js` の `ASSETS` も同じ）。`APP_VER=leap-v97-style-status` / `CACHE=leap-v121`。|

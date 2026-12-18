@@ -30,53 +30,58 @@ function stat(overrides) {
 test("未学習は unlearned", () => {
   assert.strictEqual(WS.statusOf(undefined), "unlearned");
   assert.strictEqual(WS.statusOf(stat({})), "unlearned");
+  assert.strictEqual(WS.statusOfStyle(undefined, "normal"), "unlearned");
+  assert.strictEqual(WS.statusOfStyle(stat({}), "listening"), "unlearned");
 });
 
-test("正答率50%未満は weak（正解0でも weak）", () => {
-  assert.strictEqual(WS.statusOf(stat({ correct: 1, total: 4 })), "weak");
-  assert.strictEqual(WS.statusOf(stat({ correct: 0, total: 3 })), "weak");
+test("分野別: 通常4択だけ解いていてもリスニングは unlearned", () => {
+  const s = stat({
+    correct: 3, total: 3,
+    byStyle: { normal: { correct: 3, total: 3 } }
+  });
+  assert.strictEqual(WS.statusOfStyle(s, "normal"), "settled");
+  assert.strictEqual(WS.statusOfStyle(s, "listening"), "unlearned");
+  assert.strictEqual(WS.statusOfStyle(s, "context"), "unlearned");
 });
 
-test("正解1回以上・条件未達は learning", () => {
-  assert.strictEqual(WS.statusOf(stat({ correct: 1, total: 1 })), "learning");
-  assert.strictEqual(WS.statusOf(stat({ correct: 2, total: 2 })), "learning");
+test("分野別: 正答率50%未満は weak（正解0でも weak）、条件未達は learning", () => {
+  const s = stat({
+    correct: 2, total: 5,
+    byStyle: {
+      normal: { correct: 1, total: 4 },
+      listening: { correct: 1, total: 1 }
+    }
+  });
+  assert.strictEqual(WS.statusOfStyle(s, "normal"), "weak");
+  assert.strictEqual(WS.statusOfStyle(s, "listening"), "learning");
 });
 
-test("既定は両方向マスター: 片方向だけなら settled（定着）", () => {
-  assert.strictEqual(WS.statusOf(stat({ correct: 3, total: 3 })), "settled");
-  assert.strictEqual(WS.statusOf(stat({ correct: 9, total: 10 })), "settled");
-  assert.strictEqual(WS.statusOf(stat({ correct: 8, total: 10 })), "learning");
+test("分野別: 正解3回以上・正答率90%以上は settled", () => {
+  const s = stat({
+    correct: 9, total: 10,
+    byStyle: { normal: { correct: 9, total: 10 }, spelling: { correct: 8, total: 10 } }
+  });
+  assert.strictEqual(WS.statusOfStyle(s, "normal"), "settled");
+  assert.strictEqual(WS.statusOfStyle(s, "spelling"), "learning");
 });
 
-test("strictMaster:false なら旧基準で mastered", () => {
-  assert.strictEqual(WS.statusOf(stat({ correct: 3, total: 3 }), { strictMaster: false }), "mastered");
-  assert.strictEqual(WS.statusOf(stat({ correct: 9, total: 10 }), { strictMaster: false }), "mastered");
-  assert.strictEqual(WS.statusOf(stat({ correct: 8, total: 10 }), { strictMaster: false }), "learning");
-});
-
-test("isSettled は旧マスター（定着）の基準を返す", () => {
-  assert.strictEqual(WS.isSettled(stat({ correct: 3, total: 3 })), true);
-  assert.strictEqual(WS.isSettled(stat({ correct: 9, total: 10 })), true);
-  assert.strictEqual(WS.isSettled(stat({ correct: 2, total: 2 })), false);
-  assert.strictEqual(WS.isSettled(stat({ correct: 8, total: 10 })), false);
-  assert.strictEqual(WS.isSettled(undefined), false);
-});
-
-test("strict: 和英が未プレイなら settled（定着）で止まる", () => {
+test("単語全体: 片方向だけなら settled（定着）で止まる", () => {
   const s = stat({ correct: 6, total: 6, byStyle: { normal: { correct: 6, total: 6 } } });
   assert.strictEqual(WS.statusOf(s, { strictMaster: true }), "settled");
   assert.strictEqual(WS.nextStep(s, { strictMaster: true }), "和英（日→英）が未プレイ");
 });
 
-test("strict: 両方向の条件を満たすと mastered", () => {
+test("マスター: 英→日と和英の両方が条件を満たすと mastered", () => {
   const s = stat({
     correct: 8, total: 8,
     byStyle: { normal: { correct: 4, total: 4 }, ja_to_en: { correct: 4, total: 4 } }
   });
   assert.strictEqual(WS.statusOf(s, { strictMaster: true }), "mastered");
+  assert.strictEqual(WS.statusOfStyle(s, "normal"), "mastered");
+  assert.strictEqual(WS.statusOfStyle(s, "listening"), "mastered");
 });
 
-test("strict: 和英の正答率が低いと settled", () => {
+test("マスター: 和英の正答率が低いと settled", () => {
   const s = stat({
     correct: 63, total: 66,
     byStyle: { normal: { correct: 60, total: 60 }, ja_to_en: { correct: 3, total: 6 } }
@@ -84,16 +89,34 @@ test("strict: 和英の正答率が低いと settled", () => {
   assert.strictEqual(WS.statusOf(s, { strictMaster: true }), "settled");
 });
 
-test("旧データ（byStyle なし）は jaToEnStats を分離し、残りを通常4択とみなす", () => {
+test("strictMaster:false なら旧基準で mastered", () => {
+  const s = stat({ correct: 3, total: 3, byStyle: { normal: { correct: 3, total: 3 } } });
+  assert.strictEqual(WS.statusOf(s, { strictMaster: false }), "mastered");
+});
+
+test("旧データ: 和英だけ残し、それ以外の分野は未学習から開始する", () => {
   const s = stat({ correct: 5, total: 7, jaToEnStats: { correct: 1, total: 2 } });
   const by = WS.byStyleOf(s);
   assert.deepStrictEqual(by.ja_to_en, { correct: 1, total: 2 });
-  assert.deepStrictEqual(by.normal, { correct: 4, total: 5 });
-  const dirs = WS.directionStats(s);
-  assert.deepStrictEqual(dirs.enToJa, { correct: 4, total: 5 });
+  assert.deepStrictEqual(by.normal, { correct: 0, total: 0 });
+  assert.strictEqual(WS.statusOfStyle(s, "normal"), "unlearned");
+  assert.strictEqual(WS.statusOfStyle(s, "listening"), "unlearned");
+  assert.strictEqual(WS.statusOfStyle(s, "ja_to_en"), "learning");
+  assert.strictEqual(WS.statusOf(s), "learning");
 });
 
-test("summaryOf は既プレイ分野の単純平均と最弱分野を返す", () => {
+test("旧データ: 両方向マスターだった単語は mastered を引き継ぐ", () => {
+  const s = stat({ correct: 6, total: 6, jaToEnStats: { correct: 3, total: 3 } });
+  assert.strictEqual(WS.legacyMastered(s), true);
+  assert.strictEqual(WS.statusOf(s), "mastered");
+  assert.strictEqual(WS.statusOfStyle(s, "listening"), "mastered");
+  // 旧データで片方向だけならマスターではない
+  const one = stat({ correct: 6, total: 6 });
+  assert.strictEqual(WS.legacyMastered(one), false);
+  assert.strictEqual(WS.statusOf(one), "unlearned");
+});
+
+test("summaryOf は分野別の平均と最弱分野を返す", () => {
   const s = stat({
     correct: 13, total: 14,
     byStyle: {
@@ -103,7 +126,7 @@ test("summaryOf は既プレイ分野の単純平均と最弱分野を返す", (
   });
   const sum = WS.summaryOf(s);
   assert.deepStrictEqual(sum.played, ["normal", "context"]);
-  assert.strictEqual(sum.avg, 88); // (100 + 75) / 2
+  assert.strictEqual(sum.avg, 88);
   assert.strictEqual(sum.weakest.style, "context");
   assert.deepStrictEqual(sum.unplayed, ["listening", "spelling", "ja_to_en", "chunk"]);
 });
@@ -114,16 +137,24 @@ test("summaryOf は未プレイのみなら avg=null", () => {
   assert.strictEqual(sum.played.length, 0);
 });
 
-test("recordAnswer は旧データを引き継いで分野別に加算する", () => {
+test("recordAnswer は旧データの和英を残し、通常4択は0から加算する", () => {
   const s = stat({ correct: 5, total: 7, jaToEnStats: { correct: 1, total: 2 } });
   WS.recordAnswer(s, "normal", false);
   const by = WS.byStyleOf(s);
   assert.deepStrictEqual(by.ja_to_en, { correct: 1, total: 2 });
-  assert.deepStrictEqual(by.normal, { correct: 4, total: 6 });
+  assert.deepStrictEqual(by.normal, { correct: 0, total: 1 });
+});
+
+test("recordAnswer は旧マスターの印を保存し、分野別には加算する", () => {
+  const s = stat({ correct: 6, total: 6, jaToEnStats: { correct: 3, total: 3 } });
+  WS.recordAnswer(s, "listening", true);
+  assert.strictEqual(s.mastered, true);
+  assert.strictEqual(WS.statusOfStyle(s, "listening"), "mastered");
+  assert.deepStrictEqual(WS.byStyleOf(s).ja_to_en, { correct: 3, total: 3 });
 });
 
 test("recordAnswer は和英を別分野として加算する（二重計上しない）", () => {
-  const s = stat({ correct: 3, total: 3 });
+  const s = stat({ correct: 3, total: 3, byStyle: { normal: { correct: 3, total: 3 } } });
   WS.recordAnswer(s, "ja_to_en", true);
   WS.recordAnswer(s, "ja_to_en", false);
   const by = WS.byStyleOf(s);
@@ -150,9 +181,9 @@ test("lifetimeAnswers は dailyLog / wordStats / totalAnswers の最大を返す
 test("countStatuses は5段階の件数を返す", () => {
   const counts = WS.countStatuses({
     1: stat({ correct: 0, total: 0 }),
-    2: stat({ correct: 1, total: 4 }),
-    3: stat({ correct: 1, total: 1 }),
-    4: stat({ correct: 3, total: 3 }),
+    2: stat({ correct: 1, total: 4, byStyle: { normal: { correct: 1, total: 4 } } }),
+    3: stat({ correct: 1, total: 1, byStyle: { normal: { correct: 1, total: 1 } } }),
+    4: stat({ correct: 3, total: 3, byStyle: { normal: { correct: 3, total: 3 } } }),
     5: stat({
       correct: 6, total: 6,
       byStyle: {
@@ -160,7 +191,7 @@ test("countStatuses は5段階の件数を返す", () => {
         ja_to_en: { correct: 3, total: 3 }
       }
     }),
-    6: stat({ correct: 9, total: 10 })
+    6: stat({ correct: 9, total: 10, byStyle: { normal: { correct: 9, total: 10 } } })
   });
   assert.deepStrictEqual(counts, { unlearned: 1, weak: 1, learning: 1, settled: 2, mastered: 1 });
   assert.deepStrictEqual(WS.countStatuses(undefined), { unlearned: 0, weak: 0, learning: 0, settled: 0, mastered: 0 });

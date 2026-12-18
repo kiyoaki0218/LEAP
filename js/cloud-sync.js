@@ -23,6 +23,9 @@
     const CLOUD_SHARE_KEY = "LEAP_CLOUD_SHARE_DETAILS_V1";
     const CLOUD_NAME_KEY = "LEAP_CLOUD_DISPLAY_NAME_V1";
     const CLOUD_INVITE_KEY = "LEAP_PENDING_INVITE_V1";
+    const GOAL_PENDING_KEY = "LEAP_FRIEND_GOALS_PENDING_V1";
+    const GOAL_REWARDED_KEY = "LEAP_FRIEND_GOAL_REWARDS_V1";
+    const BATTLE_REWARDED_KEY = "LEAP_FRIEND_BATTLE_REWARDS_V1";
     const FRIEND_CODE_RE = /^LEAP-[A-Z0-9]{4}$/;
     // Disk IO を減らすための間引き
     //   書き込み: 内容が変わっていなければ送らない。自動同期は最短 20 秒あける。
@@ -64,7 +67,13 @@
       globalError: "",
       praiseReady: false,
       myPraises: [],
+      seasonStatus: null,
+      seasonFetchedAt: 0,
+      seasonLoading: false,
+      seasonError: "",
       friends: [],
+      goals: [],
+      battles: [],
       incoming: [],
       outgoing: [],
       progressMap: {},
@@ -337,6 +346,23 @@
           ? { correct: cloudNum(y.correct), total: cloudNum(y.total) }
           : { correct: cloudNum(x.correct), total: cloudNum(x.total) };
         if (ja.total > 0) mergedStat.jaToEnStats = ja;
+        // 分野別の記録（byStyle）も分野ごとに多い方を残して統合する
+        const hasStyleData = (x.byStyle && typeof x.byStyle === "object") || (y.byStyle && typeof y.byStyle === "object");
+        if (hasStyleData && typeof LeapWordStatus !== "undefined" && LeapWordStatus.byStyleOf) {
+          const bx = LeapWordStatus.byStyleOf(x);
+          const by = LeapWordStatus.byStyleOf(y);
+          const mergedByStyle = {};
+          LeapWordStatus.STYLES.forEach((style) => {
+            const a1 = bx[style] || { correct: 0, total: 0 };
+            const b1 = by[style] || { correct: 0, total: 0 };
+            mergedByStyle[style] = cloudNum(b1.total) > cloudNum(a1.total)
+              || (cloudNum(b1.total) === cloudNum(a1.total) && cloudNum(b1.correct) > cloudNum(a1.correct))
+              ? { correct: cloudNum(b1.correct), total: cloudNum(b1.total) }
+              : { correct: cloudNum(a1.correct), total: cloudNum(a1.total) };
+          });
+          mergedStat.byStyle = mergedByStyle;
+        }
+        if (x.mastered === true || y.mastered === true) mergedStat.mastered = true;
         wordStats[id] = mergedStat;
       });
       merged.wordStats = wordStats;
@@ -634,6 +660,8 @@
         }
         await cloudPush("login");
         await loadSocialData(true);
+        await claimGoalRewards(cloudState.goals).catch(() => {});
+        await claimBattleRewards(cloudState.battles).catch(() => {});
         cleanAuthCallbackUrl();
         showToast("☁️ ログインしました。学習データを同期します");
         // OAuth リダイレクトを挟むと ?friend= が消えるため、保存しておいた招待を復元する
@@ -817,7 +845,14 @@
     function refreshSocial() {
       if (!supabaseClient || !cloudState.user) return;
       if (cloudState.rankingScope === "global") loadGlobalRanking(true);
-      loadSocialData(true).then(() => { renderCloudAccount(); renderSocial(); showToast("最新の情報に更新しました"); }).catch(() => {
+      loadSeasonStatus(true);
+      flushGoalProgress().catch(() => {}).then(() => loadSocialData(true)).then(() => {
+        return claimGoalRewards(cloudState.goals).catch(() => {})
+          .then(() => claimBattleRewards(cloudState.battles)).catch(() => {})
+          .then(() => {
+            renderCloudAccount(); renderSocial(); showToast("最新の情報に更新しました");
+          });
+      }).catch(() => {
         showToast("更新できませんでした");
       });
     }
@@ -861,6 +896,25 @@
       profiles.forEach(p => { cloudState.profileMap[p.id] = p; });
       cloudState.progressMap = {};
       progress.forEach(r => { cloudState.progressMap[r.user_id] = r; });
+      // 共同目標（S3）。SQL 未適用でもエラーを握りつぶして通常のフレンド機能は動かす
+      let goals = [];
+      try {
+        const goalRes = await supabaseClient.from("friend_goals").select("*")
+          .or(`creator_id.eq.${uid},partner_id.eq.${uid}`)
+          .order("created_at", { ascending: false });
+        if (!goalRes.error) goals = goalRes.data || [];
+      } catch (e) { goals = []; }
+      cloudState.goals = goals;
+      // 非同期1対1対戦（B1）。SQL 未適用でもエラーを握りつぶす
+      let battles = [];
+      try {
+        const battleRes = await supabaseClient.from("friend_battles").select("*")
+          .or(`challenger_id.eq.${uid},opponent_id.eq.${uid}`)
+          .order("created_at", { ascending: false })
+          .limit(100);
+        if (!battleRes.error) battles = battleRes.data || [];
+      } catch (e) { battles = []; }
+      cloudState.battles = battles;
       await loadPraises();
       const make = (row, otherId) => ({
         id: row.id,
@@ -945,6 +999,7 @@
     function switchSocialTab(tab) {
       cloudState.socialTab = FRIENDS_TABS.indexOf(tab) >= 0 ? tab : "friends";
       renderSocial();
+      if (cloudState.socialTab === "ranking") loadSeasonStatus(false);
     }
     function friendQuickStats(friend) {
       const qs = (friend && friend.profile && friend.profile.quick_stats) || {};
@@ -975,8 +1030,15 @@
       navigate("screen-friends");
       renderSocial();
       if (cloudState.rankingScope === "global") loadGlobalRanking(false);
+      if (cloudState.socialTab === "ranking") loadSeasonStatus(false);
       if (supabaseClient && cloudState.user) {
-        loadSocialData().then(() => { renderCloudAccount(); renderSocial(); }).catch(() => {});
+        flushGoalProgress().catch(() => {}).then(() => loadSocialData()).then(() => {
+          return claimGoalRewards(cloudState.goals).catch(() => {})
+            .then(() => claimBattleRewards(cloudState.battles)).catch(() => {})
+            .then(() => {
+              renderCloudAccount(); renderSocial();
+            });
+        }).catch(() => {});
       }
     }
 
@@ -1066,9 +1128,626 @@
         hubBadge.classList.toggle("hidden", !signedIn || total === 0);
       }
       if (!signedIn) return;
+      renderFriendsGoals();
+      renderFriendsBattles();
       renderFriendList();
       renderRequestLists();
       renderSharedResults();
+    }
+
+    // ===== 共同目標（S3: 相互目標・共同クエスト） =====
+    function readGoalPending() {
+      try {
+        const p = JSON.parse(localStorage.getItem(GOAL_PENDING_KEY) || "null");
+        return {
+          questions: cloudNum(p && p.questions),
+          correct: cloudNum(p && p.correct)
+        };
+      } catch (e) { return { questions: 0, correct: 0 }; }
+    }
+    function writeGoalPending(p) {
+      try { localStorage.setItem(GOAL_PENDING_KEY, JSON.stringify({ questions: cloudNum(p.questions), correct: cloudNum(p.correct) })); } catch (e) {}
+    }
+    function readGoalRewarded() {
+      try {
+        const a = JSON.parse(localStorage.getItem(GOAL_REWARDED_KEY) || "[]");
+        return Array.isArray(a) ? a.map(String) : [];
+      } catch (e) { return []; }
+    }
+    function writeGoalRewarded(ids) {
+      try { localStorage.setItem(GOAL_REWARDED_KEY, JSON.stringify(Array.from(new Set(ids)).slice(-200))); } catch (e) {}
+    }
+
+    // 解答のたびに呼ぶ。通信はせず、端末内に差分をためて共同目標の更新時にまとめて送る
+    function noteFriendGoalAnswer(isCorrect) {
+      if (!cloudState.user) return;
+      const p = readGoalPending();
+      p.questions += 1;
+      if (isCorrect) p.correct += 1;
+      writeGoalPending(p);
+    }
+
+    function goalRowFromRpc(data, fallback) {
+      if (Array.isArray(data)) return data[0] || null;
+      if (data && typeof data === "object") return data;
+      return fallback || null;
+    }
+
+    // ためた解答数・正解数と連続日数を friend_goals に反映する。
+    // 進捗と達成判定はサーバーの advance_friend_goal() だけが行う（直接 UPDATE は不可）。
+    async function flushGoalProgress() {
+      if (!supabaseClient || !cloudState.user) return;
+      if (typeof LeapFriendGoals === "undefined") return;
+      const uid = cloudState.user.id;
+      const pending = readGoalPending();
+      const goals = Array.isArray(cloudState.goals) ? cloudState.goals : [];
+      if (!goals.length) {
+        if (pending.questions || pending.correct) writeGoalPending({ questions: 0, correct: 0 });
+        return;
+      }
+      let failed = false;
+      for (const raw of goals) {
+        const g = LeapFriendGoals.normalize(raw);
+        if (LeapFriendGoals.statusOf(g) !== "active") continue;
+        let amount = 0;
+        if (g.target_type === "questions") amount = pending.questions;
+        else if (g.target_type === "correct") amount = pending.correct;
+        else if (g.target_type === "streak") {
+          const streak = (typeof userData !== "undefined" && userData) ? cloudNum(userData.streak) : 0;
+          amount = streak;
+        }
+        if (!amount) continue;
+        try {
+          let remaining = amount;
+          // 1回の RPC は最大100までなので、超える分は分割して送る
+          let guard = 0;
+          while (remaining > 0 && guard < 20) {
+            guard += 1;
+            const chunk = Math.min(100, remaining);
+            const res = await supabaseClient.rpc("advance_friend_goal", {
+              p_goal_id: g.id,
+              p_amount: chunk
+            });
+            if (res && res.error) { failed = true; break; }
+            const updated = goalRowFromRpc(res && res.data, null);
+            if (updated) {
+              Object.assign(raw, updated);
+              const latest = LeapFriendGoals.normalize(updated);
+              // 期限切れ・キャンセル・達成済みになったら、この目標への残り送信は止める
+              if (LeapFriendGoals.statusOf(latest) !== "active") break;
+              // streak は同じ値なら進まないので1回で終了
+              if (g.target_type === "streak" && updated) break;
+            }
+            if (g.target_type === "streak") break;
+            remaining -= chunk;
+          }
+        } catch (e) { failed = true; }
+      }
+      if (!failed) writeGoalPending({ questions: 0, correct: 0 });
+    }
+
+    // 達成した目標のコインを1人1回だけ付与する。
+    // 付与の可否はサーバーの claim_friend_goal_reward() が行ロック付きで決める
+    // （同じアカウントの複数端末で同時に呼んでも true は1回だけ。
+    //  進捗が目標未満のまま completed にされていても false になる）。
+    async function claimGoalRewards(goals) {
+      if (!supabaseClient || !cloudState.user) return;
+      if (typeof LeapFriendGoals === "undefined") return;
+      const list = Array.isArray(goals) ? goals : [];
+      const rewarded = readGoalRewarded();
+      let earned = 0;
+      let claimedAny = false;
+      for (const raw of list) {
+        const g = LeapFriendGoals.normalize(raw);
+        if (!g.id) continue;
+        if (rewarded.includes(g.id)) continue;
+        // クライアント側の見た目で completed でも、達成の最終判定はサーバーが実データで行う
+        if (!LeapFriendGoals.isCompleted(g)) continue;
+        try {
+          const res = await supabaseClient.rpc("claim_friend_goal_reward", { p_goal_id: g.id });
+          if (res && res.error) continue;
+          if (res && res.data === true) {
+            rewarded.push(g.id);
+            writeGoalRewarded(rewarded);
+            earned += LeapFriendGoals.REWARD_COINS;
+            claimedAny = true;
+            raw.rewarded_creator = true;
+          } else {
+            // サーバーが「もう付与済み／未達成」と判断したら、この端末でも再試行しない
+            rewarded.push(g.id);
+            writeGoalRewarded(rewarded);
+          }
+        } catch (e) {}
+      }
+      if (claimedAny && earned > 0) {
+        if (typeof userData !== "undefined" && userData) {
+          userData.coins = cloudNum(userData.coins) + earned;
+          if (typeof saveUserData === "function") saveUserData();
+          showToast(`🎯 共同目標を達成！ ${earned} コインを受け取りました`);
+        }
+      }
+    }
+
+    function goalValueOptions(type) {
+      const vals = (typeof LeapFriendGoals !== "undefined" && LeapFriendGoals.TARGET_PRESETS[type]) || [50, 100, 200];
+      return vals.map(v => `<option value="${v}">${v}${LeapFriendGoals.TARGET_UNITS[type] || ""}</option>`).join("");
+    }
+
+    function updateGoalPresetOptions() {
+      const typeEl = document.getElementById("friends-goal-type");
+      const valEl = document.getElementById("friends-goal-value");
+      if (!typeEl || !valEl) return;
+      valEl.innerHTML = goalValueOptions(typeEl.value);
+      if (typeEl.value === "streak") valEl.value = "7";
+      else if (typeEl.value === "correct") valEl.value = "60";
+      else valEl.value = "100";
+    }
+
+    async function createFriendGoal() {
+      if (!supabaseClient || !cloudState.user) return;
+      if (typeof LeapFriendGoals === "undefined") return;
+      const partnerEl = document.getElementById("friends-goal-partner");
+      const typeEl = document.getElementById("friends-goal-type");
+      const valEl = document.getElementById("friends-goal-value");
+      const partnerId = partnerEl ? partnerEl.value : "";
+      if (!partnerId) { showToast("目標を立てるフレンドを選んでください"); return; }
+      const type = typeEl ? typeEl.value : "questions";
+      const value = Number(valEl ? valEl.value : 100) || 1;
+      const payload = LeapFriendGoals.buildCreatePayload(cloudState.user.id, partnerId, type, value);
+      try {
+        const res = await supabaseClient.from("friend_goals").insert(payload).select().single();
+        if (res && res.error) throw res.error;
+        if (res && res.data) cloudState.goals = [res.data, ...(cloudState.goals || [])];
+        showToast("🎯 共同目標を作成しました");
+        renderSocial();
+      } catch (e) {
+        showAlert({ title: "共同目標を作成できませんでした", message: "SQL（supabase/migration_friend_goals.sql）が適用されているか確認してください。", icon: "🎯" });
+      }
+    }
+
+    async function cancelFriendGoal(id) {
+      if (!supabaseClient || !cloudState.user || !id) return;
+      const ok = await showConfirm({ title: "共同目標をやめますか？", message: "この目標は取り消され、進捗は残りません。", okText: "やめる", icon: "🎯" });
+      if (!ok) return;
+      try {
+        const res = await supabaseClient.rpc("cancel_friend_goal", { p_goal_id: id });
+        if (res && res.error) throw res.error;
+        if (res && res.data !== true) { showToast("この目標はやめられません"); return; }
+        const g = (cloudState.goals || []).find(x => String(x.id) === String(id));
+        if (g) g.status = "cancelled";
+        renderSocial();
+        showToast("共同目標をやめました");
+      } catch (e) {
+        showToast("更新できませんでした");
+      }
+    }
+
+    // ===== 非同期1対1対戦（B1） =====
+    function battleFriendName(userId) {
+      if (cloudState.user && userId === cloudState.user.id) return "あなた";
+      const f = (cloudState.friends || []).find(x => x.userId === userId);
+      return f ? friendTitle(f.profile) : "フレンド";
+    }
+
+    function battleRangeOptions() {
+      const out = [];
+      const leapParts = (typeof LEAP_PARTS !== "undefined" && Array.isArray(LEAP_PARTS)) ? LEAP_PARTS : [];
+      const kobunParts = (typeof KOBUN_PART_DEFS !== "undefined" && Array.isArray(KOBUN_PART_DEFS)) ? KOBUN_PART_DEFS : [];
+      leapParts.forEach(p => out.push({ value: `leap:${p.id}`, label: `LEAP ${p.name}` }));
+      kobunParts.forEach(p => out.push({ value: `kobun:${p.id}`, label: `古文 ${p.name}` }));
+      return out;
+    }
+
+    function battlePartPool(subject, partId) {
+      const source = subject === "kobun" ? KOBUN_SOURCE : LEAP_SOURCE;
+      let parts = [];
+      if (subject === "kobun") {
+        parts = (typeof KOBUN_PART_DEFS !== "undefined" && Array.isArray(KOBUN_PART_DEFS)) ? KOBUN_PART_DEFS : [];
+      } else {
+        parts = (typeof LEAP_PARTS !== "undefined" && Array.isArray(LEAP_PARTS)) ? LEAP_PARTS : [];
+      }
+      const part = parts.find(p => String(p.id) === String(partId));
+      if (!part) return { pool: [], part: null };
+      const pool = source.filter(w => Number(w.id) >= Number(part.start) && Number(w.id) <= Number(part.end));
+      return { pool: pool, part: part };
+    }
+
+    function startFriendBattleQuiz(raw) {
+      if (typeof LeapFriendBattles === "undefined") return;
+      const b = LeapFriendBattles.normalize(raw);
+      const subj = b.subject === "kobun" ? "kobun" : "leap";
+      if (typeof currentSubject !== "undefined" && subj !== currentSubject) {
+        if (typeof applySubject === "function") applySubject(subj, { silent: true });
+        if (typeof loadPartSelection === "function") loadPartSelection();
+      }
+      const source = subj === "kobun" ? KOBUN_SOURCE : LEAP_SOURCE;
+      const byId = new Map(source.map(w => [Number(w.id), w]));
+      const pool = b.question_ids.map(id => byId.get(Number(id))).filter(Boolean);
+      if (!pool.length) { showToast("対戦の問題が見つかりません"); return; }
+      if (typeof isDailyMode !== "undefined") isDailyMode = false;
+      if (typeof isWeakMode !== "undefined") isWeakMode = false;
+      const otherId = b.challenger_id === (cloudState.user && cloudState.user.id) ? b.opponent_id : b.challenger_id;
+      if (typeof selectedRange !== "undefined") selectedRange = { start: 1, end: 99999, label: `⚔️ 対戦 vs ${battleFriendName(otherId)}（${b.range_label}）` };
+      if (typeof questionLimit !== "undefined") questionLimit = pool.length;
+      if (typeof startQuizWithPool !== "function") return;
+      startQuizWithPool(pool, {
+        forceNormalMode: true,
+        forceNormalStyle: true,
+        questionCount: pool.length,
+        battleRun: { id: b.id, questionIds: b.question_ids.slice(), subject: subj, label: b.range_label }
+      });
+    }
+
+    async function createFriendBattle() {
+      if (!supabaseClient || !cloudState.user) return;
+      if (typeof LeapFriendBattles === "undefined") return;
+      const oppEl = document.getElementById("battle-opponent");
+      const rangeEl = document.getElementById("battle-range");
+      const opponentId = oppEl ? oppEl.value : "";
+      const rangeVal = rangeEl ? rangeEl.value : "";
+      if (!opponentId) { showToast("対戦相手のフレンドを選んでください"); return; }
+      if (!rangeVal || rangeVal.indexOf(":") < 0) { showToast("出題範囲を選んでください"); return; }
+      const [subj, partId] = rangeVal.split(":");
+      const picked = battlePartPool(subj === "kobun" ? "kobun" : "leap", partId);
+      if (picked.pool.length < 10) { showToast("この範囲には10語未満のため対戦できません"); return; }
+      const ids = LeapFriendBattles.pickQuestionIds(picked.pool, LeapFriendBattles.QUESTION_COUNT);
+      if (ids.length < 10) { showToast("対戦の問題を用意できませんでした"); return; }
+      const rangeLabel = `${subj === "kobun" ? "古文" : "LEAP"} ${picked.part ? picked.part.name : ""}`.trim();
+      const payload = LeapFriendBattles.buildCreatePayload(cloudState.user.id, opponentId, subj, rangeLabel, ids);
+      try {
+        const res = await supabaseClient.from("friend_battles").insert(payload).select().single();
+        if (res && res.error) throw res.error;
+        const row = res && res.data;
+        if (row) cloudState.battles = [row, ...(cloudState.battles || [])];
+        showToast("⚔️ 対戦を作成しました。あなたから挑戦します");
+        renderSocial();
+        if (row) startFriendBattleQuiz(row);
+      } catch (e) {
+        showAlert({ title: "対戦を作成できませんでした", message: "SQL（supabase/migration_friend_battles.sql）が適用されているか確認してください。", icon: "⚔️" });
+      }
+    }
+
+    async function startFriendBattle(id) {
+      if (!supabaseClient || !cloudState.user || !id) return;
+      if (typeof LeapFriendBattles === "undefined") return;
+      const raw = (cloudState.battles || []).find(x => String(x.id) === String(id));
+      if (!raw) return;
+      const b = LeapFriendBattles.normalize(raw);
+      if (!LeapFriendBattles.canPlay(b, cloudState.user.id)) { showToast("この対戦には挑戦できません"); return; }
+      const o = LeapFriendBattles.outcomeFor(b, cloudState.user.id);
+      if (o.isOpponent && o.status === "pending") {
+        try {
+          const res = await supabaseClient.rpc("accept_friend_battle", { p_battle_id: b.id });
+          const updated = goalRowFromRpc(res && res.data, null);
+          if (updated) Object.assign(raw, updated);
+        } catch (e) {}
+      }
+      startFriendBattleQuiz(raw);
+    }
+
+    async function declineFriendBattle(id) {
+      if (!supabaseClient || !cloudState.user || !id) return;
+      const ok = await showConfirm({ title: "対戦を断りますか？", message: "この挑戦はお断りとして終了します。", okText: "断る", icon: "⚔️" });
+      if (!ok) return;
+      try {
+        const res = await supabaseClient.rpc("decline_friend_battle", { p_battle_id: id });
+        if (res && res.error) throw res.error;
+        const updated = goalRowFromRpc(res && res.data, null);
+        const raw = (cloudState.battles || []).find(x => String(x.id) === String(id));
+        if (raw && updated) Object.assign(raw, updated);
+        renderSocial();
+        showToast("対戦を断りました");
+      } catch (e) {
+        showToast("更新できませんでした");
+      }
+    }
+
+    async function rematchFriendBattle(id) {
+      if (!supabaseClient || !cloudState.user || !id) return;
+      if (typeof LeapFriendBattles === "undefined") return;
+      const raw = (cloudState.battles || []).find(x => String(x.id) === String(id));
+      if (!raw) return;
+      const b = LeapFriendBattles.normalize(raw);
+      const uid = cloudState.user.id;
+      const otherId = b.challenger_id === uid ? b.opponent_id : b.challenger_id;
+      const payload = LeapFriendBattles.buildCreatePayload(uid, otherId, b.subject, b.range_label, b.question_ids);
+      try {
+        const res = await supabaseClient.from("friend_battles").insert(payload).select().single();
+        if (res && res.error) throw res.error;
+        const row = res && res.data;
+        if (row) cloudState.battles = [row, ...(cloudState.battles || [])];
+        showToast("⚔️ リベンジ戦を作成しました");
+        renderSocial();
+        if (row) startFriendBattleQuiz(row);
+      } catch (e) {
+        showToast("リベンジ戦を作成できませんでした");
+      }
+    }
+
+    function readBattleRewarded() {
+      try {
+        const a = JSON.parse(localStorage.getItem(BATTLE_REWARDED_KEY) || "[]");
+        return Array.isArray(a) ? a.map(String) : [];
+      } catch (e) { return []; }
+    }
+    function writeBattleRewarded(ids) {
+      try { localStorage.setItem(BATTLE_REWARDED_KEY, JSON.stringify(Array.from(new Set(ids)).slice(-300))); } catch (e) {}
+    }
+
+    function grantBattleReward(coins, exp) {
+      if (typeof userData === "undefined" || !userData) return;
+      const c = cloudNum(coins);
+      const e = cloudNum(exp);
+      if (c > 0) userData.coins = cloudNum(userData.coins) + c;
+      if (e > 0) {
+        userData.exp = cloudNum(userData.exp) + e;
+        if (typeof getLevelState === "function") userData.level = getLevelState(userData.exp).level;
+        if (!userData.expLog || typeof userData.expLog !== "object") userData.expLog = {};
+        const today = (typeof getTodayString === "function") ? getTodayString() : new Date().toISOString().slice(0, 10);
+        userData.expLog[today] = cloudNum(userData.expLog[today]) + e;
+        const keys = Object.keys(userData.expLog).sort();
+        if (keys.length > 120) keys.slice(0, keys.length - 120).forEach(k => { delete userData.expLog[k]; });
+      }
+      if (typeof saveUserData === "function") saveUserData();
+      if (typeof checkAchievements === "function") { try { checkAchievements(); } catch (err) {} }
+      if (typeof cloudPushSoon === "function") cloudPushSoon("battle");
+    }
+
+    // 確定した対戦の報酬をサーバー RPC で受け取る。
+    // 受取済みフラグは friend_battles に行ロック付きで記録されるため、
+    // 同じアカウントの複数端末で同時に呼んでも1回しかもらえない。
+    async function claimBattleRewards(battles) {
+      if (!supabaseClient || !cloudState.user) return { coins: 0, exp: 0 };
+      if (typeof LeapFriendBattles === "undefined") return { coins: 0, exp: 0 };
+      const uid = cloudState.user.id;
+      const list = Array.isArray(battles) ? battles : [];
+      const processed = readBattleRewarded();
+      let earnedCoins = 0;
+      let earnedExp = 0;
+      for (const raw of list) {
+        const b = LeapFriendBattles.normalize(raw);
+        if (!b.id) continue;
+        if (processed.includes(b.id)) continue;
+        const r = LeapFriendBattles.rewardFor(b, uid);
+        if (!r.eligible && r.reason !== "claimed") continue;
+        if (r.reason === "claimed") { processed.push(b.id); continue; }
+        try {
+          const res = await supabaseClient.rpc("claim_friend_battle_reward", { p_battle_id: b.id });
+          if (res && res.error) continue;
+          const data = res && res.data;
+          if (data && data.claimed === true) {
+            earnedCoins += cloudNum(data.coins);
+            earnedExp += cloudNum(data.exp);
+            processed.push(b.id);
+            if (uid === b.challenger_id) raw.rewarded_challenger = true;
+            else raw.rewarded_opponent = true;
+          } else if (data && data.claimed === false) {
+            // サーバーが「もう受取済み／対象外」と判断したら再試行しない
+            processed.push(b.id);
+            if (uid === b.challenger_id) raw.rewarded_challenger = true;
+            else raw.rewarded_opponent = true;
+          }
+        } catch (e) {}
+      }
+      writeBattleRewarded(processed);
+      if (earnedCoins > 0 || earnedExp > 0) {
+        grantBattleReward(earnedCoins, earnedExp);
+        const parts = [];
+        if (earnedCoins > 0) parts.push(`🪙 +${earnedCoins} Coin`);
+        if (earnedExp > 0) parts.push(`✨ +${earnedExp} EXP`);
+        showToast(`⚔️ 対戦報酬を受け取りました！ ${parts.join(" / ")}`);
+      }
+      return { coins: earnedCoins, exp: earnedExp };
+    }
+
+    // クイズ終了時に quiz-engine.js から呼ばれる。自分の結果を1回だけ送信する
+    async function onFriendBattleFinished(info) {
+      if (!info || !info.id || !supabaseClient || !cloudState.user) return;
+      if (typeof LeapFriendBattles === "undefined") return;
+      const uid = cloudState.user.id;
+      const banner = document.getElementById("result-battle-banner");
+      const textEl = document.getElementById("result-battle-text");
+      const setBanner = (text, ok) => {
+        if (!banner) return;
+        banner.classList.remove("hidden");
+        banner.className = `rounded-xl p-3 text-left space-y-1 mt-2 border ${ok ? "bg-rose-50 border-rose-200" : "bg-slate-50 border-slate-200"}`;
+        if (textEl) textEl.textContent = text;
+      };
+      try {
+        const res = await supabaseClient.rpc("submit_friend_battle_result", {
+          p_battle_id: info.id,
+          p_score: Math.max(0, Math.min(10, Number(info.score) || 0)),
+          p_elapsed: Math.max(0, Math.min(7200, Number(info.elapsedSec) || 0))
+        });
+        if (res && res.error) throw res.error;
+        const updated = goalRowFromRpc(res && res.data, null);
+        const idx = (cloudState.battles || []).findIndex(x => String(x.id) === String(info.id));
+        if (updated) {
+          if (idx >= 0) cloudState.battles[idx] = updated;
+          else cloudState.battles = [updated, ...(cloudState.battles || [])];
+        }
+        const target = updated || (idx >= 0 ? cloudState.battles[idx] : null);
+        const o = target ? LeapFriendBattles.outcomeFor(target, uid) : null;
+        if (o && o.status === "completed") {
+          const reward = target ? await claimBattleRewards([target]).catch(() => ({ coins: 0, exp: 0 })) : { coins: 0, exp: 0 };
+          const rewardText = (reward.coins || reward.exp) ? ` ・ 報酬 🪙+${reward.coins} Coin ✨+${reward.exp} EXP` : "";
+          if (o.result === "win") { setBanner(`🏆 対戦に勝利しました！（あなた ${o.myScore} - ${o.oppScore} 相手）${rewardText}`, true); showToast("🏆 対戦に勝利！"); }
+          else if (o.result === "lose") { setBanner(`😢 対戦は敗北しました（あなた ${o.myScore} - ${o.oppScore} 相手）`, true); showToast("😢 対戦は敗北…"); }
+          else { setBanner(`🤝 対戦は引き分けでした（${o.myScore} - ${o.oppScore}）${rewardText}`, true); showToast("🤝 対戦は引き分け"); }
+        } else if (o && o.playedOpp) {
+          setBanner("⚔️ 対戦結果を送信しました。結果はフレンド画面の「⚔️ 対戦」タブで確認できます。", true);
+        } else {
+          setBanner("⚔️ 対戦結果を送信しました。相手の挑戦を待ちましょう。", true);
+        }
+        renderSocial();
+      } catch (e) {
+        setBanner("⚔️ 対戦結果を送信できませんでした。フレンド画面の「⚔️ 対戦」タブからもう一度お試しください。", false);
+      }
+    }
+
+    // 週間対戦リーグ（B3）: 今週の確定対戦を勝点（勝3/分1/負0）で集計
+    function renderFriendsBattleLeague() {
+      const box = document.getElementById("social-battle-league");
+      if (!box) return;
+      if (typeof LeapFriendBattles === "undefined" || !cloudState.user) { box.innerHTML = ""; return; }
+      const uid = cloudState.user.id;
+      const players = [{ id: uid, name: "あなた", isSelf: true }]
+        .concat((cloudState.friends || []).filter(f => f.userId !== uid).map(f => ({ id: f.userId, name: friendTitle(f.profile), isSelf: false })));
+      const league = LeapFriendBattles.weeklyLeague(cloudState.battles || [], players, Date.now());
+      const medal = (rank) => rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `${rank}位`;
+      const rows = league.rows.map((r) => `<div class="flex items-center gap-2 rounded-lg px-2 py-1.5 ${r.isSelf ? "bg-sky-50 border border-sky-200" : "bg-slate-50"}">
+        <span class="w-8 shrink-0 text-[11px] font-extrabold text-slate-500 tabular-nums">${medal(r.rank)}</span>
+        <span class="min-w-0 flex-1 text-[11px] font-bold ${r.isSelf ? "text-sky-800" : "text-slate-700"} truncate">${escapeHtml(r.name)}${r.isSelf ? "（あなた）" : ""}</span>
+        <span class="text-[10px] text-slate-400 shrink-0 tabular-nums">${r.wins}勝${r.draws}分${r.losses}敗</span>
+        <span class="w-12 text-right text-xs font-extrabold ${r.points > 0 ? "text-emerald-700" : "text-slate-400"} tabular-nums shrink-0">${r.points}<span class="text-[9px] font-bold text-slate-400 ml-0.5">pt</span></span>
+      </div>`).join("");
+      box.innerHTML = `<div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs font-bold text-slate-700">🏆 週間対戦リーグ</p>
+          <span class="text-[10px] font-bold text-slate-400 shrink-0">${escapeHtml(league.from)} 〜 ${escapeHtml(league.to)}</span>
+        </div>
+        <p class="text-[10px] text-slate-400 leading-relaxed">今週確定したフレンドとの対戦の勝点です（勝ち=3 / 引き分け=1 / 負け=0）。毎週月曜にリセットされます。</p>
+        <div class="space-y-1">${rows}</div>
+        ${league.battles === 0 ? `<p class="text-[10px] text-slate-400">今週の確定対戦はまだありません。</p>` : ""}
+      </div>`;
+    }
+
+    function renderFriendsBattles() {
+      renderFriendsBattleLeague();
+      const wrap = document.getElementById("social-battle-list");
+      if (!wrap) return;
+      if (typeof LeapFriendBattles === "undefined") { wrap.innerHTML = ""; return; }
+      const oppEl = document.getElementById("battle-opponent");
+      const rangeEl = document.getElementById("battle-range");
+      const friends = cloudState.friends || [];
+      if (oppEl) {
+        const sig = friends.map(f => f.userId).join(",");
+        if (oppEl.dataset.sig !== sig) {
+          oppEl.dataset.sig = sig;
+          oppEl.innerHTML = friends.length
+            ? friends.map(f => `<option value="${escapeHtml(f.userId)}">${escapeHtml(friendTitle(f.profile))}</option>`).join("")
+            : `<option value="">フレンドがいません</option>`;
+          oppEl.disabled = friends.length === 0;
+        }
+      }
+      if (rangeEl && !rangeEl.options.length) {
+        rangeEl.innerHTML = battleRangeOptions().map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join("");
+      }
+      const uid = cloudState.user ? cloudState.user.id : "";
+      const battles = (Array.isArray(cloudState.battles) ? cloudState.battles : [])
+        .map(raw => LeapFriendBattles.normalize(raw))
+        .filter(b => b.id);
+      if (!battles.length) {
+        wrap.innerHTML = `<div class="bg-white border border-dashed border-slate-300 rounded-2xl p-5 text-center"><p class="text-2xl">⚔️</p><p class="text-xs font-bold text-slate-600 mt-1">まだ対戦がありません</p><p class="text-[11px] text-slate-400 mt-0.5">上のフォームからフレンドに挑戦状を送りましょう。</p></div>`;
+        return;
+      }
+      const fmtTime = (sec) => (sec === null || sec === undefined) ? "" : `（${sec}秒）`;
+      const cards = battles.map((b) => {
+        const o = LeapFriendBattles.outcomeFor(b, uid);
+        const totalQ = Math.max(1, b.question_ids.length || 10);
+        const fmtScore = (score) => (score === null || score === undefined) ? "未挑戦" : `${score}/${totalQ}`;
+        const otherId = o.isChallenger ? b.opponent_id : b.challenger_id;
+        const oppName = battleFriendName(otherId);
+        let badge = "";
+        let badgeCls = "text-slate-500 bg-slate-100";
+        if (o.status === "completed") {
+          if (o.result === "win") { badge = "🏆 勝利！"; badgeCls = "text-amber-800 bg-amber-100"; }
+          else if (o.result === "lose") { badge = "😢 敗北"; badgeCls = "text-rose-700 bg-rose-100"; }
+          else { badge = "🤝 引き分け"; badgeCls = "text-slate-600 bg-slate-100"; }
+        } else if (o.status === "expired") { badge = "⌛ 期限切れ"; }
+        else if (o.status === "declined") { badge = "お断り"; }
+        else if (LeapFriendBattles.canPlay(b, uid)) { badge = "あなたの番です"; badgeCls = "text-emerald-700 bg-emerald-100"; }
+        else if (!o.playedMine) { badge = "あなたの結果待ち"; badgeCls = "text-amber-700 bg-amber-50"; }
+        else { badge = "相手の挑戦待ち"; badgeCls = "text-sky-700 bg-sky-50"; }
+        const playBtn = LeapFriendBattles.canPlay(b, uid)
+          ? `<button type="button" onclick="startFriendBattle('${escapeHtml(b.id)}')" class="flex-1 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg transition cursor-pointer">⚔️ 挑戦する</button>`
+          : "";
+        const declineBtn = LeapFriendBattles.canDecline(b, uid)
+          ? `<button type="button" onclick="declineFriendBattle('${escapeHtml(b.id)}')" class="px-3 py-2 bg-white border border-slate-200 text-slate-500 hover:text-rose-600 text-[11px] font-bold rounded-lg transition cursor-pointer">断る</button>`
+          : "";
+        const rematchBtn = (o.status === "completed" || o.status === "expired" || o.status === "declined")
+          ? `<button type="button" onclick="rematchFriendBattle('${escapeHtml(b.id)}')" class="flex-1 py-2 bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold rounded-lg transition cursor-pointer">⚔️ リベンジ</button>`
+          : "";
+        const actions = (playBtn || declineBtn || rematchBtn)
+          ? `<div class="flex gap-1.5 pt-1">${playBtn}${declineBtn}${rematchBtn}</div>` : "";
+        return `<div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-xs font-extrabold text-slate-800 truncate">⚔️ ${escapeHtml(oppName)} ・ ${escapeHtml(b.range_label)}</p>
+            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${badgeCls}">${badge}</span>
+          </div>
+          <div class="flex items-center justify-between text-[11px] text-slate-500">
+            <span>あなた <strong class="text-slate-800">${fmtScore(o.myScore)}</strong>${fmtTime(o.myElapsed)}</span>
+            <span>${escapeHtml(oppName)} <strong class="text-slate-800">${fmtScore(o.oppScore)}</strong>${fmtTime(o.oppElapsed)}</span>
+          </div>
+          ${actions}
+        </div>`;
+      }).join("");
+      wrap.innerHTML = cards;
+    }
+
+    function renderFriendsGoals() {
+      const wrap = document.getElementById("friends-goal-list");
+      if (!wrap) return;
+      const partnerEl = document.getElementById("friends-goal-partner");
+      const typeEl = document.getElementById("friends-goal-type");
+      const valEl = document.getElementById("friends-goal-value");
+      const friends = cloudState.friends || [];
+      if (partnerEl) {
+        const sig = friends.map(f => f.userId).join(",");
+        if (partnerEl.dataset.sig !== sig) {
+          partnerEl.dataset.sig = sig;
+          partnerEl.innerHTML = friends.length
+            ? friends.map(f => `<option value="${escapeHtml(f.userId)}">${escapeHtml(friendTitle(f.profile))}</option>`).join("")
+            : `<option value="">フレンドがいません</option>`;
+          partnerEl.disabled = friends.length === 0;
+        }
+      }
+      if (typeEl && !typeEl.dataset.ready) {
+        typeEl.dataset.ready = "1";
+        typeEl.innerHTML = LeapFriendGoals.TARGET_TYPES.map(t => `<option value="${t}">${escapeHtml(LeapFriendGoals.TARGET_LABELS[t])}</option>`).join("");
+        updateGoalPresetOptions();
+      }
+      if (valEl && !valEl.options.length) updateGoalPresetOptions();
+      const uid = cloudState.user ? cloudState.user.id : "";
+      const goals = Array.isArray(cloudState.goals) ? cloudState.goals : [];
+      const active = [];
+      const history = [];
+      goals.forEach((raw) => {
+        const g = LeapFriendGoals.normalize(raw);
+        const st = LeapFriendGoals.statusOf(g);
+        if (st === "active") active.push(g);
+        else if (st === "completed" || st === "expired") history.push(g);
+      });
+      const partnerName = (id) => {
+        const f = friends.find(x => x.userId === id);
+        return f ? friendTitle(f.profile) : (id === uid ? "あなた" : "フレンド");
+      };
+      const goalHtml = (g, isHistory) => {
+        const sum = LeapFriendGoals.summarize(g);
+        const isCreator = g.creator_id === uid;
+        const otherId = isCreator ? g.partner_id : g.creator_id;
+        const title = g.target_type === "streak" ? `${sum.label} ${sum.target}${sum.unit}` : `2人で ${sum.label} ${sum.target}${sum.unit}`;
+        const barCls = sum.completed ? "bg-amber-400" : "bg-emerald-500";
+        return `<div class="rounded-xl border ${sum.completed ? "border-amber-300 bg-amber-50/60" : "border-slate-200 bg-slate-50/60"} p-2.5 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-[11px] font-extrabold text-slate-800">🎯 ${escapeHtml(title)}</p>
+            <span class="text-[10px] font-bold ${sum.completed ? "text-amber-700" : sum.status === "expired" ? "text-slate-400" : "text-emerald-700"} shrink-0">${sum.completed ? "達成！" : sum.status === "expired" ? "期限切れ" : `あと ${sum.remaining}${sum.unit}`}</span>
+          </div>
+          <div class="h-2 bg-slate-200 rounded-full overflow-hidden"><div class="h-full ${barCls} rounded-full" style="width:${sum.pct}%"></div></div>
+          <div class="flex items-center justify-between text-[10px] text-slate-500">
+            <span>${escapeHtml(partnerName(uid))} ${isCreator ? g.progress_creator : g.progress_partner} / ${escapeHtml(partnerName(otherId))} ${isCreator ? g.progress_partner : g.progress_creator}</span>
+            <span class="tabular-nums font-bold">${sum.total}/${sum.target}${sum.unit}（${sum.pct}%）</span>
+          </div>
+          ${!isHistory && isCreator ? `<button type="button" onclick="cancelFriendGoal('${escapeHtml(g.id)}')" class="text-[10px] font-bold text-slate-400 hover:text-rose-600 transition cursor-pointer">やめる</button>` : ""}
+        </div>`;
+      };
+      const activeHtml = active.length
+        ? active.map(g => goalHtml(g, false)).join("")
+        : `<p class="text-[11px] text-slate-400">いま参加中の共同目標はありません。上のフォームからフレンドと目標を立てましょう。</p>`;
+      const historyHtml = history.length
+        ? `<details class="pt-1"><summary class="text-[10px] font-bold text-slate-400 cursor-pointer">終わった目標（${history.length}件）</summary><div class="space-y-1.5 mt-1.5">${history.slice(0, 10).map(g => goalHtml(g, true)).join("")}</div></details>`
+        : "";
+      wrap.innerHTML = activeHtml + historyHtml;
     }
     function formatRelativeSync(iso) {
       if (!iso) return "";
@@ -1099,6 +1778,119 @@
         accuracy: Math.round(acc.accuracy / n),
         streak: (acc.streak / n).toFixed(1),
       };
+    }
+
+    // ===== シーズン制・階級（R4）=====
+    function renderSeasonCard() {
+      const box = document.getElementById("ranking-season-card");
+      if (!box) return;
+      if (!cloudState.user) { box.innerHTML = ""; return; }
+      if (cloudState.seasonLoading && !cloudState.seasonStatus) {
+        box.innerHTML = `<p class="text-center text-[11px] text-slate-400 py-2">シーズン情報を読み込み中…</p>`;
+        return;
+      }
+      if (cloudState.seasonError) {
+        box.innerHTML = `<div class="bg-amber-50 border border-amber-200 rounded-2xl px-3 py-2.5"><p class="text-[11px] font-bold text-amber-800 leading-relaxed">${escapeHtml(cloudState.seasonError)}</p></div>`;
+        return;
+      }
+      const st = cloudState.seasonStatus;
+      if (!st || st.ready === false || !st.current) { box.innerHTML = ""; return; }
+      const cur = st.current;
+      const tier = (typeof LeapLeaderboard !== "undefined" && LeapLeaderboard.tierByKey)
+        ? LeapLeaderboard.tierByKey(cur.tier) : { name: cur.tier || "ブロンズ", icon: "🥉", badgeClass: "bg-slate-100 text-slate-600 border-slate-200" };
+      const endMs = Date.parse(cur.end_at);
+      const daysLeft = isFinite(endMs) ? Math.max(0, Math.ceil((endMs - Date.now()) / 86400000)) : null;
+      const weekRankText = cur.weekly_rank ? `${cur.weekly_rank}位 / ${cloudNum(cur.weekly_participants)}人` : "集計なし";
+      const pctText = (cur.percentile !== null && cur.percentile !== undefined) ? `上位 ${cur.percentile}%` : "";
+      const seasonRankText = cur.season_rank ? `${cur.season_rank}位 / ${cloudNum(cur.season_participants)}人` : "集計なし";
+      const ended = st.ended;
+      let endedHtml = "";
+      if (ended) {
+        const endTier = (typeof LeapLeaderboard !== "undefined" && LeapLeaderboard.tierByKey)
+          ? LeapLeaderboard.tierByKey(ended.tier) : { name: ended.tier || "ブロンズ", icon: "🥉" };
+        if (ended.claimed) {
+          endedHtml = `<p class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">🏅 ${escapeHtml(ended.name)} のシーズン称号を受け取り済みです（${endTier.icon} ${escapeHtml(endTier.name)}）</p>`;
+        } else if (ended.eligible) {
+          endedHtml = `<div class="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 space-y-2">
+            <p class="text-[11px] font-bold text-amber-900">🎁 ${escapeHtml(ended.name)} のシーズン称号が受け取れます（${endTier.icon} ${escapeHtml(endTier.name)}・${cloudNum(ended.season_rank)}位 / ${cloudNum(ended.season_participants)}人）</p>
+            <button type="button" onclick="claimRankSeasonAward()" class="w-full py-2 bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-extrabold rounded-xl transition cursor-pointer">🏅 シーズン限定称号を受け取る</button>
+          </div>`;
+        }
+      }
+      box.innerHTML = `<div class="bg-white border border-slate-200 rounded-2xl p-3 shadow-sm space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs font-bold text-slate-700">🏆 ${escapeHtml(cur.name)} シーズン</p>
+          <span class="text-[10px] font-bold text-slate-400 shrink-0">${daysLeft !== null ? `残り ${daysLeft} 日` : ""}</span>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <span class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border text-sm font-extrabold shrink-0 ${tier.badgeClass || "bg-slate-100 text-slate-600 border-slate-200"}">${tier.icon} ${escapeHtml(tier.name)}</span>
+          <div class="min-w-0 flex-1 text-[10px] text-slate-500 leading-relaxed">
+            <p>今週: <span class="font-bold text-slate-700">${escapeHtml(weekRankText)}</span>${pctText ? `（${escapeHtml(pctText)}）` : ""}</p>
+            <p>シーズンEXP: <span class="font-bold text-slate-700 tabular-nums">${cloudNum(cur.season_exp)} EXP</span> ・ ${escapeHtml(seasonRankText)}</p>
+          </div>
+        </div>
+        <p class="text-[10px] text-slate-400 leading-relaxed">階級は今週のEXP順位（全国）で決まります: 👑マスター上位1% ・ 💎プラチナ上位5% ・ 🥇ゴールド上位15% ・ 🥈シルバー上位35% ・ 🥉ブロンズ。シーズン終了時、ゴールド以上の最終シーズン上位者に限定称号を配布します。</p>
+        ${endedHtml}
+      </div>`;
+    }
+
+    async function loadSeasonStatus(force) {
+      if (!supabaseClient || !cloudState.user) {
+        cloudState.seasonStatus = null;
+        cloudState.seasonError = "";
+        renderSeasonCard();
+        return;
+      }
+      if (!force && cloudState.seasonStatus && (Date.now() - cloudState.seasonFetchedAt) < 60000) {
+        renderSeasonCard();
+        return;
+      }
+      cloudState.seasonLoading = true;
+      cloudState.seasonError = "";
+      renderSeasonCard();
+      try {
+        const { data, error } = await supabaseClient.rpc("get_rank_season_status");
+        if (error) throw error;
+        cloudState.seasonStatus = (data && typeof data === "object") ? data : null;
+        cloudState.seasonFetchedAt = Date.now();
+      } catch (err) {
+        const msg = String((err && (err.message || err.details)) || "");
+        console.warn("[cloud] season", err);
+        cloudState.seasonStatus = null;
+        cloudState.seasonError = /PGRST202|Could not find the function|does not exist/i.test(msg)
+          ? "シーズン制のSQLが未適用です。管理者は supabase/migration_rank_seasons.sql を実行してください。"
+          : "シーズン情報を取得できませんでした。";
+      } finally {
+        cloudState.seasonLoading = false;
+        renderSeasonCard();
+      }
+    }
+
+    async function claimRankSeasonAward() {
+      if (!supabaseClient || !cloudState.user) return;
+      try {
+        const { data, error } = await supabaseClient.rpc("claim_rank_season_award");
+        if (error) throw error;
+        const res = (data && typeof data === "object") ? data : {};
+        if (!res.awarded || !res.prefix_id) {
+          showToast("受け取れるシーズン称号がありません");
+          loadSeasonStatus(true);
+          return;
+        }
+        const item = (typeof PREFIX_TITLES !== "undefined" ? PREFIX_TITLES : []).find(t => t.id === res.prefix_id);
+        const name = item ? item.name : "シーズン限定";
+        if (Array.isArray(userData.purchasedPrefixes) && !userData.purchasedPrefixes.includes(res.prefix_id)) {
+          userData.purchasedPrefixes.push(res.prefix_id);
+          if (typeof saveUserData === "function") saveUserData();
+          if (typeof cloudPushSoon === "function") cloudPushSoon("shop");
+        }
+        showToast(`🏅 シーズン限定称号「${name}」を獲得しました！`);
+        cloudState.seasonFetchedAt = 0;
+        await loadSeasonStatus(true);
+      } catch (err) {
+        console.warn("[cloud] season claim", err);
+        showToast("シーズン称号を受け取れませんでした");
+      }
     }
 
     // ===== フレンド内の期間ランキング（今週 / 今月）=====
@@ -1196,6 +1988,7 @@
       const wrap = document.getElementById("ranking-list");
       if (!wrap) return;
       renderRankingControls();
+      renderSeasonCard();
       const mvp = document.getElementById("ranking-mvp");
       if (mvp) {
         mvp.classList.add("hidden");
@@ -1312,6 +2105,7 @@
     function renderFriendRanking() {
       const wrap = document.getElementById("ranking-list");
       if (!wrap || typeof LeapWeeklyRanking === "undefined") return;
+      renderSeasonCard();
       const activeCls = "flex-1 py-2 text-[11px] font-bold rounded-lg bg-white shadow-sm text-slate-900 transition cursor-pointer";
       const idleCls = "flex-1 py-2 text-[11px] font-bold rounded-lg text-slate-500 hover:text-slate-800 transition cursor-pointer";
       const metric = cloudState.rankingMetric === "correct" ? "correct" : "exp";
@@ -1853,6 +2647,29 @@
       // ---- 比較セクション（R5/A1/A3）: 自分自身の表示では省略 ----
       if (!cloudState.viewingSelf) parts.push(renderFriendComparisonSection(friend, progress, data, p));
 
+      // ---- 対戦戦績・因縁（B4）: 自分自身の表示では省略 ----
+      if (!cloudState.viewingSelf && typeof LeapFriendBattles !== "undefined" && cloudState.user) {
+        const h2h = LeapFriendBattles.headToHead(cloudState.battles || [], cloudState.user.id, friend.userId);
+        if (h2h.total > 0) {
+          const drawText = h2h.draws > 0 ? `・${h2h.draws}分` : "";
+          const streakText = h2h.currentStreak > 0
+            ? (h2h.streakType === "win" ? `🔥 現在 ${h2h.currentStreak}連勝中` : `💧 現在 ${h2h.currentStreak}連敗中`)
+            : "";
+          const decidedText = h2h.wins + h2h.losses > 0 ? `（勝率 ${h2h.winRate}%）` : "";
+          parts.push(`<div class="bg-white border border-slate-200 rounded-xl p-3 space-y-1">
+            <p class="text-xs font-extrabold text-slate-700">⚔️ 対戦戦績</p>
+            <p class="text-sm font-extrabold text-slate-900">${h2h.wins}勝${h2h.losses}敗${drawText}<span class="text-xs font-bold text-slate-500 ml-1">${decidedText}</span></p>
+            ${streakText ? `<p class="text-[11px] font-bold text-amber-700">${streakText}</p>` : ""}
+            <p class="text-[10px] text-slate-400">通算 ${h2h.total} 戦（引き分けを除いて勝率を計算）</p>
+          </div>`);
+        } else {
+          parts.push(`<div class="bg-white border border-slate-200 rounded-xl p-3">
+            <p class="text-xs font-extrabold text-slate-700">⚔️ 対戦戦績</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">まだこのフレンドとの対戦はありません</p>
+          </div>`);
+        }
+      }
+
       if (!progress) {
         parts.push(`<div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] text-slate-500 leading-relaxed">このフレンドはまだクラウドに学習データを同期していません。同期されると詳細な進捗が表示されます。</div>`);
         body.innerHTML = parts.join("");
@@ -2015,6 +2832,8 @@
           cloudState.profile = null;
           cloudState.bootstrapFor = null;
           cloudState.friends = [];
+          cloudState.goals = [];
+          cloudState.battles = [];
           cloudState.incoming = [];
           cloudState.outgoing = [];
           renderCloudAccount();

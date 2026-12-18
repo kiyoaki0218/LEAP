@@ -97,7 +97,11 @@
       { id: "pre_earned_review", name: "錬磨の", price: 0, unlockAchievement: "review_20" },
       { id: "pre_earned_perfect", name: "天稟の", price: 0, unlockAchievement: "perfect_3" },
       { id: "pre_earned_avatar", name: "収集の", price: 0, unlockAchievement: "avatar_all" },
-      { id: "pre_earned_1000", name: "不滅の", price: 0, unlockAchievement: "correct_1000" }
+      { id: "pre_earned_1000", name: "不滅の", price: 0, unlockAchievement: "correct_1000" },
+      // シーズン上位報酬の限定称号（R4・購入不可）
+      { id: "pre_season_master", name: "頂点を極めし", price: 0, seasonOnly: true },
+      { id: "pre_season_platinum", name: "白金の", price: 0, seasonOnly: true },
+      { id: "pre_season_gold", name: "黄金の", price: 0, seasonOnly: true }
     ];
 
     const SUFFIX_TITLES = [
@@ -848,7 +852,7 @@
         });
         return;
       }
-      const openModal = ["achievements-modal", "guide-modal", "modal-weak-words", "word-detail-modal"]
+      const openModal = ["achievements-modal", "guide-modal", "modal-weak-words", "modal-summary-words", "word-detail-modal"]
         .map(id => document.getElementById(id))
         .find(el => el && !el.classList.contains("hidden"));
       if (openModal) {

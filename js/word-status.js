@@ -5,12 +5,22 @@
    ブラウザからも Node のテスト（tests/word-status.test.js）からも呼べる。
 
    語ごとの記録（userData.wordStats[id]）:
-     { correct, total, jaToEnStats?, byStyle? }
+     { correct, total, jaToEnStats?, byStyle?, mastered? }
        correct/total … 全スタイル合算（従来どおり・後方互換）
        jaToEnStats   … 和英4択の別枠（従来の記録）
-       byStyle       … { normal|context|listening|spelling|ja_to_en: { correct, total } }
+       byStyle       … { normal|context|listening|spelling|ja_to_en|chunk: { correct, total } }
+       mastered      … 旧データから「両方向マスター」を引き継いだ印
 
-   旧データ（byStyle が無い）は「和英だけ jaToEnStats で分離し、残りは通常4択」とみなす。
+   判定:
+     ・分野別（出題スタイルごと）: unlearned / weak / learning / settled
+       その分野だけの正解数・正答率で判定する（他分野の記録は混ぜない）。
+     ・マスター: 単語全体の状態。英→日（通常・文脈・リスニング・スペル）と
+       和英（日→英）の両方が「定着」条件を満たしたときだけ mastered。
+       分野別の絞り込みでも、マスター済みの単語は mastered として扱う。
+
+   旧データ（byStyle が無い）:
+     和英（jaToEnStats）はそのまま残し、それ以外の分野は未学習から開始する。
+     すでに両方向マスターだった単語は mastered を引き継ぐ。
    ============================================================ */
 (function (root) {
   const STYLES = ["normal", "context", "listening", "spelling", "ja_to_en", "chunk"];
@@ -30,6 +40,7 @@
     ja_to_en: "和英",
     chunk: "チャンク"
   };
+  const EN_TO_JA_STYLES = ["normal", "context", "listening", "spelling"];
 
   // 旧マスター相当（この条件を満たすと「定着」以上）
   const SETTLED_MIN_CORRECT = 3;
@@ -53,7 +64,29 @@
     return out;
   }
 
-  // 分野（出題スタイル）別の内訳。旧データもここで正規化する
+  function isSettledStat(v, correct, total) {
+    return correct >= SETTLED_MIN_CORRECT && pct(correct, total) >= SETTLED_MIN_PCT;
+  }
+
+  // 旧データ（byStyle なし）が両方向マスターだったか。
+  // 旧形式は「全合算 − 和英 = 英→日」とみなせる。
+  function legacyMastered(stat) {
+    if (!stat || typeof stat !== "object") return false;
+    if (stat.byStyle && typeof stat.byStyle === "object") return false;
+    if (stat.mastered === true) return true;
+    const totalAll = num(stat.total);
+    const correctAll = num(stat.correct);
+    if (!totalAll) return false;
+    const ja = (stat.jaToEnStats && typeof stat.jaToEnStats === "object") ? stat.jaToEnStats : null;
+    const jaTotal = ja ? Math.min(num(ja.total), totalAll) : 0;
+    const jaCorrect = ja ? Math.min(num(ja.correct), correctAll) : 0;
+    const enTotal = Math.max(0, totalAll - jaTotal);
+    const enCorrect = Math.max(0, correctAll - jaCorrect);
+    if (!jaTotal || !enTotal) return false;
+    return isSettledStat(null, enCorrect, enTotal) && isSettledStat(null, jaCorrect, jaTotal);
+  }
+
+  // 分野（出題スタイル）別の内訳。旧データは和英だけ残し、他は未学習（0）にする
   function byStyleOf(stat) {
     const out = emptyStyles();
     if (!stat || typeof stat !== "object") return out;
@@ -65,13 +98,8 @@
       // byStyle には和英の記録も含まれる（jaToEnStats との二重計上はしない）
       return out;
     }
-    const totalAll = num(stat.total);
-    const correctAll = num(stat.correct);
     const ja = (stat.jaToEnStats && typeof stat.jaToEnStats === "object") ? stat.jaToEnStats : null;
-    const jaTotal = ja ? Math.min(num(ja.total), totalAll) : 0;
-    const jaCorrect = ja ? Math.min(num(ja.correct), correctAll) : 0;
-    out.ja_to_en = { correct: jaCorrect, total: jaTotal };
-    out.normal = { correct: Math.max(0, correctAll - jaCorrect), total: Math.max(0, totalAll - jaTotal) };
+    if (ja) out.ja_to_en = { correct: num(ja.correct), total: num(ja.total) };
     return out;
   }
 
@@ -80,11 +108,19 @@
     const by = byStyleOf(stat);
     const enToJa = { correct: 0, total: 0 };
     // チャンクは英単語の綴りを問わない語法問題なので、英→日/日→英のどちらにも数えない
-    ["normal", "context", "listening", "spelling"].forEach((s) => {
+    EN_TO_JA_STYLES.forEach((s) => {
       enToJa.correct += by[s].correct;
       enToJa.total += by[s].total;
     });
     return { enToJa: enToJa, jaToEn: { correct: by.ja_to_en.correct, total: by.ja_to_en.total } };
+  }
+
+  function aggregateOf(stat) {
+    const by = byStyleOf(stat);
+    let total = 0;
+    let correct = 0;
+    STYLES.forEach((s) => { total += by[s].total; correct += by[s].correct; });
+    return { correct: correct, total: total };
   }
 
   // 分野別サマリ（辞典一覧の代表値・単語詳細の内訳）
@@ -117,34 +153,49 @@
     };
   }
 
-  // 5段階: unlearned / weak / learning / settled / mastered
+  // 単語全体の状態（5段階）。マスターはここだけで判定する
   function statusOf(stat, opts) {
     const o = opts || {};
     const strict = (o.strictMaster != null) ? !!o.strictMaster : STRICT_MASTER;
-    const total = num(stat && stat.total);
-    if (!total) return "unlearned";
-    const correct = num(stat.correct);
-    const p = pct(correct, total);
+    if (!stat || typeof stat !== "object") return "unlearned";
+    if (stat.mastered === true || legacyMastered(stat)) return "mastered";
+    const agg = aggregateOf(stat);
+    if (!agg.total) return "unlearned";
+    const p = pct(agg.correct, agg.total);
     if (p < 50) return "weak";
-    if (!(correct >= SETTLED_MIN_CORRECT && p >= SETTLED_MIN_PCT)) {
-      return correct >= 1 ? "learning" : "weak";
+    if (!isSettledStat(null, agg.correct, agg.total)) {
+      return agg.correct >= 1 ? "learning" : "weak";
     }
     if (!strict) return "mastered";
     const dirs = directionStats(stat);
     const en = dirs.enToJa;
     const ja = dirs.jaToEn;
-    const both = en.correct >= SETTLED_MIN_CORRECT && pct(en.correct, en.total) >= SETTLED_MIN_PCT
-      && ja.correct >= SETTLED_MIN_CORRECT && pct(ja.correct, ja.total) >= SETTLED_MIN_PCT;
+    const both = isSettledStat(null, en.correct, en.total) && isSettledStat(null, ja.correct, ja.total);
     return both ? "mastered" : "settled";
   }
 
+  // 分野（出題スタイル）別の状態。マスター済みの単語は分野によらず mastered
+  function statusOfStyle(stat, style) {
+    if (!stat || typeof stat !== "object") return "unlearned";
+    if (!STYLES.includes(style)) return statusOf(stat);
+    if (stat.mastered === true || legacyMastered(stat)) return "mastered";
+    if (statusOf(stat) === "mastered") return "mastered";
+    const v = byStyleOf(stat)[style];
+    if (!v || !v.total) return "unlearned";
+    const p = pct(v.correct, v.total);
+    if (p < 50) return "weak";
+    if (isSettledStat(null, v.correct, v.total)) return "settled";
+    return v.correct >= 1 ? "learning" : "weak";
+  }
+
   // 旧マスター（＝定着）の基準を満たすか。
-  // ロードマップの「残り語数」や Part 別の進捗はこの基準で数える（従来と同じ数え方）。
+  // ロードマップの「残り語数」や Part 別の進捗はこの基準で数える。
   function isSettled(stat) {
-    const total = num(stat && stat.total);
-    if (!total) return false;
-    return num(stat.correct) >= SETTLED_MIN_CORRECT
-      && pct(num(stat.correct), total) >= SETTLED_MIN_PCT;
+    if (!stat || typeof stat !== "object") return false;
+    if (legacyMastered(stat)) return true;
+    const st = statusOf(stat);
+    if (st === "mastered" || st === "settled") return true;
+    return false;
   }
 
   // 語ごとの状態の件数（実績の「両方向マスター」などが使う）
@@ -162,12 +213,12 @@
   function nextStep(stat, opts) {
     const o = opts || {};
     const strict = (o.strictMaster != null) ? !!o.strictMaster : STRICT_MASTER;
-    const total = num(stat && stat.total);
-    if (!total) return "はじめて解く";
-    const correct = num(stat.correct);
-    const p = pct(correct, total);
-    if (correct < SETTLED_MIN_CORRECT) return "あと" + (SETTLED_MIN_CORRECT - correct) + "回正解";
-    if (p < SETTLED_MIN_PCT) return "正答率 " + p + "%（90%以上で定着）";
+    if (!stat || typeof stat !== "object") return "はじめて解く";
+    if (legacyMastered(stat)) return "マスター済み";
+    const agg = aggregateOf(stat);
+    if (!agg.total) return "はじめて解く";
+    if (agg.correct < SETTLED_MIN_CORRECT) return "あと" + (SETTLED_MIN_CORRECT - agg.correct) + "回正解";
+    if (pct(agg.correct, agg.total) < SETTLED_MIN_PCT) return "正答率 " + pct(agg.correct, agg.total) + "%（90%以上で定着）";
     if (!strict) return "マスター済み";
     const dirs = directionStats(stat);
     const en = dirs.enToJa;
@@ -180,13 +231,15 @@
     return "マスター済み";
   }
 
-  // 解答を1件記録する（byStyle の加算と、旧データの引き継ぎ）。
-  // byStyle が無い語はいまの合算値から内訳を作ってから加算する
-  // （過去の内訳は復元できないため、和英は jaToEnStats、残りは通常4択として寄せる）。
+  // 解答を1件記録する（byStyle の加算と、旧データの移行）。
+  // 旧データは和英だけ引き継ぎ、他分野は0から始める。旧マスターは mastered を保存する。
   // total / correct（全スタイル合算）の加算は呼び出し側の既存処理に任せる。
   function recordAnswer(stat, style, isCorrect) {
     const s = (stat && typeof stat === "object") ? stat : {};
-    if (!s.byStyle || typeof s.byStyle !== "object") s.byStyle = byStyleOf(s);
+    if (!s.byStyle || typeof s.byStyle !== "object") {
+      if (legacyMastered(s)) s.mastered = true;
+      s.byStyle = byStyleOf(s);
+    }
     const key = STYLES.indexOf(style) >= 0 ? style : "normal";
     const cur = (s.byStyle[key] && typeof s.byStyle[key] === "object")
       ? s.byStyle[key]
@@ -212,14 +265,17 @@
     STYLES: STYLES,
     STYLE_LABELS: STYLE_LABELS,
     STYLE_SHORT: STYLE_SHORT,
+    EN_TO_JA_STYLES: EN_TO_JA_STYLES,
     SETTLED_MIN_CORRECT: SETTLED_MIN_CORRECT,
     SETTLED_MIN_PCT: SETTLED_MIN_PCT,
     STRICT_MASTER: STRICT_MASTER,
     pct: pct,
+    legacyMastered: legacyMastered,
     byStyleOf: byStyleOf,
     directionStats: directionStats,
     summaryOf: summaryOf,
     statusOf: statusOf,
+    statusOfStyle: statusOfStyle,
     isSettled: isSettled,
     countStatuses: countStatuses,
     nextStep: nextStep,

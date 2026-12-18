@@ -199,7 +199,7 @@
       { id: "titles_50", name: "二つ名コンプ手前", icon: "🎗️", category: "shop", desc: "前称号・後称号を計50個取得する", price: 1500,
         condition: (u) => (u.purchasedPrefixes || []).length + (u.purchasedSuffixes || []).length >= 50 },
       { id: "all_prefix", name: "前称号制覇", icon: "📕", category: "shop", desc: "前称号をすべて所持する", price: 2000,
-        condition: (u) => (u.purchasedPrefixes || []).length >= PREFIX_TITLES.length },
+        condition: (u) => (u.purchasedPrefixes || []).length >= PREFIX_TITLES.filter(t => !t.seasonOnly).length },
       { id: "all_suffix", name: "後称号制覇", icon: "📗", category: "shop", desc: "後称号をすべて所持する", price: 2000,
         condition: (u) => (u.purchasedSuffixes || []).length >= SUFFIX_TITLES.length },
 
@@ -760,12 +760,18 @@
       mastered: "マスター"
     };
 
-    // 判定は LeapWordStatus.statusOf に一元化（マスター＝両方向、定着＝片方向で3回以上・90%以上）
-    function getWordStatus(id) {
+    // 判定は LeapWordStatus に一元化。style を渡すとその出題スタイルの記録だけで判定し、
+    // マスター済みの単語は単語全体の状態（mastered）を返す。
+    function getWordStatus(id, style) {
       const s = (userData.wordStats || {})[id];
-      if (!s || !s.total) return "unlearned";
+      if (!s) return "unlearned";
+      if (!s.total && !s.byStyle) return "unlearned";
+      if (typeof LeapWordStatus !== "undefined") {
+        if (style && LeapWordStatus.statusOfStyle) return LeapWordStatus.statusOfStyle(s, style);
+        if (LeapWordStatus.statusOf) return LeapWordStatus.statusOf(s);
+      }
+      if (!s.total) return "unlearned";
       const pct = Math.round((s.correct / s.total) * 100);
-      if (typeof LeapWordStatus !== "undefined" && LeapWordStatus.statusOf) return LeapWordStatus.statusOf(s);
       if (s.correct >= 3 && pct >= 90) return "mastered";
       if (pct < 50) return "weak";
       if (s.correct >= 1) return "learning";
@@ -802,15 +808,15 @@
       return toHiragana(base);
     }
 
-    function wordMatchesStatus(id, status) {
+    function wordMatchesStatus(id, status, style) {
       if (!status || status === "all") return true;
-      return getWordStatus(id) === status;
+      return getWordStatus(id, style) === status;
     }
 
     // 複数選択（いずれかに一致＝OR。範囲やPartとはANDで組み合わせる）
-    function wordMatchesStatuses(id, statuses) {
+    function wordMatchesStatuses(id, statuses, style) {
       if (!Array.isArray(statuses) || statuses.length === 0) return true;
-      return statuses.includes(getWordStatus(id));
+      return statuses.includes(getWordStatus(id, style));
     }
 
     let dictionaryFilter = { parts: [], start: "", end: "", statuses: [], letter: "" };
@@ -875,25 +881,31 @@
         const wordEl = document.createElement("div");
         wordEl.className = "font-bold text-slate-900 text-sm break-words flex items-center justify-between gap-2";
         
-        // 単語学習ステータスバッジ: 既プレイ分野の単純平均＋最弱分野（要望⑧）
+        // 単語学習ステータスバッジ: 選択中の出題スタイル別の状態（マスターは単語全体）
         const st = (userData.wordStats || {})[w.id];
-        let statusBadge = '<span class="text-[10px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded shrink-0">未出題</span>';
-        if (st && st.total > 0) {
-          const status = getWordStatus(w.id);
+        const listStyle = effectiveQuizStyle();
+        let statusBadge = '<span class="text-[10px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.2 rounded shrink-0">未学習</span>';
+        if (st) {
+          const status = getWordStatus(w.id, listStyle);
           const sum = (typeof LeapWordStatus !== "undefined" && LeapWordStatus.summaryOf)
             ? LeapWordStatus.summaryOf(st)
             : null;
-          const avg = (sum && sum.avg != null) ? sum.avg : Math.round((st.correct / st.total) * 100);
-          const cls = status === "mastered"
-            ? "text-amber-800 bg-amber-100"
-            : status === "weak" ? "text-rose-800 bg-rose-100" : "text-emerald-800 bg-emerald-100";
-          const icon = status === "mastered" ? "👑" : "";
-          const label = WORD_STATUS_LABEL[status] || "学習中";
-          // 全分野が100%のときに「最弱 通常 100%」と出すのは意味がないので省く
-          const weakest = (sum && sum.weakest && sum.played.length > 1 && sum.weakest.pct < 100)
-            ? `<span class="block text-[9px] font-bold text-slate-400">最弱 ${escapeHtml(sum.weakest.short)} ${sum.weakest.pct}%</span>`
-            : "";
-          statusBadge = `<span class="text-[10px] font-bold ${cls} px-1.5 py-0.2 rounded shrink-0 text-right leading-tight">${icon}${label} ${avg}%${weakest}</span>`;
+          const styleStat = (sum && sum.byStyle && sum.byStyle[listStyle]) || { correct: 0, total: 0 };
+          const playedStyle = status === "mastered" || styleStat.total > 0;
+          if (playedStyle) {
+            const avg = status === "mastered" && sum && sum.avg != null
+              ? sum.avg
+              : Math.round((styleStat.correct / styleStat.total) * 100);
+            const cls = status === "mastered"
+              ? "text-amber-800 bg-amber-100"
+              : status === "weak" ? "text-rose-800 bg-rose-100" : "text-emerald-800 bg-emerald-100";
+            const icon = status === "mastered" ? "👑" : "";
+            const label = WORD_STATUS_LABEL[status] || "学習中";
+            const weakest = (sum && sum.weakest && sum.played.length > 1 && sum.weakest.pct < 100)
+              ? `<span class="block text-[9px] font-bold text-slate-400">最弱 ${escapeHtml(sum.weakest.short)} ${sum.weakest.pct}%</span>`
+              : "";
+            statusBadge = `<span class="text-[10px] font-bold ${cls} px-1.5 py-0.2 rounded shrink-0 text-right leading-tight">${icon}${label} ${avg}%${weakest}</span>`;
+          }
         }
         wordEl.innerHTML = `<span class="flex items-center gap-1.5 flex-wrap min-w-0"><span>${escapeHtml(w.word)}</span>${posBadgesHtml(w)}</span>${statusBadge}`;
 
@@ -925,7 +937,7 @@
           id: w.id,
           num: numVal,
           part: String(w.part || 1),
-          status: getWordStatus(w.id),
+          status: getWordStatus(w.id, listStyle),
           searchKana: normalizeSearchText([w.reading || "", w.yomi || "", kanaFromKanji(w.word)].filter(Boolean).join(" ")),
           letter: w.subject === "kobun"
             ? kanaRow(normalizeSearchText(w.reading || w.word || "").charAt(0))
@@ -1115,6 +1127,9 @@
         const statusLabel = {
           unlearned: "未学習", weak: "苦手", learning: "学習中", settled: "定着", mastered: "マスター"
         }[LeapWordStatus.statusOf(wordStat)] || "学習中";
+        const styleLabel = (style) => ({
+          unlearned: "未学習", weak: "苦手", learning: "学習中", settled: "定着", mastered: "マスター"
+        }[LeapWordStatus.statusOfStyle(wordStat, style)] || "未学習");
         const summaryText = (sum.avg == null)
           ? "未プレイ"
           : `総合 ${sum.avg}% ・ ${sum.played.length}分野プレイ`;
@@ -1129,6 +1144,7 @@
           const isWeak = played && sum.weakest && sum.weakest.style === style;
           return `<tr class="${played ? "" : "text-slate-400"}">`
             + `<td class="py-1 pr-2">${escapeHtml(LeapWordStatus.STYLE_LABELS[style])}</td>`
+            + `<td class="py-1 px-1 text-right text-[10px] font-bold text-slate-500">${escapeHtml(styleLabel(style))}</td>`
             + `<td class="py-1 px-2 text-right font-bold ${isWeak ? "text-rose-600" : ""}">${rate}</td>`
             + `<td class="py-1 pl-2 text-right tabular-nums text-slate-500">${times}</td>`
             + `</tr>`;
@@ -1145,7 +1161,7 @@
           + `</summary>`
           + `<div class="mt-2 pt-2 border-t border-slate-200">`
           + `<table class="w-full text-[11px]">`
-          + `<thead><tr class="text-[10px] text-slate-400"><th class="text-left font-bold py-1 pr-2">分野</th><th class="text-right font-bold py-1 px-2">正答率</th><th class="text-right font-bold py-1 pl-2">回数</th></tr></thead>`
+          + `<thead><tr class="text-[10px] text-slate-400"><th class="text-left font-bold py-1 pr-2">分野</th><th class="text-right font-bold py-1 px-1">判定</th><th class="text-right font-bold py-1 px-2">正答率</th><th class="text-right font-bold py-1 pl-2">回数</th></tr></thead>`
           + `<tbody>${rows}</tbody>`
           + `</table>`
           + `<p class="text-[10px] text-slate-400 mt-2 leading-relaxed">「未プレイ」はまだその分野で解いていない分野です（分野別の記録は 2026-12 以降）。</p>`
@@ -1692,6 +1708,11 @@
 
     function syncDictionaryFilterUi() {
       updateDictFilterBadge();
+      const statusStyleLabel = document.getElementById("dict-status-style-label");
+      if (statusStyleLabel && typeof LeapWordStatus !== "undefined" && LeapWordStatus.STYLE_LABELS) {
+        const label = LeapWordStatus.STYLE_LABELS[effectiveQuizStyle()] || "";
+        statusStyleLabel.textContent = `選択中の出題スタイル（${label}）の状況で絞り込み`;
+      }
       const dictChip = (active) => "px-2.5 py-1 text-[11px] font-bold rounded-md border transition cursor-pointer " +
         (active ? "bg-slate-900 text-white border-slate-900" : "bg-white text-slate-600 border-slate-300 hover:bg-slate-100");
       document.querySelectorAll("[data-dict-part]").forEach(btn => {
@@ -2178,7 +2199,7 @@
       const isPrefix = currentShopTab === "prefix";
       // 前称号・後称号ともに price の昇順（安い順）で正確にソート！
       const rawList = isPrefix ? PREFIX_TITLES : SUFFIX_TITLES;
-      const sortedList = [...rawList].sort((a, b) => a.price - b.price);
+      const sortedList = [...rawList].sort((a, b) => (a.seasonOnly ? 1 : 0) - (b.seasonOnly ? 1 : 0) || a.price - b.price);
       const ownedList = isPrefix ? userData.purchasedPrefixes : userData.purchasedSuffixes;
       const currentEquipped = isPrefix ? userData.prefix : userData.suffix;
 
@@ -2186,7 +2207,8 @@
         const isOwned = ownedList.includes(item.id);
         const isEquipped = currentEquipped === item.name;
         const earnAch = item.unlockAchievement ? getAchievementById(item.unlockAchievement) : null;
-        const isLocked = !!item.unlockAchievement && !isAchievementDone(item.unlockAchievement);
+        const isLocked = (!!item.unlockAchievement && !isAchievementDone(item.unlockAchievement))
+          || (!!item.seasonOnly && !isOwned);
 
         const box = document.createElement("div");
         box.className = `p-3 rounded-2xl border transition-all text-center flex flex-col justify-between items-center min-h-[110px] relative ${
@@ -2203,7 +2225,9 @@
         if (isEquipped) {
           statusBadge = `<span class="text-[10px] font-extrabold bg-emerald-500 text-white px-2 py-0.5 rounded-full">装着中</span>`;
         } else if (isLocked) {
-          statusBadge = `<span class="text-[10px] font-bold bg-slate-200 text-slate-500 px-2 py-1 rounded-lg w-full block">🔒 実績「${earnAch ? earnAch.name : "条件"}」で解放</span>`;
+          statusBadge = item.seasonOnly
+            ? `<span class="text-[10px] font-bold bg-slate-200 text-slate-500 px-2 py-1 rounded-lg w-full block">🔒 シーズン上位報酬</span>`
+            : `<span class="text-[10px] font-bold bg-slate-200 text-slate-500 px-2 py-1 rounded-lg w-full block">🔒 実績「${earnAch ? earnAch.name : "条件"}」で解放</span>`;
         } else if (isOwned) {
           statusBadge = `<button type="button" onclick="equipPart('${item.id}', '${item.name}', '${currentShopTab}')" class="text-[10px] font-bold bg-slate-900 hover:bg-slate-800 text-white px-2.5 py-1 rounded-lg w-full transition cursor-pointer">装着する</button>`;
         } else {
@@ -2212,7 +2236,7 @@
 
         box.innerHTML = `
           <div class="w-full flex justify-between items-center text-[10px] text-slate-400 font-semibold mb-1">
-            <span>${item.unlockAchievement ? "実績称号" : (isPrefix ? "前称号" : "後称号")}</span>
+            <span>${item.seasonOnly ? "シーズン称号" : (item.unlockAchievement ? "実績称号" : (isPrefix ? "前称号" : "後称号"))}</span>
             ${isOwned ? '<span class="text-emerald-600">✓ 所持</span>' : ''}
           </div>
           <div class="font-extrabold text-sm text-slate-900 tracking-tight my-auto ${isEquipped ? 'text-emerald-700' : ''}">
@@ -2228,6 +2252,11 @@
     }
 
     async function buyPart(id, price, name, type) {
+      const seasonItem = PREFIX_TITLES.find(t => t.id === id && t.seasonOnly);
+      if (seasonItem && !(userData.purchasedPrefixes || []).includes(id)) {
+        showToast("この称号はシーズン上位報酬でのみ入手できます");
+        return;
+      }
       if (userData.coins < price) {
         await showAlert({
           title: "コインが足りません",

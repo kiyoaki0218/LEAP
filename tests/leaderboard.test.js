@@ -87,8 +87,54 @@ test("quickStatsExtras は公開してよい集計だけを返す", () => {
   assert.deepStrictEqual(extras.partStats["leap:1"], { answered: 3, correct: 2 });
   assert.deepStrictEqual(
     Object.keys(extras).sort(),
-    ["exp", "monthCorrect", "monthExp", "partStats", "weekCorrect", "weekExp"]
+    ["exp", "monthCorrect", "monthExp", "partStats", "prevSeasonExp", "prevSeasonKey", "seasonExp", "seasonKey", "weekCorrect", "weekExp"]
   );
+  assert.strictEqual(extras.seasonKey, "2026-Q4");
+  assert.strictEqual(extras.seasonExp, 100);
+  assert.strictEqual(extras.prevSeasonKey, "2026-Q3");
+});
+
+test("seasonInfo / prevSeasonInfo は暦の四半期を返す", () => {
+  const s = L.seasonInfo("2026-12-18");
+  assert.strictEqual(s.key, "2026-Q4");
+  assert.strictEqual(s.start, "2026-10-01");
+  assert.strictEqual(s.end, "2026-12-31");
+  assert.strictEqual(s.nextStart, "2027-01-01");
+  const p = L.prevSeasonInfo("2026-12-18");
+  assert.strictEqual(p.key, "2026-Q3");
+  assert.strictEqual(p.start, "2026-07-01");
+  assert.strictEqual(p.end, "2026-09-30");
+  assert.strictEqual(L.seasonInfo("bad"), null);
+});
+
+test("seasonExpOf / prevSeasonExpOf は四半期のEXPだけを合計する", () => {
+  const log = {
+    "2026-06-30": 999,
+    "2026-07-01": 50,
+    "2026-09-30": 70,
+    "2026-10-01": 30,
+    "2026-12-18": 20
+  };
+  assert.strictEqual(L.seasonExpOf(log, "2026-12-18"), 50);
+  assert.strictEqual(L.prevSeasonExpOf(log, "2026-12-18"), 120);
+});
+
+test("tierFor は週間EXP上位%で階級を決め、上位1人を保証する", () => {
+  assert.strictEqual(L.tierFor(1, 100).key, "master");
+  assert.strictEqual(L.tierFor(2, 100).key, "platinum");
+  assert.strictEqual(L.tierFor(6, 100).key, "gold");
+  assert.strictEqual(L.tierFor(16, 100).key, "silver");
+  assert.strictEqual(L.tierFor(36, 100).key, "bronze");
+  assert.strictEqual(L.tierFor(1, 3).key, "master");
+  assert.strictEqual(L.tierFor(2, 3).key, "silver");
+  assert.strictEqual(L.tierFor(3, 3).key, "bronze"); // 参加3人: 1位=master, 2位=silver, 3位=bronze
+  assert.strictEqual(L.tierFor(null, 10).key, "bronze");
+  assert.strictEqual(L.tierFor(1, 0).key, "bronze");
+  assert.strictEqual(L.seasonAwardPrefixId("master"), "pre_season_master");
+  assert.strictEqual(L.seasonAwardPrefixId("platinum"), "pre_season_platinum");
+  assert.strictEqual(L.seasonAwardPrefixId("gold"), "pre_season_gold");
+  assert.strictEqual(L.seasonAwardPrefixId("silver"), "");
+  assert.strictEqual(L.seasonAwardPrefixId("bronze"), "");
 });
 
 test("partScopes は全体＋LEAP＋古文の選択肢を返す", () => {
