@@ -75,6 +75,10 @@
       friends: [],
       goals: [],
       battles: [],
+      teamTeams: [],
+      teamBattleLoadedFor: "",
+      teamBattleLoading: false,
+      teamBattleError: "",
       realtimeRoom: null,
       realtimeChannel: null,
       realtimeChannelRoomId: "",
@@ -865,7 +869,7 @@
       if (!supabaseClient || !cloudState.user) return;
       if (cloudState.rankingScope === "global") loadGlobalRanking(true);
       loadSeasonStatus(true);
-      flushGoalProgress().catch(() => {}).then(() => loadSocialData(true)).then(() => {
+      flushGoalProgress().catch(() => {}).then(() => loadSocialData(true)).then(() => ensureTeamBattleLoaded(true)).then(() => {
         return claimGoalRewards(cloudState.goals).catch(() => {})
           .then(() => claimBattleRewards(cloudState.battles)).catch(() => {})
           .then(() => {
@@ -1991,6 +1995,179 @@
       }
     }
 
+    // ===== チーム対抗戦（B8: 3人1組の合計スコア） =====
+    function teamBattleErrorText(err) {
+      const code = String((err && err.code) || "");
+      const msg = String((err && err.message) || err || "");
+      if (code === "PGRST202" || code === "42883" || /get_team_leaderboard|friend_teams|schema cache/i.test(msg)) {
+        return "チーム対抗戦のSQL（supabase/migration_friend_teams.sql）が未適用です。";
+      }
+      if (/team full/i.test(msg)) return "このチームは満員です（3人まで）。";
+      if (/already in team/i.test(msg)) return "すでに別のチームに入っています。";
+      if (/team not found/i.test(msg)) return "招待コードのチームが見つかりません。";
+      if (/not signed in/i.test(msg)) return "ログインが必要です。";
+      return "チーム情報を取得できませんでした。通信状態を確認してください。";
+    }
+
+    function ensureTeamBattleLoaded(force) {
+      if (!supabaseClient || !cloudState.user) return Promise.resolve();
+      if (typeof LeapTeamBattle === "undefined") return Promise.resolve();
+      if (!force && cloudState.teamBattleLoadedFor === cloudState.user.id) return Promise.resolve();
+      cloudState.teamBattleLoadedFor = cloudState.user.id;
+      cloudState.teamBattleLoading = true;
+      cloudState.teamBattleError = "";
+      return supabaseClient.rpc("get_team_leaderboard", { p_limit: 50 }).then((res) => {
+        if (res && res.error) throw res.error;
+        let data = res ? res.data : [];
+        if (typeof data === "string") { try { data = JSON.parse(data); } catch (e) { data = []; } }
+        if (data && !Array.isArray(data) && Array.isArray(data.teams)) data = data.teams;
+        cloudState.teamTeams = Array.isArray(data) ? data : [];
+        cloudState.teamBattleError = "";
+      }).catch((err) => {
+        // 失敗時も取得済み扱いにして自動リトライの無限ループを防ぐ（再更新で取り直す）
+        cloudState.teamBattleLoadedFor = cloudState.user ? cloudState.user.id : "";
+        cloudState.teamBattleError = teamBattleErrorText(err);
+      }).then(() => {
+        cloudState.teamBattleLoading = false;
+        renderTeamBattle();
+      });
+    }
+
+    function renderTeamBattle() {
+      const wrap = document.getElementById("social-battle-team");
+      if (!wrap) return;
+      if (!cloudState.user || typeof LeapTeamBattle === "undefined") { wrap.innerHTML = ""; return; }
+      const uid = cloudState.user.id;
+      if (cloudState.teamBattleLoadedFor !== uid && !cloudState.teamBattleLoading) {
+        ensureTeamBattleLoaded(false);
+      }
+      const teams = LeapTeamBattle.rankTeams(cloudState.teamTeams || []);
+      const mine = LeapTeamBattle.myTeam(teams, uid);
+      const memberRow = (m, isMe) => m
+        ? `<div class="flex items-center justify-between gap-2 bg-slate-50 rounded-lg px-2 py-1.5">
+            <span class="min-w-0 truncate text-[11px] font-bold text-slate-700">${escapeHtml(m.display_name)}${isMe ? `<span class="text-sky-700">（あなた）</span>` : ""}</span>
+            <span class="shrink-0 text-[10px] font-bold text-indigo-600 tabular-nums">⚡ ${m.week_exp} EXP</span>
+          </div>`
+        : `<div class="flex items-center justify-between gap-2 bg-slate-50 border border-dashed border-slate-200 rounded-lg px-2 py-1.5 text-[11px] font-bold text-slate-300">
+            <span>空き枠</span><span class="text-[10px]">招待コードで参加</span>
+          </div>`;
+      let mineHtml = "";
+      if (mine) {
+        const slots = mine.members.map((m) => memberRow(m, String(m.user_id) === uid))
+          .concat(LeapTeamBattle.openSlots(mine).map(() => memberRow(null, false)));
+        const isOwner = mine.owner_id === uid;
+        mineHtml = `<div class="rounded-xl border border-indigo-200 bg-indigo-50/50 p-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-[11px] font-extrabold text-indigo-900 truncate">🏅 ${escapeHtml(mine.name)} <span class="text-[10px] text-indigo-500">${mine.rank ? `${mine.rank}位` : ""}</span></p>
+            <span class="shrink-0 text-[10px] font-bold text-indigo-700 tabular-nums">合計 ${mine.total_week_exp} EXP</span>
+          </div>
+          <div class="space-y-1">${slots.join("")}</div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[10px] font-bold text-slate-500">招待コード</span>
+            <code class="text-xs font-extrabold tracking-widest text-indigo-800 bg-white border border-indigo-200 rounded-md px-2 py-0.5">${escapeHtml(mine.invite_code)}</code>
+            <button type="button" onclick="copyTeamInviteCode('${escapeHtml(mine.invite_code)}')" class="px-2 py-1 bg-white hover:bg-slate-100 border border-slate-300 text-[10px] font-bold rounded-md transition cursor-pointer">コピー</button>
+            <button type="button" onclick="leaveTeamBattle()" class="px-2 py-1 bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 text-[10px] font-bold rounded-md transition cursor-pointer ml-auto">${isOwner ? "解散" : "抜ける"}</button>
+          </div>
+          ${mine.members.length < LeapTeamBattle.TEAM_SIZE ? `<p class="text-[10px] text-indigo-700 font-bold">あと ${LeapTeamBattle.TEAM_SIZE - mine.members.length} 人でフルメンバーです。</p>` : `<p class="text-[10px] text-emerald-700 font-bold">3人そろっています。</p>`}
+        </div>`;
+      } else {
+        mineHtml = `<div class="space-y-2">
+          <div class="flex gap-1.5">
+            <input id="team-create-name" type="text" maxlength="24" placeholder="チーム名（例: 朝の英単語部）" class="flex-1 min-w-0 px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[11px] font-bold text-slate-700 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-200">
+            <button type="button" onclick="createTeamBattle()" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold rounded-xl transition shrink-0 cursor-pointer">チーム作成</button>
+          </div>
+          <div class="flex gap-1.5">
+            <input id="team-join-code" type="text" maxlength="16" placeholder="招待コード" class="flex-1 min-w-0 px-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[11px] font-bold uppercase tracking-widest text-slate-700 placeholder:text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-200">
+            <button type="button" onclick="joinTeamBattleFromInput()" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold rounded-xl transition shrink-0 cursor-pointer">参加</button>
+          </div>
+        </div>`;
+      }
+      const board = teams.slice(0, 10).map((t) => {
+        const isMine = t.is_my_team || LeapTeamBattle.isMember(t, uid);
+        return `<div class="flex items-center gap-2 rounded-lg px-2 py-1.5 ${isMine ? "bg-indigo-50 border border-indigo-200" : "bg-slate-50"}">
+          <span class="w-8 shrink-0 text-[11px] font-extrabold text-slate-500 tabular-nums">${t.rank === 1 ? "🥇" : t.rank === 2 ? "🥈" : t.rank === 3 ? "🥉" : `${t.rank}位`}</span>
+          <span class="min-w-0 flex-1 truncate text-[11px] font-bold ${isMine ? "text-indigo-800" : "text-slate-700"}">${escapeHtml(t.name)}${isMine ? "（あなたのチーム）" : ""}</span>
+          <span class="shrink-0 text-[10px] text-slate-400 tabular-nums">${t.members.length}/${LeapTeamBattle.TEAM_SIZE}人</span>
+          <span class="w-20 shrink-0 text-right text-xs font-extrabold text-indigo-700 tabular-nums">${t.total_week_exp}<span class="text-[9px] font-bold text-slate-400 ml-0.5">EXP</span></span>
+        </div>`;
+      }).join("");
+      wrap.innerHTML = `<div class="bg-white border border-indigo-200 rounded-2xl p-3 shadow-sm space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-xs font-bold text-slate-700">🧑‍🤝‍🧑 チーム対抗戦（3人1組）</p>
+          <span class="text-[10px] font-bold text-slate-400 shrink-0">毎週リセット</span>
+        </div>
+        <p class="text-[10px] text-slate-400 leading-relaxed">3人の今週EXPの合計スコアで他のチームと競います。チームを作って招待コードを友達に渡すか、コードを入力して参加してください（1人1チーム・最大3人）。</p>
+        ${cloudState.teamBattleLoading ? `<p class="text-[11px] text-slate-400">読み込み中...</p>` : ""}
+        ${cloudState.teamBattleError ? `<p class="text-[11px] font-bold text-rose-600 leading-relaxed">${escapeHtml(cloudState.teamBattleError)}</p>` : ""}
+        ${mineHtml}
+        <div class="space-y-1">
+          <p class="text-[10px] font-bold text-slate-500">週間チームランキング</p>
+          ${board || (!cloudState.teamBattleLoading ? `<p class="text-[10px] text-slate-400">まだチームがありません。最初のチームを作りましょう。</p>` : "")}
+        </div>
+      </div>`;
+    }
+
+    async function createTeamBattle() {
+      if (!supabaseClient || !cloudState.user || typeof LeapTeamBattle === "undefined") return;
+      const input = document.getElementById("team-create-name");
+      const name = LeapTeamBattle.normalizeName(input ? input.value : "");
+      const err = LeapTeamBattle.validateName(name);
+      if (err) { showToast(err); return; }
+      try {
+        const res = await supabaseClient.rpc("create_friend_team", { p_name: name });
+        if (res && res.error) throw res.error;
+        showToast("🧑‍🤝‍🧑 チームを作成しました");
+        await ensureTeamBattleLoaded(true);
+      } catch (e) {
+        showToast(teamBattleErrorText(e));
+      }
+    }
+
+    async function joinTeamBattleFromInput() {
+      if (!supabaseClient || !cloudState.user || typeof LeapTeamBattle === "undefined") return;
+      const input = document.getElementById("team-join-code");
+      const code = LeapTeamBattle.normalizeInviteCode(input ? input.value : "");
+      if (!code) { showToast("招待コードを入力してください"); return; }
+      try {
+        const res = await supabaseClient.rpc("join_friend_team", { p_code: code });
+        if (res && res.error) throw res.error;
+        showToast("🧑‍🤝‍🧑 チームに参加しました");
+        await ensureTeamBattleLoaded(true);
+      } catch (e) {
+        showToast(teamBattleErrorText(e));
+      }
+    }
+
+    async function leaveTeamBattle() {
+      if (!supabaseClient || !cloudState.user || typeof LeapTeamBattle === "undefined") return;
+      const teams = LeapTeamBattle.rankTeams(cloudState.teamTeams || []);
+      const mine = LeapTeamBattle.myTeam(teams, cloudState.user.id);
+      const isOwner = !!(mine && mine.owner_id === cloudState.user.id);
+      const ok = await showConfirm({
+        title: isOwner ? "チームを解散しますか？" : "チームを抜けますか？",
+        message: isOwner ? "オーナーが抜けるとチームは解散し、メンバーも抜けます。" : "招待コードを使ってもう一度参加できます。",
+        okText: isOwner ? "解散する" : "抜ける",
+        icon: "🧑‍🤝‍🧑",
+        danger: isOwner
+      });
+      if (!ok) return;
+      try {
+        const res = await supabaseClient.rpc("leave_friend_team");
+        if (res && res.error) throw res.error;
+        showToast(isOwner ? "チームを解散しました" : "チームを抜けました");
+        await ensureTeamBattleLoaded(true);
+      } catch (e) {
+        showToast(teamBattleErrorText(e));
+      }
+    }
+
+    async function copyTeamInviteCode(code) {
+      const text = String(code || "").toUpperCase();
+      if (!text) return;
+      if (typeof copyTextToClipboard === "function") await copyTextToClipboard(text);
+      showToast("招待コードをコピーしました: " + text);
+    }
+
     // 週間対戦リーグ（B3）: 今週の確定対戦を勝点（勝3/分1/負0）で集計
     function renderFriendsBattleLeague() {
       const box = document.getElementById("social-battle-league");
@@ -2022,6 +2199,7 @@
       renderFriendsBattleLeague();
       renderRealtimeBattleForm();
       renderRealtimeRoom();
+      renderTeamBattle();
       const wrap = document.getElementById("social-battle-list");
       if (!wrap) return;
       if (typeof LeapFriendBattles === "undefined") { wrap.innerHTML = ""; return; }

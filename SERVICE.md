@@ -18,12 +18,12 @@
 ## 0. 30秒サマリ（AI向け）
 
 - **何か**: 大学受験英単語帳「LEAP」の 4択クイズ × ゲーム要素の学習 PWA。加えて「裏世界」ゾーンで古文単語クイズも遊べる。
-- **構成**: ビルド不要の**静的サイト**。`index.html` に HTML（マークアップ）とアプリ本体のインライン JS を持ち、基盤 JS は `js/core.js`、全国一斉模試は `js/mock-exam.js`、クラウド同期・フレンドは `js/cloud-sync.js`、出題エンジン（範囲選択・採点・タイマー・到達度テスト・デイリーチャレンジ）は `js/quiz-engine.js`、辞典・実績・ショップは `js/ui-stats-dict.js`、アプリ固有 CSS は `assets/css/app.css`（いずれも外部ファイル）、データは `*_data.js` の JS 定数。
+- **構成**: ビルド不要の**静的サイト**。`index.html` に HTML（マークアップ）を持ち、ユーザー状態・ホーム・ゲーム・初期化のアプリ本体 JS は `js/user-state.js` / `js/home-view.js` / `js/games-affix.js` / `js/app-init.js` に分割済み。基盤 JS は `js/core.js`、全国一斉模試は `js/mock-exam.js`、クラウド同期・フレンドは `js/cloud-sync.js`、出題エンジン（範囲選択・採点・タイマー・到達度テスト・デイリーチャレンジ）は `js/quiz-engine.js`、辞典・実績・ショップは `js/ui-stats-dict.js`、アプリ固有 CSS は `assets/css/app.css`（いずれも外部ファイル）、データは `*_data.js` の JS 定数。
 - **バックエンドは任意**: 基本は **localStorage** のみでオフライン動作。`supabase_config.js` に URL / anon key を設定すると **Supabase**（Auth / Postgres / RLS）によるクラウド同期・相互フレンド・お知らせ・意見箱が有効になる。未設定なら従来どおりローカルのみで正常動作する（お知らせは非表示、意見箱は文面コピーのみ）。
 - **収録**: 英単語 2,300 語（Part 1〜5）／例文・単語詳細 2,300 語分・例文クイズ 2,000 語分／参考資料 5 章／接辞 32 グループ・132 語根／古文単語 330 語（5 章・全語収録）・古文詳細 330 語分（例文 698 件）。
 - **主な遊び**: 通常4択・例文穴埋め・リスニング4択・スペル入力・和英4択（日本語→英単語）・チャンク穴埋め（コロケーション）・60秒スプリント・サドンデス、到達度テスト（50問・25分・S〜D判定）、**全国一斉模試（日時指定の時間割制・ハイブリッド偏差値・志望校判定）**、デイリーチャレンジ、忘却曲線の苦手復習、学習カレンダー/Part別マスター率の振り返り、コイン/EXP/レベル、称号・フレーム・アバター、実績 118 種（進捗バー・「あと少しで解除」付き）、共有URL（挑戦状）、任意ログインによるクラウド同期・相互フレンドの詳細ステータス閲覧。運営向けに **お知らせ**（ホーム表示）と **意見箱**（匿名可）、管理者用の `admin.html`（模試管理・新規模試作成・過去成績集約・お知らせ CRUD・意見トリアージ）を持つ。
 - **ホスティング**: 静的ホスティング（Vercel 想定）。Web Push の送信は Vercel の関数 `api/push/send.js`。1 分ごとの呼び出しは外部の cron-job.org が行う（Vercel の cron は Hobby プランで 1 日 1 回までなので使わない）。`.vercel/` は gitignore。
-- **主要ファイル**: `index.html`（アプリ本体）、`js/core.js`（称号・ゾーン・画面遷移の基盤）、`js/mock-exam.js`（全国一斉模試）、`js/cloud-sync.js`（Supabase 認証・クラウド同期・フレンド）、`js/quiz-engine.js`（出題エンジン・到達度テスト・タイマー）、`js/quiz-resume.js`（つづきからの保存データ）、`js/cloud-merge.js`（苦手単語・克服記録のクラウド統合）、`js/content-report.js`（データの誤り報告の本文組み立て）、`js/chunk-quiz.js`（チャンク問題の生成・選択肢）、`js/summary-quiz.js`（まとめ問題の保存・優先度付き一覧）、`js/realtime-battle.js`（リアルタイム対戦の純粋ロジック）、`js/leaderboard.js`（全国ランキング用の公開集計）、`js/effects.js`（紙吹雪・演出 ON/OFF・コンボ効果音の音程）、`tests/`（`resume` / `cloud-merge` / `effects` などの単体テスト）、`js/ui-stats-dict.js`（辞典・単語詳細・参考資料・実績・ショップ）、`js/classic-mode.js`（初期版UI＝クラシック表示モード）、`assets/css/app.css`（アプリ固有 CSS）、`admin.html` ＋ `js/admin.js`（管理者ダッシュボード）、`supabase_config.js`（Supabase 公開設定の共有）、`words_data.js`、`examples_data.js`、`chunks_data.js`（頻出コラムから生成したチャンク）、`reference_data.js`、`affix_data.js`、`mock_schools_data.js`（模試の志望校マスタ）、`difficulty_data.js`（Part別の難易度）、`updates_data.js`（アプリ内の更新履歴）、`kobun/kobun_words_data.js`、`kobun/kobun_details_data.js`、`sw.js`、`manifest.json`、`supabase/schema.sql`（DB/RLS・模試集計RPC・意見箱RPC）、`supabase/migration_leaderboard.sql`（全国ランキングRPC `get_leaderboard`）、`supabase/migration_rank_seasons.sql`（シーズン制・階級RPC）、`supabase/migration_realtime_battles.sql`（リアルタイム対戦のルームRPC）、`supabase/admin_roles.sql`（管理者の一覧・付与・解除RPC）、`supabase/migration_mock_public.sql`（模試の公開スケジュールRPC）、`LEAP単語データ/`・`古文単語データ/`（元データ）、`patches/`（データ生成・一括改修スクリプト）。
+- **主要ファイル**: `index.html`（アプリ本体）、`js/core.js`（称号・ゾーン・画面遷移の基盤）、`js/mock-exam.js`（全国一斉模試）、`js/mock-worker.js`（模試の能力値推定Worker）、`js/cloud-sync.js`（Supabase 認証・クラウド同期・フレンド）、`js/quiz-engine.js`（出題エンジン・到達度テスト・タイマー）、`js/quiz-resume.js`（つづきからの保存データ）、`js/cloud-merge.js`（苦手単語・克服記録のクラウド統合）、`js/content-report.js`（データの誤り報告の本文組み立て）、`js/chunk-quiz.js`（チャンク問題の生成・選択肢）、`js/summary-quiz.js`（まとめ問題の保存・優先度付き一覧）、`js/team-battle.js`（チーム対抗戦の純粋ロジック）、`js/realtime-battle.js`（リアルタイム対戦の純粋ロジック）、`js/leaderboard.js`（全国ランキング用の公開集計）、`js/effects.js`（紙吹雪・演出 ON/OFF・コンボ効果音の音程）、`tests/`（`resume` / `cloud-merge` / `effects` などの単体テスト）、`js/ui-stats-dict.js`（辞典・単語詳細・参考資料・実績・ショップ）、`js/classic-mode.js`（初期版UI＝クラシック表示モード）、`assets/css/app.css`（アプリ固有 CSS）、`admin.html` ＋ `js/admin.js`（管理者ダッシュボード）、`supabase_config.js`（Supabase 公開設定の共有）、`words_data.js`、`examples_data.js`、`chunks_data.js`（頻出コラムから生成したチャンク）、`reference_data.js`、`affix_data.js`、`mock_schools_data.js`（模試の志望校マスタ）、`difficulty_data.js`（Part別の難易度）、`updates_data.js`（アプリ内の更新履歴）、`kobun/kobun_words_data.js`、`kobun/kobun_details_data.js`、`sw.js`、`manifest.json`、`supabase/schema.sql`（DB/RLS・模試集計RPC・意見箱RPC）、`supabase/migration_leaderboard.sql`（全国ランキングRPC `get_leaderboard`）、`supabase/migration_rank_seasons.sql`（シーズン制・階級RPC）、`supabase/migration_realtime_battles.sql`（リアルタイム対戦のルームRPC）、`supabase/admin_roles.sql`（管理者の一覧・付与・解除RPC）、`supabase/migration_mock_public.sql`（模試の公開スケジュールRPC）、`LEAP単語データ/`・`古文単語データ/`（元データ）、`patches/`（データ生成・一括改修スクリプト）。
 
 ---
 
@@ -65,7 +65,7 @@
 
 | 層 | 採用技術 | 備考 |
 |---|---|---|
-| マークアップ | 単一 `index.html` | 画面（section）＋モーダル＋アプリ本体のインライン JS。基盤 JS と CSS は外部ファイル |
+| マークアップ | 単一 `index.html` | 画面（section）＋モーダル。アプリ本体 JS（`js/user-state.js` / `js/games-affix.js` / `js/home-view.js` / `js/app-init.js`）と基盤 JS・CSS は外部ファイル |
 | スタイル | Tailwind CSS（CDN: `cdn.tailwindcss.com`）＋ `assets/css/app.css` | 旧インライン `<style>` を分離（結果カード画像の専用スタイルもここ）。ダークモードは `html.dark` / `data-theme="dark"` の CSS 上書き |
 | フォント | Google Fonts（Inter / Noto Sans JP） | |
 | 画像生成 | html2canvas 1.4.1（CDN） | 結果カードのスクリーンショット保存（`#result-share-card` を撮影） |
@@ -73,13 +73,13 @@
 | 永続化 | localStorage（＋任意で Supabase） | キー一覧は §11 |
 | クラウド（任意） | Supabase JS v2（CDN） / Postgres / Auth / RLS | `supabase_config.js` が未設定なら初期化しない。anon / publishable key のみ使用（service_role は使わない） |
 | 管理画面 | `admin.html` ＋ `js/admin.js`（別ページ・`noindex`） | Supabase Auth ＋ `admin_users` 許可リスト。`admin.html` と `js/admin.js` は SW のキャッシュ対象外（Network-First）。`js/admin.js` は `?v=` 付きで読み込む |
-| オフライン | `sw.js`（Cache API） | キャッシュ名 `leap-v132`、Network-First。Supabase・認証コールバック・`admin.html`・`js/admin.js` は Network-Only |
+| オフライン | `sw.js`（Cache API） | キャッシュ名 `leap-v133`、Network-First。Supabase・認証コールバック・`admin.html`・`js/admin.js` は Network-Only |
 | PWA | `manifest.json`、アイコン各種 | standalone 表示、theme `#059669` |
 | ビルド | なし | `.js` データは `<script>` で直接読む |
 
 ### キャッシュ更新の仕組み
 
-- `index.html` 冒頭の `APP_VER`（現在 `leap-v108-master-settled-migration`）が `localStorage.LEAP_APP_CACHE_VER` と違えば、全 Cache を削除。
+- `index.html` 冒頭の `APP_VER`（現在 `leap-v109-phase4-team-worker-split`）が `localStorage.LEAP_APP_CACHE_VER` と違えば、全 Cache を削除。
 - `sw.js` は `install` で `skipWaiting()`、`activate` で旧キャッシュ削除＋`clients.claim()`。
 - 新しい Service Worker が `installed` になったときは**勝手にリロードせず**、画面下に「✨ 新しいバージョンがあります / 更新する」バナー（`#app-update-banner`、`showAppUpdateBanner` / `applyAppUpdate`）を出す。
 - 取得は Network-First（HTML は常に最新、オフライン時のみキャッシュ）。
@@ -425,6 +425,7 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
   - 終了後（`now > end_at`）: 成績表（確定 or 暫定）と志望校判定を表示。
 - **出題**: `mock_exams.question_ids` の単語をそのまま出題（`subject` = `leap` / `kobun`）。通常4択固定。診断模試（`mockBuildOfflineExam`）は Part ごとに均等な30問を組み立てる。
 - **難易度（Part）つき採点**: `difficulty_data.js` の Part 別困難度 b（Part 1 = -1.7 / 2 = -1.0 / 3 = -0.3 / 4 = 0.5 / 5 = 1.2、`LEAP_DIFFICULTY.words` で語ごとに上書き可）を使い、4択の当て推量 c=0.25 を考慮した **3PL で能力 θ を EAP 推定**する（`js/mock-score.js`。事前分布 N(0,1)、θ は -4〜4 を 0.1 刻み）。偏差値 = 50 + 10θ（20〜80 にクリップ）。素点ではなく難易度で重み付けされるため、Part 1 だけ全問正解しても 75 に張り付かず、発展（Part 4–5）を取ると上がる。**受験者が 0 人でも算出できる**（母集団をモデルで仮定するため、人数が集まらなくても偏差値が出る）。
+- **Web Worker 採点（⑫）**: 端末内採点・未ログイン模試の能力値推定は `js/mock-worker.js`（`importScripts("./mock-score.js")`）で別スレッド実行する。メインから `{ type: "CALCULATE_ABILITY", requestId, items }` を送り、`ABILITY_RESULT` を受ける。計算中は成績表に「📊 能力値を多次元解析中...」のスケルトンを表示する。Worker 非対応・エラー・2.5秒タイムアウト時は同期版 `LeapMockScore.estimateAbility` に戻る。
 - **サーバ側の同一実装**: `mock_ability_deviation(p_exam, p_answers)` が同じ式で計算する（`supabase/migration_mock_difficulty.sql` / `schema.sql`）。`mock_exams.question_levels`（Part 1..5）が未設定の回は従来の素点式にフォールバックする。回答 `answers[{ id, correct, sec }]` を `question_ids` と突き合わせて難易度に変換する。
 - **信頼区間と判定**: 事後分布の SD から 90% 区間を出し、成績表に「偏差値 62.8（目安 51–74）」と表示。**判定は区間の下限**を使う（`mockJudgeFor` → `LeapMockScore.judgeTier`。tier 別 A/B/C しきい値は tier1 65/58/50、tier2 62/55/47、tier3 58/50/43、tier4 53/45/38）。モデル推定があるときは N<5 でも「判定保留」にせず、N の注記つきで判定を出す。
 - **難易度別の内訳**: `mockRenderDifficultyCard` が Part ごとの正答数・正答率・難易度ラベル（基礎〜難関）を成績表に表示する。
@@ -652,6 +653,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 
 - 結果画面に表示: スコア、正答数、正答率、最大コンボ、獲得コイン、EXP、レベルアップ、称号、間違えた単語一覧、デイリーバッジ、まとめ問題への案内（`#result-summary-section`、時間がかかった語の追加と残り語数、まとめ問題を解くボタン）。
 - クイズ画面の「タップして次へ」は解答直後に即表示する。誤タップ防止は `NEXT_TAP_GUARD_MS`（120ms）の短いガードのみ（旧 350ms 待ちを廃止）。
+- **チーム対抗戦（B8）**: フレンド画面「⚔️ 対戦」タブの「🧑‍🤝‍🧑 チーム対抗戦（3人1組）」で、3人の今週EXP（`profiles.quick_stats.weekExp`）の合計を競う。チーム作成（名前24文字まで）・招待コード（6文字）で参加・退出/解散ができ、1人1チーム・最大3人。サーバーは `friend_teams` / `friend_team_members`（RLS有効・直接アクセス不可）と RPC `create_friend_team` / `join_friend_team` / `leave_friend_team` / `get_team_leaderboard`。クライアントは `js/team-battle.js`（`LeapTeamBattle`）と `js/cloud-sync.js` の `renderTeamBattle` がチーム名・空き枠・ランキングを描画する。移行SQLは `supabase/migration_friend_teams.sql`（**要適用**。未適用時はエラー案内）。
 - **リアルタイム対戦（B2）**: フレンド画面「⚔️ 対戦」タブの「🔴 リアルタイム対戦（β）」からルームを作成し、招待リンク（`?battle=<room_id>`）をフレンドに送る。参加者はルームIDまたはリンクを入力して参加し、ホストが「対戦を開始する」を押すと3秒後に両者が同じ問題（通常4択・10問・同じ順番）を同時に解く。サーバー側は `battle_rooms` と RPC `create_battle_room` / `join_battle_room` / `start_battle_room` / `submit_battle_room_result` / `cancel_battle_room` / `get_battle_room`（すべて security definer・直接 INSERT/UPDATE 禁止・1時間期限）。クライアントは Realtime チャンネル `battle:<room_id>` の broadcast（`room` イベント）と `battle_rooms` の `postgres_changes` の両方で状態更新を受け取り、`js/realtime-battle.js`（`LeapRealtimeBattle`）が正規化・参加判定・勝敗表示を担当する。結果は両者そろうと正解数→同点は時間で勝敗確定し、結果画面の `#result-battle-banner` と対戦タブに表示する。未ログインで招待リンクを開いた場合はルームIDを `LEAP_PENDING_REALTIME_ROOM_V1` に保存し、ログイン後に自動参加する。移行SQLは `supabase/migration_realtime_battles.sql`（**要適用**。未適用時はエラー案内）。
 - **挑戦状の拡張（B5・結果返送付き）**: ログイン中に結果画面の「👥 フレンドに共有」から送ると、通常クイズ（到達度テスト以外）は `friend_battles` に選択したフレンドごとの対戦を自動作成する（送信者の正解数・解答時間をその場で RPC `submit_friend_battle_result` へ送信）。`sharedResults` のエントリには宛先ごとの `battleByUser: { [friendId]: battleId }` を付け、受信側の「📥 共有」には「⚔️ 同じ問題で対戦する（N問・結果返送つき）」を表示する（`startFriendBattle`）。受信側が同じ問題を解くと `friend_battles` の勝敗が確定し、送信者の「⚔️ 対戦」タブにも結果が返る。**未ログイン時は従来のURL挑戦状（`?r=`）コピーにフォールバックする**。SQL未適用時は従来の範囲共有として動く。
 - **共有URL**（`generateResultUrl`）: 現在の URL に `?r=` を付け、以下の JSON を UTF-8 安全 Base64 にしたもの。
@@ -883,6 +885,8 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 | `friend_battles` | `id`, `challenger_id`, `opponent_id`, `subject`, `range_label`, `question_ids` int[], `status` (pending/accepted/completed/expired/declined), `challenger_score`, `challenger_elapsed`, `challenger_at`, `opponent_score`, `opponent_elapsed`, `opponent_at`, `winner_id`, `rewarded_challenger`, `rewarded_opponent`, `created_at`, `expires_at` | SELECT は当事者のみ。INSERT は挑戦者本人・1〜1000問セット・pending のみ。UPDATE ポリシーは無し（承諾・断り・結果送信・報酬受取は security definer の `accept_friend_battle` / `decline_friend_battle` / `submit_friend_battle_result` / `claim_friend_battle_reward` だけ）（`supabase/migration_friend_battles.sql`） |
 | `rank_seasons` | `id`, `name`, `season_key`, `start_at`, `end_at`, `created_at`（2025 Q1〜2027 Q4 をシード） | SELECT はログイン済み全員。書き込みポリシー無し（管理者が SQL Editor で管理）（`supabase/migration_rank_seasons.sql`） |
 | `rank_season_awards` | `season_id`, `user_id`, `tier` (master/platinum/gold), `prefix_id`, `claimed_at`（主キー `season_id, user_id`） | SELECT は本人的み。INSERT/UPDATE ポリシー無し（付与は security definer の `claim_rank_season_award` だけ）（`supabase/migration_rank_seasons.sql`） |
+| `friend_teams` | `id`, `name`（1〜24文字）, `owner_id`, `invite_code`（一意な6文字）, `created_at` | RLS 有効・ポリシー無し（直接アクセス不可）。作成・参加・退出・一覧は security definer の `create_friend_team` / `join_friend_team` / `leave_friend_team` / `get_team_leaderboard` だけ（`supabase/migration_friend_teams.sql`） |
+| `friend_team_members` | `team_id`, `user_id`（一意＝1人1チーム）, `joined_at`（主キー `team_id, user_id`） | RLS 有効・ポリシー無し（直接アクセス不可）。最大3人まで RPC が制限（`supabase/migration_friend_teams.sql`） |
 | `battle_rooms` | `id`, `host_id`, `guest_id`, `subject`, `range_label`, `question_ids` int[], `status` (waiting/ready/playing/completed/cancelled/expired), `host_score`, `host_elapsed`, `host_at`, `guest_score`, `guest_elapsed`, `guest_at`, `winner_id`, `started_at`, `created_at`, `expires_at`（1時間） | SELECT は参加者のみ。INSERT/UPDATE/DELETE ポリシー無し（作成・参加・開始・結果送信・キャンセルは security definer の `create_battle_room` / `join_battle_room` / `start_battle_room` / `submit_battle_room_result` / `cancel_battle_room` だけ）。Realtime の `postgres_changes` 用に `supabase_realtime` へ追加（`supabase/migration_realtime_battles.sql`） |
 | `mock_exams` | `id`, `title`, `subject` (leap/kobun), `range_label`, `question_ids` int[], `expected_rates` float8[], `start_at`, `end_at`, `duration_sec` (既定1500), `created_at` | 認証済みは SELECT 可（開催回マスタ）。未ログインへは公開 RPC `get_mock_exam_schedule()` 経由で開催日時・問題数のみ公開 |
 | `mock_exam_entries` | `id`, `exam_id`, `user_id`, `choices` jsonb（第1〜第5志望）, `updated_at`。`(exam_id,user_id)` unique | 本人のみ SELECT / INSERT / UPDATE / DELETE |
@@ -1038,6 +1042,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
    全国ランキングを使う場合は **`supabase/migration_leaderboard.sql`** も実行する（`get_leaderboard()` を作成。何度実行しても可）。
    シーズン制・階級（R4）を使う場合は **`supabase/migration_rank_seasons.sql`** も実行する（`rank_seasons` / `rank_season_awards` と RPC `get_rank_season_status` / `claim_rank_season_award` を作成。何度実行しても可）。
    リアルタイム対戦（B2）を使う場合は **`supabase/migration_realtime_battles.sql`** も実行する（`battle_rooms` と RPC、Realtime 配信用の publication 設定を作成。何度実行しても可）。
+   チーム対抗戦（B8）を使う場合は **`supabase/migration_friend_teams.sql`** も実行する（`friend_teams` / `friend_team_members` と RPC を作成。何度実行しても可）。
 2. **Project Settings → API** の Project URL と anon / publishable key を **`supabase_config.js`** に設定（`index.html` と `admin.html` が共有。`service_role` は使わない）。
 3. **Authentication → URL Configuration** に Site URL（本番）と Redirect URLs（`https://本番/**`, `https://*.vercel.app/**`, `http://localhost:8000/**`）を登録。
 4. **Authentication → Sign In / Providers → Google** を有効化。Google Cloud の OAuth クライアント（Web）で Authorized redirect URI に `https://<project-ref>.supabase.co/auth/v1/callback` を登録し、Client ID / Secret を貼る。
@@ -1062,12 +1067,17 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 
 ```
 /
-├── index.html                 アプリ本体（HTML + マークアップ + アプリ本体のインライン JS）
+├── index.html                 アプリ本体（HTML + マークアップ）
 ├── admin.html                 管理者ダッシュボード（noindex・ログイン／お知らせ／御意見）
 ├── supabase_config.js        Supabase の公開設定（index.html と admin.html で共有）
 ├── js/
 │   ├── core.js               アプリ基盤（称号・アイテムのマスタ、ゾーン、画面遷移、確認ダイアログ、escapeHtml）
+│   ├── user-state.js         ユーザー状態・レベル/EXP・ホーム画面・学習データ管理（Phase 4 ⑪）
+│   ├── games-affix.js        語源ラッシュ・接辞神経衰弱・リーダー/読解ビュー（Phase 4 ⑪）
+│   ├── home-view.js          苦手単語・結果共有・設定・コミュニティ・バックアップ・モーダル制御（Phase 4 ⑪）
+│   ├── app-init.js           TTS・ダークモード・PWA・アップデート情報・DOMContentLoaded初期化（Phase 4 ⑪）
 │   ├── mock-exam.js          全国一斉模試（スケジュール・エントリー・受験・成績表・共有リンク・端末内保存）
+│   ├── mock-worker.js        模試の能力値推定（3PL/EAP）を実行する Web Worker
 │   ├── cloud-merge.js        苦手単語・克服記録のマージ規則（DOM 非依存）
 │   ├── cloud-sync.js         Supabase 認証・クラウド同期・フレンド・共有・お知らせ／意見箱（クライアント側）
 │   ├── leaderboard.js        全国ランキング用の公開集計（EXP・週間/月間EXP・Part別／DOM 非依存）
@@ -1078,11 +1088,14 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 │   ├── content-report.js     データの誤り報告の本文組み立て（DOM 非依存・submit_feedback を利用）
 │   ├── chunk-quiz.js         チャンク特化クイズの生成・選択肢（DOM 非依存・「頻出」コラムを解析）
 │   ├── notification.js       学習リマインダー通知（Web Notification・定期チェック・権限管理）
+│   ├── team-battle.js        チーム対抗戦の正規化・順位・参加可否（DOM 非依存）
+│   ├── friend-battles.js     非同期1対1対戦の正規化・勝敗・報酬・週間リーグ（DOM 非依存）
+│   ├── realtime-battle.js    リアルタイム対戦のルーム正規化・参加判定（DOM 非依存）
 │   └── admin.js              管理画面のロジック（Auth・announcements・feedback）
 ├── assets/
 │   └── css/app.css            アプリ固有 CSS（旧 index.html 内の <style> ほか）
 ├── manifest.json              PWA マニフェスト
-├── sw.js                      Service Worker（キャッシュ leap-v77 / Network-First）
+├── sw.js                      Service Worker（キャッシュ leap-v133 / Network-First）
 ├── words_data.js              LEAP_WORDS_DATA（2,300語）
 ├── examples_data.js           LEAP_WORD_DETAILS（2,300語）+ LEAP_EXAMPLE_DATA（2,000語）
 ├── reference_data.js          LEAP_REFERENCE_DATA（5章）
@@ -1114,7 +1127,8 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 │   ├── migration_mock_public.sql  模試の公開スケジュールRPC（未ログイン受験用）
 │   ├── migration_leaderboard.sql  全国・Part別ランキングRPC（get_leaderboard）
 │   ├── migration_rank_seasons.sql  シーズン制・階級（rank_seasons / rank_season_awards / RPC）
-│   └── migration_realtime_battles.sql  リアルタイム対戦（battle_rooms / RPC / Realtime）
+│   ├── migration_realtime_battles.sql  リアルタイム対戦（battle_rooms / RPC / Realtime）
+│   └── migration_friend_teams.sql      チーム対抗戦（friend_teams / friend_team_members / RPC）
 ├── patches/                   データ生成・一括改修スクリプト（開発用、実行は任意）
 ├── favicon.png / icon.svg / icon-192.png / icon-512.png / apple-touch-icon.png
 └── SERVICE.md                 このファイル（サービス全体仕様・更新履歴）
@@ -1175,7 +1189,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 - **Supabase の通信は Service Worker でキャッシュしない**（Network-Only）。オフライン中の同期は失敗し、次回オンライン時の操作で再送される。
 - **LINE ログインは追加設定が必要**。Supabase に `custom:line` の Custom OAuth Provider を作らないとボタンからログインできない（未設定時はエラーダイアログで案内）。
 - 詳細ログの非公開（`share_detailed_logs`）はアプリ側の表示制御。RLS は承認済みフレンドに `user_progress` 全体を許可する。
-- `index.html` のインライン JS は `js/core.js` → `js/mock-exam.js` → `js/cloud-sync.js` → `js/quiz-engine.js` → `js/ui-stats-dict.js` の後に実行される。**トップレベルの宣言名をファイル間で重複させない**（クラシックスクリプトのため `const` 重複は全画面停止につながる）。分割時は `^ {4}(function|const|let|var)` の宣言名を全ファイルで突き合わせて確認する。
+- `index.html` のアプリ本体 JS は Phase 4 ⑪ で `js/user-state.js` → `js/games-affix.js` → `js/home-view.js` → `js/app-init.js` の4ファイルに分割した（クラシックスクリプトとして順に読み込み、`DOMContentLoaded` 初期化は `app-init.js` の最後）。**トップレベルの宣言名をファイル間で重複させない**（`const` 重複は全画面停止につながる）。
 - 設定シート（`settings-modal`）の「データ」欄に **JSON エクスポート／インポート**を追加。`LEAP_` で始まる保存キーだけを `{ app: "LEAP_QUIZ_BACKUP", appVer, exportedAt, keys }` 形式で書き出し、復元は `showConfirm` の確認後に同じキーだけを上書きして再読み込みする（Supabase の認証トークンは対象外）。
 - 設定シートの「🔧 詳細・診断情報」（`details#system-diag`）は、アプリ版、localStorage のキー数と使用量、クラウド接続・同期状態、対象ゾーンの収録語数、Part 別語数、SW キャッシュ名を表示する（`renderSystemDiagnostics`、開いたときに再計算）。
 - **例文クイズは ID 1〜2000 のみ**（2001〜2300 は語義4択のみ）。
@@ -1206,6 +1220,7 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-18 | 🚀 **計画書の未実装3件（B8・⑫・⑪）を実装**。① **B8 チーム対抗戦**: 新規 `js/team-battle.js`（`LeapTeamBattle`: 正規化・週間EXP合計の順位・参加可否・空き枠）と `tests/team-battle.test.js`（6件）、新規 `supabase/migration_friend_teams.sql`（`friend_teams` / `friend_team_members`・RLS有効で直接アクセス不可・RPC `create_friend_team` / `join_friend_team` / `leave_friend_team` / `get_team_leaderboard`・1人1チーム最大3人）。`js/cloud-sync.js` に対戦タブのチームカード（作成・招待コード参加・コピー・退出/解散・週間チームランキング）と `renderTeamBattle` / `createTeamBattle` / `joinTeamBattleFromInput` / `leaveTeamBattle` / `copyTeamInviteCode` を追加、`index.html` に対戦タブの `#social-battle-team` を追加。**要SQL適用**。② **⑫ 模試採点のWeb Worker化**: 新規 `js/mock-worker.js`（`importScripts("./mock-score.js")`・`CALCULATE_ABILITY` → `ABILITY_RESULT`）と `tests/mock-worker.test.js`（3件）。`js/mock-exam.js` で端末内採点の能力値推定を Worker に委譲し、計算中は「📊 能力値を多次元解析中...」のスケルトンを表示。Worker非対応・エラー・2.5秒タイムアウト時は同期版 `LeapMockScore.estimateAbility` に戻す。③ **⑪ インラインJS分割**: `index.html` のインラインJSを `js/user-state.js`（約700行）・`js/games-affix.js`（約950行）・`js/home-view.js`（約1500行）・`js/app-init.js`（約680行）の4ファイルに抽出し、`index.html` はマークアップのみに。`sw.js` の `ASSETS` に4ファイル＋`mock-worker.js`＋`team-battle.js` を追加。`ROADMAP_FEATURE_EXPANSION.md` 更新。`updates_data.js` v105 追加。`APP_VER=leap-v109-phase4-team-worker-split` / `CACHE=leap-v133`。|
 | 2026-12-18 | 🏷️ **既存マスター語の英→日/和英に定着タグを引き継ぐ移行を追加**。`js/word-status.js` に `ensureMasteredStyles(stat)` を追加し、更新時点でマスターの単語（旧 `mastered: true`・旧両方向マスター・記録から算出したマスター）の `byStyle.normal` と `byStyle.ja_to_en` が定着条件（正解3回以上・正答率90%以上）を満たさない場合、既存の回数を減らさずに最小限の記録を補って `styleMasterMigrated: true` を付ける（一度だけ・移行後の誤答で戻さない）。`index.html` の `loadUserData()` と `js/cloud-sync.js` の `mergeUsers` で適用。`recordAnswer()` の旧データ移行時にも適用。`tests/word-status.test.js` に移行テスト4件を追加（23件）。`SERVICE.md`・`index.html` の説明文更新。`updates_data.js` v104 追加。`APP_VER=leap-v108-master-settled-migration` / `CACHE=leap-v132`。|
 | 2026-12-18 | 🏷️ **マスターを出題スタイル別の状態と別枠（重複可）に分離**。`js/word-status.js` の `statusOfStyle()` からマスター時の早期リターンを外し、マスター済みでも `byStyle[style]` の記録だけで未学習/苦手/学習中/定着を判定するようにした。単語全体のマスターは新規 `isMastered()` で別に判定する。`js/ui-stats-dict.js` では `isWordMastered()` を追加し、`wordMatchesStatus()` / `wordMatchesStatuses()` / 辞典の絞り込みで「マスター」を別枠として重複一致させる（マスター語でもリスニング未プレイならリスニングは「未学習」、マスター絞り込みでは引き続きヒット）。辞典一覧バッジは分野別バッジ＋「👑マスター」バッジの並記に変更。単語詳細の分野別表・`#dict-status-style-label`・出題設定の説明文も更新。`js/quiz-engine.js` の学習状況チップの語数も `wordMatchesStatus()` を使い重複を反映。`tests/word-status.test.js` にマスターと分野別状態の両立テストを追加（19件）。`SERVICE.md` 更新。`updates_data.js` v103 追加。`APP_VER=leap-v107-style-master-separate` / `CACHE=leap-v131`。|
 | 2026-12-18 | 🔴 **リアルタイム対戦（計画書 Phase 3 の B2）を実装**。① 新規 `js/realtime-battle.js`（`LeapRealtimeBattle`: ルーム正規化・`battle:<room_id>` チャンネル名・招待URL/IDの解析・参加/開始/キャンセル可否・自分視点の勝敗・期限切れ判定）と `tests/realtime-battle.test.js`（9件）。② 新規 `supabase/migration_realtime_battles.sql`: `battle_rooms`（RLSは参加者のSELECTのみ、直接書込不可、1時間期限、`supabase_realtime` publication 追加・`replica identity full`）と RPC `create_battle_room` / `join_battle_room` / `start_battle_room` / `submit_battle_room_result` / `cancel_battle_room` / `get_battle_room`（security definer・行ロック付き）。**要SQL実行**。③ `index.html` の「⚔️ 対戦」タブに「🔴 リアルタイム対戦（β）」カード（範囲選択・ルーム作成・ID/リンク入力で参加・ルーム状況/招待リンクコピー/開始/キャンセル）追加。④ `js/cloud-sync.js` に `createRealtimeBattle` / `joinRealtimeBattle` / `startRealtimeRoom` / `cancelRealtimeRoom` / `subscribeRealtimeRoom`（Realtime broadcast＋postgres_changes） / `applyRealtimeRoom`（3秒カウントダウン後に同時出題） / `onRealtimeBattleFinished` / `checkRealtimeBattleParam` を追加。招待リンクは `?battle=<room_id>`。未ログイン時は `LEAP_PENDING_REALTIME_ROOM_V1` に保存してログイン後に自動参加。⑤ `js/quiz-engine.js` の `battleRun` に `realtime` フラグを追加し、終了時に `onRealtimeBattleFinished` へ振り分け。結果は `#result-battle-banner` と対戦タブに表示。`sw.js` の `ASSETS` に `js/realtime-battle.js` 追加。`SERVICE.md`・`ROADMAP_FEATURE_EXPANSION.md` 更新。`cloud-sync.js?v=leap-v106`・`quiz-engine.js?v=leap-v106`。`updates_data.js` v102 追加。`APP_VER=leap-v106-realtime-battle` / `CACHE=leap-v130`。|

@@ -98,7 +98,7 @@ Phase 0 の残り（現在はすべて実装済み。次は Phase 1）：
 | ⑩ | フレンド週間ランキング（全体） | R2 RPC と統合 |
 | R4 | シーズン制・階級 | ✅ 実装済み（`supabase/migration_rank_seasons.sql`・`js/leaderboard.js` の階級ロジック・ランキングの `#ranking-season-card`・限定前称号3種・`leap-v105-rank-seasons`）。**SQL適用が必要** |
 | B2 | リアルタイム対戦 | ✅ 実装済み（`supabase/migration_realtime_battles.sql`・`js/realtime-battle.js`・チャンネル `battle:<room_id>`・`leap-v106-realtime-battle`）。**SQL適用が必要** |
-| B8 | チーム対抗戦 | 工数大 |
+| B8 | チーム対抗戦 | ✅ 実装済み（`js/team-battle.js`・`friend_teams` / `friend_team_members`・`supabase/migration_friend_teams.sql`・`leap-v109`）。**SQL適用が必要** |
 
 ---
 
@@ -106,8 +106,8 @@ Phase 0 の残り（現在はすべて実装済み。次は Phase 1）：
 
 | ID | 機能名 | 備考 |
 |---|---|---|
-| ⑫ | Web Worker による模試採点の非同期化 | `js/mock-worker.js` |
-| ⑪ | index.html の残存インラインJS分割（Phase 2完了） | 4ファイル新規 |
+| ⑫ | Web Worker による模試採点の非同期化 | ✅ 実装済み（`js/mock-worker.js`・スケルトンUI・同期版フォールバック） |
+| ⑪ | index.html の残存インラインJS分割（Phase 2完了） | ✅ 実装済み（`js/user-state.js`・`games-affix.js`・`home-view.js`・`app-init.js`） |
 
 ---
 
@@ -336,27 +336,28 @@ B1 の週次集計。フレンド間の勝ち点（勝=3/引分=1/負=0）で週
 
 ---
 
-### B8. チーム対抗戦
+### B8. チーム対抗戦 ✅ 実装済み（`leap-v109-phase4-team-worker-split`・要SQL適用）
 
-- `friend_teams` + `friend_team_members` テーブル
-- 3人1組の合計スコアで競う
-- 工数大
-
----
-
-### ⑪ index.html の残存インラインJS分割（Phase 2完了）
-
-分割予定の4ファイル:
-
-1. **`js/user-state.js`**（約900行）: `userData` 定義・初期化・マイグレーション、レベル・EXP計算、ストリーク判定
-2. **`js/games-affix.js`**（約650行）: 語源ラッシュ・接辞神経衰弱・参考資料クイズ
-3. **`js/home-view.js`**（約1,000行）: ホーム画面描画・各種モーダル制御
-4. **`js/app-init.js`**（約700行）: TTS処理・ダークモード切替・PWA更新監視・DOMContentLoaded
+- `friend_teams` + `friend_team_members` テーブル（`supabase/migration_friend_teams.sql`）
+- 3人1組の合計スコア（メンバーの今週EXP合計）で競う
+- 実装メモ: `js/team-battle.js`（`LeapTeamBattle`）が正規化・週間順位・参加可否・空き枠を担当。1人1チーム・最大3人、オーナーが退出すると解散。直接アクセス不可のRLS＋security definer RPC `create_friend_team` / `join_friend_team` / `leave_friend_team` / `get_team_leaderboard`。対戦タブの `#social-battle-team` に作成・招待コード参加・退出/解散・週間ランキングを表示。
 
 ---
 
-### ⑫ Web Worker による模試採点の非同期化
+### ⑪ index.html の残存インラインJS分割（Phase 2完了）✅ 実装済み
 
+分割した4ファイル（`index.html` からこの順で読み込む）:
+
+1. **`js/user-state.js`**: `userData` 定義・初期化・マイグレーション、レベル・EXP計算、ホーム画面描画、学習データ管理
+2. **`js/games-affix.js`**: 語源ラッシュ・接辞神経衰弱・リーダー/読解ビュー
+3. **`js/home-view.js`**: 苦手単語・結果共有・設定・コミュニティ・バックアップ・各種モーダル制御
+4. **`js/app-init.js`**: TTS処理・ダークモード切替・PWA更新監視・アップデート情報・DOMContentLoaded初期化
+
+---
+
+### ⑫ Web Worker による模試採点の非同期化 ✅ 実装済み
+
+- 実装メモ: `js/mock-worker.js` が `importScripts("./mock-score.js")` で推定式を再利用し、`CALCULATE_ABILITY` を受けて `ABILITY_RESULT` を返す。`js/mock-exam.js` は成績表描画時にモデル未計算なら Worker へ依頼し、計算中は「📊 能力値を多次元解析中...」のスケルトンを表示する。Worker非対応・エラー・2.5秒タイムアウト時は同期版 `LeapMockScore.estimateAbility` に戻す。
 - **Workerファイル**: `js/mock-worker.js`
 - **メッセージ**:
   ```js
@@ -507,6 +508,7 @@ create table if not exists public.rank_seasons (
 
 | 日付 | 内容 |
 |---|---|
+| 2026-12-18 | 未実装だった B8（チーム対抗戦）・⑫（模試採点のWeb Worker化）・⑪（index.htmlのインラインJS分割）を実装済みに更新。B8は要SQL適用（`supabase/migration_friend_teams.sql`）。`leap-v109-phase4-team-worker-split` / `leap-v133` |
 | 2026-12-05 | Phase 2 の R2/R3（全国・Part別ランキング）を実装済みに更新。`profiles.quick_stats` に exp/週間EXP/月間EXP/Part別正誤を追加し、security definer の `get_leaderboard()` で順位付け。`leap-v88-leaderboard` / `leap-v112`。**既存プロジェクトは `supabase/migration_leaderboard.sql` の実行が必要** |
 | 2026-12-05 | Phase 2 の ①（チャンク特化クイズ）を実装済みに更新。`chunks_data.js`（455語・642パターン）＋`js/chunk-quiz.js`＋`chunk` スタイル。`leap-v85-chunk-quiz` / `leap-v108` |
 | 2026-12-05 | Phase 3 の ⑨（ワンタップ誤字脱字報告）を実装済みに更新。単語詳細・本誌ビュー・結果の間違い一覧に 🚩 を置き、種別＋コメントを `submit_feedback`（`category=bug`・`page=word:<id>`・`subject=content:<種別>`）で送る。DB スキーマ変更なし。`js/content-report.js`・`tests/content-report.test.js`・`leap-v84-content-report` / `leap-v107` |

@@ -31,6 +31,12 @@
     let mockScheduleNote = "";
     let mockHomeSchedule = [];
     let mockHomeTimer = null;
+    // 能力値推定（3PL/EAP）を Web Worker で行うための状態
+    let mockAbilityWorker = null;
+    let mockAbilitySeq = 0;
+    const mockAbilityWaiters = {};
+    const mockAbilityCache = {};
+    const mockAbilityPending = {};
 
     const MOCK_LOCAL_RESULTS_KEY = "LEAP_MOCK_LOCAL_RESULTS_V1";
     const MOCK_HISTORY_KEY = "LEAP_MOCK_HISTORY_V1";
@@ -456,12 +462,12 @@
     }
 
     // 端末内採点用の簡易レポート（全国集計は行わない）
+    // 能力値モデルは表示時に Web Worker で計算し、計算中はスケルトンを出す
     function mockBuildOfflineReport(result) {
-      const model = mockModelScore(result);
       return {
         ok: true, local: true, offline: true,
-        stats: model ? { n: 0, n_all: 0, n_late: 0, provisional: false, model: true, lo: model.lo, hi: model.hi } : null,
-        me: { result: result, rank: null, percentile: null, deviation: model ? model.deviation : null, model: model, provisional: !model },
+        stats: null,
+        me: { result: result, rank: null, percentile: null, deviation: null, model: null, provisional: true },
         groups: [], allGroups: []
       };
     }
@@ -555,15 +561,13 @@
       return sum;
     }
 
-    // 3PL + EAP で答案から能力θを推定し、偏差値と信頼区間を出す（端末内で完結）
-    function mockModelScore(result) {
-      if (!result || !Array.isArray(result.answers) || !result.answers.length) return null;
-      if (typeof LeapMockScore === "undefined") return null;
-      const map = {};
-      (ALL_WORDS || []).forEach(w => { map[w.id] = w; });
-      const items = LeapMockScore.itemsFromAnswers(result.answers, map, (typeof LEAP_DIFFICULTY !== "undefined" ? LEAP_DIFFICULTY : null));
-      if (!items.length) return null;
-      const est = LeapMockScore.estimateAbility(items);
+    function mockModelKey(result) {
+      if (!result || !Array.isArray(result.answers)) return "";
+      return result.answers.map(a => `${a && a.id}:${a && a.correct ? 1 : 0}`).join("|");
+    }
+
+    function mockModelFromEstimate(est) {
+      if (!est) return null;
       return {
         deviation: est.deviation,
         lo: est.lo,
@@ -574,14 +578,108 @@
       };
     }
 
+    function mockItemsForResult(result) {
+      if (!result || !Array.isArray(result.answers) || !result.answers.length) return [];
+      if (typeof LeapMockScore === "undefined") return [];
+      const map = {};
+      (ALL_WORDS || []).forEach(w => { map[w.id] = w; });
+      return LeapMockScore.itemsFromAnswers(result.answers, map, (typeof LEAP_DIFFICULTY !== "undefined" ? LEAP_DIFFICULTY : null));
+    }
+
+    // 同期版（Worker 非対応・エラー時のフォールバック）
+    function mockModelScore(result) {
+      const key = mockModelKey(result);
+      if (key && mockAbilityCache[key]) return mockAbilityCache[key];
+      if (typeof LeapMockScore === "undefined") return null;
+      const items = mockItemsForResult(result);
+      if (!items.length) return null;
+      return mockModelFromEstimate(LeapMockScore.estimateAbility(items));
+    }
+
+    function mockGetAbilityWorker() {
+      if (mockAbilityWorker || typeof Worker === "undefined") return mockAbilityWorker;
+      try {
+        mockAbilityWorker = new Worker("./js/mock-worker.js");
+        mockAbilityWorker.addEventListener("message", (e) => {
+          const data = (e && e.data) || {};
+          if (data.type !== "ABILITY_RESULT") return;
+          const waiter = mockAbilityWaiters[data.requestId];
+          if (!waiter) return;
+          delete mockAbilityWaiters[data.requestId];
+          if (data.ok) waiter.resolve(data);
+          else waiter.reject(new Error(data.error || "worker failed"));
+        });
+        mockAbilityWorker.addEventListener("error", () => {
+          Object.keys(mockAbilityWaiters).forEach(id => {
+            const waiter = mockAbilityWaiters[id];
+            delete mockAbilityWaiters[id];
+            if (waiter) waiter.reject(new Error("worker error"));
+          });
+          try { mockAbilityWorker.terminate(); } catch (err) {}
+          mockAbilityWorker = null;
+        });
+      } catch (err) {
+        mockAbilityWorker = null;
+      }
+      return mockAbilityWorker;
+    }
+
+    // Worker で推定し、非対応・エラー・タイムアウト時は同期版に戻す
+    function mockCalculateAbilityAsync(items) {
+      return new Promise((resolve) => {
+        const fallback = () => {
+          try {
+            resolve(typeof LeapMockScore !== "undefined" ? LeapMockScore.estimateAbility(items) : null);
+          } catch (err) { resolve(null); }
+        };
+        const worker = mockGetAbilityWorker();
+        if (!worker) { fallback(); return; }
+        const requestId = String(++mockAbilitySeq);
+        let settled = false;
+        const finish = (fn) => { if (settled) return; settled = true; delete mockAbilityWaiters[requestId]; clearTimeout(timer); fn(); };
+        const timer = setTimeout(() => finish(fallback), 2500);
+        mockAbilityWaiters[requestId] = {
+          resolve: (data) => { if (!settled) { delete mockAbilityWaiters[requestId]; resolve(data); settled = true; clearTimeout(timer); } },
+          reject: () => finish(fallback)
+        };
+        try {
+          worker.postMessage({ type: "CALCULATE_ABILITY", requestId: requestId, items: items });
+        } catch (err) {
+          finish(fallback);
+        }
+      });
+    }
+
+    // 結果の能力値モデルを Worker で計算し、終わったら描画し直す
+    function mockScheduleAbilityModel(result) {
+      const key = mockModelKey(result);
+      if (!key || mockAbilityCache[key] || mockAbilityPending[key]) return;
+      const items = mockItemsForResult(result);
+      if (!items.length) return;
+      mockAbilityPending[key] = true;
+      mockCalculateAbilityAsync(items).then((est) => {
+        const model = mockModelFromEstimate(est);
+        if (model) mockAbilityCache[key] = model;
+        delete mockAbilityPending[key];
+        if (typeof renderMockExamScreen === "function") renderMockExamScreen();
+      });
+    }
+
     function mockMyModel() {
       const result = mockMyResult || (mockLocalReport && mockLocalReport.me && mockLocalReport.me.result) || null;
+      const key = mockModelKey(result);
+      if (key && mockAbilityCache[key]) return mockAbilityCache[key];
+      if (key && mockAbilityPending[key]) return null;
       return mockModelScore(result);
     }
 
     // 偏差値の表示用（モデル推定があれば信頼区間つき）
     function mockDeviationView(rep) {
-      const model = (rep && rep.me && rep.me.model) || mockMyModel();
+      const result = (rep && rep.me && rep.me.result) || mockMyResult || null;
+      const key = mockModelKey(result);
+      const model = (rep && rep.me && rep.me.model)
+        || (key && mockAbilityCache[key])
+        || ((key && mockAbilityPending[key]) ? null : mockMyModel());
       const raw = rep && rep.me ? rep.me.deviation : null;
       const dev = model ? model.deviation : (raw === null || raw === undefined || raw === "" ? null : Number(raw));
       return { dev: Number.isFinite(dev) ? dev : null, model: model, lo: model ? model.lo : null, hi: model ? model.hi : null };
@@ -1519,6 +1617,20 @@
       const rep = mockReport || mockLocalReport;
       const result = mockMyResult || (rep && rep.me && rep.me.result) || null;
       const parts = [];
+      // 端末内採点などモデルが未計算なら Worker で推定し、計算中はスケルトンを表示する
+      if (result && !(rep && rep.me && rep.me.model)) {
+        mockScheduleAbilityModel(result);
+        const key = mockModelKey(result);
+        if (key && mockAbilityPending[key]) {
+          wrap.innerHTML = `<div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm space-y-3" role="status" aria-live="polite">
+            <p class="text-xs font-bold text-indigo-700">📊 能力値を多次元解析中...</p>
+            <div class="grid grid-cols-3 gap-2"><div class="h-16 bg-slate-100 rounded-xl animate-pulse"></div><div class="h-16 bg-slate-100 rounded-xl animate-pulse"></div><div class="h-16 bg-slate-100 rounded-xl animate-pulse"></div></div>
+            <div class="h-3 bg-slate-100 rounded-full animate-pulse"></div>
+            <div class="h-3 w-2/3 bg-slate-100 rounded-full animate-pulse"></div>
+          </div>`;
+          return;
+        }
+      }
 
       // 端末内採点（未ログイン・オフライン・練習模試）
       if (rep && rep.offline && rep.me && rep.me.result) {
