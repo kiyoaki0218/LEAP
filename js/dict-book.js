@@ -1,5 +1,5 @@
 /* ============================================================
-   単語辞典：本誌ビュー（LEAP 本誌の見開き風）
+   単語辞典：本誌ビュー（LEAP 本誌／古文単語330 の見開き風）
    ------------------------------------------------------------
    ・「見開き1組＝1ページ」として扱い、紙面ページ（pageIndex）で位置を覚える
    ・768px 以上は見開き（左4語＋右4語）、未満は片面（4語）
@@ -10,6 +10,7 @@
   const PER_PAGE = 4;
   const FLIP_MS = 160;
   const POS_KEY = "LEAP_DICT_BOOK_POS_V1";
+  const KOBUN_POS_KEY = "LEAP_KOBUN_DICT_BOOK_POS_V1";
   let list = [];
   let pageIndex = 0; // 紙面ページ（0 始まり・1ページ=4語）
   let currentId = null;
@@ -17,6 +18,7 @@
   let touchX = null;
   let flipTimer = null;
   let listening = false;
+  let zone = "leap";
 
   function isWide() {
     try {
@@ -37,13 +39,26 @@
     }
   }
 
+  function isKobunWord(w) {
+    if (!w) return zone === "kobun";
+    return w.subject === "kobun" || typeof w.num === "number" || zone === "kobun";
+  }
+
   function allWords() {
     const words = (typeof ALL_WORDS !== "undefined" && Array.isArray(ALL_WORDS)) ? ALL_WORDS : [];
-    return words.filter((w) => w && w.subject !== "kobun").sort((a, b) => a.id - b.id);
+    return words.slice().sort((a, b) => a.id - b.id);
   }
 
   function detailOf(w) {
-    if (typeof LEAP_WORD_DETAILS === "undefined" || !LEAP_WORD_DETAILS || !w) return null;
+    if (!w) return null;
+    if (isKobunWord(w)) {
+      if (typeof KOBUN_WORD_DETAILS !== "undefined" && KOBUN_WORD_DETAILS) {
+        const d = KOBUN_WORD_DETAILS[String(w.id)] || KOBUN_WORD_DETAILS[w.id];
+        if (d) return d;
+      }
+      return w.detail || null;
+    }
+    if (typeof LEAP_WORD_DETAILS === "undefined" || !LEAP_WORD_DETAILS) return null;
     return LEAP_WORD_DETAILS[String(w.id)] || LEAP_WORD_DETAILS[w.id] || null;
   }
 
@@ -51,14 +66,29 @@
     return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   }
 
-  function partOf(w) {
+  function partsOfZone() {
     const parts = (typeof PARTS !== "undefined" && Array.isArray(PARTS)) ? PARTS : [];
+    return parts;
+  }
+
+  function partOf(w) {
+    const parts = partsOfZone();
     return parts.find((p) => w.id >= p.start && w.id <= p.end) || parts.find((p) => p.id === w.part) || null;
   }
 
   function partName(p) {
     if (!p) return "";
+    if (zone === "kobun") return p.name || "";
     return p.desc ? (p.name + " ・ " + p.desc) : p.name;
+  }
+
+  function partTabLabel(p) {
+    if (!p) return "";
+    if (zone === "kobun") {
+      const m = String(p.name || "").match(/^\d+章/);
+      return m ? m[0] : ("第" + (p.id - 100) + "章");
+    }
+    return "Part " + p.id;
   }
 
   const POS_JA = { v: "動詞", vi: "自動詞", vt: "他動詞", n: "名詞", adj: "形容詞", adv: "副詞", prep: "前置詞", conj: "接続詞" };
@@ -74,7 +104,69 @@
     return esc(text).replace(/([①-⑳])/g, '<span class="db-sense-num">$1</span>');
   }
 
+  function renderKobunEntry(w, d, isCurrent) {
+    const rawNum = (w.num != null ? w.num : w.id);
+    const num = String(rawNum).padStart(3, "0");
+    const reading = w.reading || w.yomi || "";
+    const kanji = (d && d.kanji) ? d.kanji : "";
+    const posLine = [d && d.pos ? d.pos : "", d && d.form ? d.form : ""].filter(Boolean).join("・");
+    const freq = Math.max(1, Math.min(3, Number(d && d.frequency) || 1));
+    const stars = "★".repeat(freq);
+    const sealTone = "db-kobun-seal--" + ((Number(rawNum) || 0) % 3);
+    const senses = (d && Array.isArray(d.senses) && d.senses.length)
+      ? d.senses
+      : [{ mark: "", text: w.meaning || "" }];
+    const senseHtml = senses.map((s) => {
+      const mark = s.mark ? ('<span class="db-sense-num">' + esc(s.mark) + '</span>') : "";
+      return '<p class="db-sense">' + mark + esc(s.text || "") + '</p>';
+    }).join("");
+    const notes = [];
+    if (d && d.core) notes.push({ label: "コア", text: d.core });
+    if (d && Array.isArray(d.notes)) {
+      d.notes.forEach((n) => {
+        if (typeof n === "string") notes.push({ label: "", text: n });
+        else if (n) notes.push({ label: n.label || "", text: n.text || "" });
+      });
+    }
+    const noteHtml = notes.map((n) =>
+      '<p class="db-note">' + (n.label ? '<b>' + esc(n.label) + '：</b>' : "") + esc(n.text) + '</p>'
+    ).join("");
+    const examples = (d && Array.isArray(d.examples) && d.examples.length) ? d.examples : [];
+    const exHtml = examples.length
+      ? examples.map((ex, i) => {
+          const sent = esc(ex.sentence || ex.plain || "").replace(/【(.+?)】/g, '<b class="db-hl">$1</b>');
+          const ja = ex.ja ? ('<p class="db-ja">' + esc(ex.ja) + (ex.source ? '<span class="db-source">（' + esc(ex.source) + '）</span>' : "") + '</p>') : "";
+          const note = ex.note ? ('<p class="db-ja db-kobun-exnote">' + esc(ex.note) + '</p>') : "";
+          const mark = ex.mark || String.fromCharCode(0x2460 + i);
+          return '<li><span class="db-kobun-exnum">' + esc(mark) + '</span><span class="db-en">' + sent + '</span>' + ja + note + '</li>';
+        }).join("")
+      : '<li class="db-empty">例文データはまだありません。</li>';
+
+    return (
+      '<article class="db-entry db-entry--kobun' + (isCurrent ? " db-entry--current" : "") + '">' +
+        '<span class="db-kobun-seal ' + sealTone + '" aria-hidden="true"></span>' +
+        '<button type="button" class="db-report" data-report-id="' + w.id + '" title="データの誤りを報告" aria-label="データの誤りを報告">🚩</button>' +
+        '<div class="db-kobun-head">' +
+          '<span class="db-kobun-num">' + num + '</span>' +
+          '<span class="db-kobun-stars" title="重要度">' + stars + '</span>' +
+          '<span class="db-word">' + esc(w.word) +
+            '<button type="button" class="db-speak" data-speak-word="' + w.id + '" title="読みを聞く" aria-label="' + esc(w.word) + ' の読みを聞く">🔊</button>' +
+          '</span>' +
+          (kanji ? ('<span class="db-kobun-kanji">' + esc(kanji) + '</span>') : "") +
+          (reading && reading !== w.word ? ('<span class="db-kobun-reading">読み：' + esc(reading) + '</span>') : "") +
+          (posLine ? ('<span class="db-pos">' + esc(posLine) + '</span>') : "") +
+        '</div>' +
+        '<div class="db-kobun-body">' +
+          '<div class="db-kobun-senses">' + senseHtml + '</div>' +
+          '<ol class="db-kobun-examples">' + exHtml + '</ol>' +
+          (noteHtml ? ('<div class="db-kobun-point"><span class="db-kobun-point-tag">POINT</span><div class="db-kobun-notes">' + noteHtml + '</div></div>') : "") +
+        '</div>' +
+      '</article>'
+    );
+  }
+
   function renderEntry(w, d, isCurrent) {
+    if (isKobunWord(w)) return renderKobunEntry(w, d, isCurrent);
     const ipa = (d && d.ipa) || w.ipa || "";
     const senses = (d && Array.isArray(d.senses) && d.senses.length)
       ? d.senses
@@ -123,11 +215,37 @@
     );
   }
 
+  function renderKobunPage(words, side, pageNum) {
+    const first = words[0];
+    const p = first ? partOf(first) : null;
+    let html = '<div class="db-page-inner db-page-inner--kobun db-page-inner--' + side + '">';
+    html += '<div class="db-kobun-ribbon"><span>古文単語330 読解必修語</span>' + (p ? '<b>' + esc(partTabLabel(p)) + '</b>' : '') + '</div>';
+    html += '<div class="db-kobun-entries">';
+    words.forEach((w) => {
+      html += renderEntry(w, detailOf(w), currentId != null && w.id === currentId);
+    });
+    if (!words.length) {
+      html += '<p class="db-empty-page">このページには単語がありません。</p>';
+    }
+    html += '</div>';
+    html += '<p class="db-pagenum db-pagenum--' + side + '">' + pageNum + '</p>';
+    html += '</div>';
+    return html;
+  }
+
+  function renderKobunBlankPage(side) {
+    const p = list.length ? partOf(list[list.length - 1]) : null;
+    return '<div class="db-page-inner db-page-inner--kobun db-page-inner--' + side + '">' +
+      '<div class="db-kobun-ribbon"><span>古文単語330 読解必修語</span>' + (p ? '<b>' + esc(partTabLabel(p)) + '</b>' : '') + '</div>' +
+      '</div>';
+  }
+
   function renderPage(words, side, pageNum) {
+    if (zone === "kobun") return renderKobunPage(words, side, pageNum);
     const isRight = side === "right";
     let lastPart = null;
     let html = '<div class="db-page-inner db-page-inner--' + side + '">';
-    if (isRight) html += '<p class="db-runhead">Active Vocabulary（基幹語）</p>';
+    if (isRight) html += '<p class="db-runhead">' + (zone === "kobun" ? "古文単語330" : "Active Vocabulary（基幹語）") + '</p>';
     words.forEach((w) => {
       const p = partOf(w);
       if (p && (!lastPart || p.id !== lastPart.id)) {
@@ -141,14 +259,19 @@
     }
     html += '<p class="db-pagenum db-pagenum--' + side + '">' + pageNum + '</p>';
     if (isRight && lastPart) {
-      html += '<div class="db-parttab">Part ' + lastPart.id + '</div>';
+      html += '<div class="db-parttab">' + esc(partTabLabel(lastPart)) + '</div>';
     }
     html += '</div>';
     return html;
   }
 
+  function perPage() {
+    // 古文は縦書きの本誌に合わせて 1ページ2語（見開き4語）にする
+    return zone === "kobun" ? 2 : PER_PAGE;
+  }
+
   function totalPages() {
-    return Math.max(1, Math.ceil(list.length / PER_PAGE));
+    return Math.max(1, Math.ceil(list.length / perPage()));
   }
 
   function viewStart() {
@@ -215,16 +338,20 @@
     return el;
   }
 
+  function posKeyFor(z) {
+    return z === "kobun" ? KOBUN_POS_KEY : POS_KEY;
+  }
+
   function savePos() {
     try {
-      const first = list[pageIndex * PER_PAGE];
-      localStorage.setItem(POS_KEY, JSON.stringify({ id: first ? first.id : null }));
+      const first = list[pageIndex * perPage()];
+      localStorage.setItem(posKeyFor(zone), JSON.stringify({ id: first ? first.id : null }));
     } catch (e) {}
   }
 
   function loadPosId() {
     try {
-      const raw = localStorage.getItem(POS_KEY);
+      const raw = localStorage.getItem(posKeyFor(zone));
       if (!raw) return null;
       const o = JSON.parse(raw);
       return (o && o.id != null) ? Number(o.id) : null;
@@ -239,24 +366,40 @@
     if (pageIndex > total - 1) pageIndex = total - 1;
     const wide = isWide();
     const start = viewStart();
-    const leftWords = list.slice(start * PER_PAGE, start * PER_PAGE + PER_PAGE);
-    const rightWords = list.slice((start + 1) * PER_PAGE, (start + 2) * PER_PAGE);
+    const pp = perPage();
+    const kobun = zone === "kobun";
+    const firstWords = list.slice(start * pp, start * pp + pp);
+    const secondWords = list.slice((start + 1) * pp, (start + 2) * pp);
     const left = document.getElementById("dict-book-left");
     const right = document.getElementById("dict-book-right");
     if (left) {
-      left.innerHTML = renderPage(leftWords, "left", start + 1);
+      // 縦書きの古文は右ページから左ページへ読む（右＝前のページ）
+      if (wide && kobun && start + 1 >= total) {
+        left.innerHTML = renderKobunBlankPage("left");
+      } else {
+        const leftPageWords = (wide && kobun) ? secondWords : firstWords;
+        left.innerHTML = renderPage(leftPageWords, "left", (wide && kobun) ? start + 2 : start + 1);
+      }
       left.style.display = "";
     }
     if (right) {
-      right.innerHTML = wide ? renderPage(rightWords, "right", start + 2) : "";
+      if (wide) {
+        const rightPageWords = kobun ? firstWords : secondWords;
+        right.innerHTML = renderPage(rightPageWords, "right", kobun ? start + 1 : start + 2);
+      } else {
+        right.innerHTML = "";
+      }
       right.style.display = wide ? "" : "none";
     }
-    const first = leftWords[0];
+    const bookTitle = document.querySelector("#dict-book .dict-book-bar-title");
+    if (bookTitle) bookTitle.textContent = kobun ? "古文単語330 本誌ビュー" : "LEAP 本誌ビュー";
+    const first = firstWords[0];
     const sub = document.getElementById("dict-book-sub");
     if (sub && first) sub.textContent = "No." + String(first.num != null ? first.num : first.id).padStart(3, "0") + " ・ " + first.word + " 〜";
     const counter = document.getElementById("dict-book-counter");
     if (counter) {
-      counter.textContent = wide
+      const lastSingle = wide && kobun && start + 2 > total;
+      counter.textContent = wide && !lastSingle
         ? "p." + (start + 1) + "–" + (start + 2) + " / 全" + total + "ページ"
         : "p." + (start + 1) + " / 全" + total + "ページ";
     }
@@ -288,11 +431,24 @@
     }
   }
 
-  // 各単語カードの 🔊。読み上げ本体は index.html の speakEnglish（全画面共通）を使う。
+  // 各単語カードの 🔊。LEAP は speakEnglish、古文は speakQuizWord（読み上げ）を使う。
   root.dictBookSpeak = function (id) {
     const words = list.length ? list : allWords();
     const w = words.find((x) => x.id === Number(id));
     if (!w || !w.word) return;
+    if (isKobunWord(w)) {
+      if (typeof root.speakQuizWord === "function") { root.speakQuizWord(w); return; }
+      let text = String(w.reading || w.yomi || w.word || "");
+      if (typeof LeapKobunReading !== "undefined" && LeapKobunReading && typeof LeapKobunReading.wordSpeechText === "function") {
+        try { text = LeapKobunReading.wordSpeechText(w) || text; } catch (e) {}
+      }
+      if (typeof root.speakEnglish === "function") {
+        root.speakEnglish(text, { lang: "ja-JP", rate: 1.0 });
+        return;
+      }
+      if (typeof root.showToast === "function") root.showToast("この端末は読み上げに対応していません");
+      return;
+    }
     if (typeof root.speakEnglish === "function") {
       root.speakEnglish(w.word, { lang: "en-US", rate: 0.9 });
       return;
@@ -316,17 +472,20 @@
   };
 
   root.openDictBook = function (wordId) {
+    zone = (typeof currentSubject !== "undefined" && currentSubject === "kobun") ? "kobun" : "leap";
     list = allWords();
     if (!list.length) return;
-    const fallback = (typeof currentDetailWord !== "undefined" && currentDetailWord && currentDetailWord.id != null)
+    const detailId = (typeof currentDetailWord !== "undefined" && currentDetailWord && currentDetailWord.id != null)
       ? Number(currentDetailWord.id)
-      : loadPosId();
+      : null;
+    const fallback = (detailId != null && list.some((w) => w.id === detailId)) ? detailId : loadPosId();
     const requested = (wordId != null) ? Number(wordId) : fallback;
     const found = list.findIndex((w) => w.id === requested);
     const wordIndex = found >= 0 ? found : 0;
-    pageIndex = Math.floor(wordIndex / PER_PAGE);
+    pageIndex = Math.floor(wordIndex / perPage());
     currentId = found >= 0 ? requested : null;
     const el = ensureOverlay();
+    el.classList.toggle("dict-book--kobun", zone === "kobun");
     el.classList.add("is-open");
     document.body.style.overflow = "hidden";
     render();

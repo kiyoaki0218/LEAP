@@ -518,6 +518,7 @@ html[data-theme="dark"] .menu-tile--row { color: #dbe4ef; }
 .db-en { color: #111; }
 .db-hl { color: #b0241c; font-weight: 700; }
 .db-ja { font-size: 9.5px; color: #5c5c6b; margin: 1px 0 0 0.95rem; line-height: 1.45; }
+.db-source { font-size: 8.5px; color: #8a8577; }
 .db-empty { font-size: 9.5px; color: #9ca3af; margin: 0; }
 .db-empty-page { font-size: 11px; color: #9ca3af; text-align: center; padding: 2rem 0; }
 
@@ -599,6 +600,209 @@ html.leap-motion-off .dict-book-spread.flip-prev .dict-book-page { animation: no
 @media (prefers-reduced-motion: reduce) {
   .dict-book-spread.flip-next .dict-book-page,
   .dict-book-spread.flip-prev .dict-book-page { animation: none; }
+}
+
+/* ===== 古文単語330：縦書き本誌ビュー（LEAP 本誌ビューとは別デザイン） ===== */
+.dict-book--kobun { font-family: "Yu Mincho", "YuMincho", "Hiragino Mincho ProN", "Noto Serif JP", "MS PMincho", serif; }
+.dict-book--kobun .dict-book-shell { background: #cbbfa8; }
+.dict-book--kobun .dict-book-bar { background: #8f1d16; }
+.dict-book--kobun .dict-book-spread { background: #cbbfa8; }
+@media (min-width: 768px) {
+  .dict-book--kobun .dict-book-spread { padding: 0.55rem; }
+}
+.dict-book--kobun .dict-book-page {
+  background-color: #faf3e1;
+  background-image: radial-gradient(rgba(120, 90, 50, 0.055) 0.6px, transparent 0.6px);
+  background-size: 4px 4px;
+  color: #261f18;
+}
+.dict-book--kobun .dict-book-page--left { box-shadow: inset -18px 0 24px -22px rgba(70, 50, 25, 0.6); }
+.dict-book--kobun .dict-book-page--right { box-shadow: inset 18px 0 24px -22px rgba(70, 50, 25, 0.6); }
+.dict-book--kobun .db-page-inner--kobun {
+  height: 100%;
+  min-height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 0.45rem 1.25rem;
+}
+.dict-book--kobun .db-page-inner--kobun.db-page-inner--left { padding-left: 1.55rem; }
+.dict-book--kobun .db-page-inner--kobun.db-page-inner--right { padding-right: 1.55rem; }
+.dict-book--kobun .db-kobun-ribbon {
+  position: absolute;
+  top: 0.55rem;
+  bottom: 1.4rem;
+  writing-mode: vertical-rl;
+  color: #7c261d;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  pointer-events: none;
+  z-index: 3;
+}
+.dict-book--kobun .db-page-inner--kobun.db-page-inner--left .db-kobun-ribbon { left: 0.2rem; border-left: 2px solid #a61f18; padding-left: 0.18rem; }
+.dict-book--kobun .db-page-inner--kobun.db-page-inner--right .db-kobun-ribbon { right: 0.2rem; border-right: 2px solid #a61f18; padding-right: 0.18rem; }
+.dict-book--kobun .db-kobun-ribbon b {
+  display: inline-block;
+  margin-top: 0.45rem;
+  padding: 0.1rem 0.22rem;
+  border: 1px solid rgba(166, 31, 24, 0.5);
+  border-radius: 2px;
+  color: #a61f18;
+  background: rgba(255, 250, 238, 0.55);
+  letter-spacing: 0.08em;
+}
+.dict-book--kobun .db-kobun-entries {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: stretch;
+}
+.dict-book--kobun .db-entry--kobun {
+  flex: 1 1 0;
+  max-width: 50%;
+  min-width: 0;
+  height: 100%;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  overflow-x: auto;
+  overflow-y: hidden;
+  position: relative;
+  padding: 0.15rem 0.45rem 0.15rem 0.5rem;
+  border-top: none;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(166, 31, 24, 0.3) transparent;
+}
+.dict-book--kobun .db-entry--kobun::-webkit-scrollbar { height: 3px; }
+.dict-book--kobun .db-entry--kobun::-webkit-scrollbar-thumb { background: rgba(166, 31, 24, 0.28); border-radius: 2px; }
+.dict-book--kobun .db-entry--kobun::-webkit-scrollbar-track { background: transparent; }
+.dict-book--kobun .db-entry--kobun + .db-entry--kobun { border-right: 1px solid #d9cdb5; }
+.dict-book--kobun .db-entry--kobun > *:not(.db-kobun-seal):not(.db-report) { position: relative; z-index: 1; }
+.dict-book--kobun .db-kobun-seal {
+  position: absolute;
+  top: 15%;
+  right: 16%;
+  width: 7.2rem;
+  height: 7.2rem;
+  border-radius: 9999px;
+  z-index: 0;
+  opacity: 0.5;
+  pointer-events: none;
+}
+.dict-book--kobun .db-kobun-seal--0 { background: radial-gradient(circle at 35% 30%, #f7c9d6, #ee9ab3); }
+.dict-book--kobun .db-kobun-seal--1 { background: radial-gradient(circle at 35% 30%, #bfe1ef, #8fc4da); }
+.dict-book--kobun .db-kobun-seal--2 { background: radial-gradient(circle at 35% 30%, #f4e0a8, #e8c46e); }
+.dict-book--kobun .db-kobun-head {
+  display: block;
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.15rem 0.05rem 0.35rem;
+  border-left: 1px solid rgba(166, 31, 24, 0.25);
+}
+.dict-book--kobun .db-kobun-num {
+  display: inline-block;
+  margin-bottom: 0.35rem;
+  padding: 0.16rem 0.12rem;
+  border-radius: 2px;
+  background: #2a231c;
+  color: #fff;
+  font-family: Inter, "Helvetica Neue", Arial, sans-serif;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0;
+  text-orientation: upright;
+}
+.dict-book--kobun .db-kobun-stars {
+  display: inline-block;
+  margin-bottom: 0.3rem;
+  color: #b0241c;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+}
+.dict-book--kobun .db-word {
+  display: inline;
+  font-family: inherit;
+  font-size: 2.35rem;
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: 0.04em;
+  color: #1c1712;
+  margin: 0;
+  word-break: keep-all;
+}
+.dict-book--kobun .db-speak {
+  display: inline-flex;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin: 0.3rem 0 0.3rem 0.15rem;
+  font-size: 0.62rem;
+  background: rgba(255, 255, 255, 0.65);
+  border-color: #d9c7aa;
+  color: #7c5a43;
+  writing-mode: horizontal-tb;
+}
+.dict-book--kobun .db-kobun-kanji { display: inline; font-size: 11px; font-weight: 700; color: #5a4634; margin-bottom: 0.35rem; }
+.dict-book--kobun .db-kobun-reading { display: inline; font-size: 10px; color: #6b5a47; margin-bottom: 0.25rem; }
+.dict-book--kobun .db-pos { display: inline; font-size: 10px; font-weight: 700; color: #a61f18; margin: 0 0 0.2rem; }
+.dict-book--kobun .db-kobun-body { display: block; margin-left: 0.15rem; }
+.dict-book--kobun .db-kobun-senses { display: block; margin-left: 0.25rem; }
+.dict-book--kobun .db-sense { font-size: 11px; line-height: 1.75; color: #261f18; margin: 0; }
+.dict-book--kobun .db-sense + .db-sense { margin-top: 0; margin-left: 0.2rem; }
+.dict-book--kobun .db-sense-num { color: #a61f18; font-weight: 800; }
+.dict-book--kobun .db-kobun-examples { display: block; list-style: none; margin: 0 0 0 0.3rem; padding: 0; }
+.dict-book--kobun .db-kobun-examples li { font-size: 9.8px; line-height: 1.65; margin: 0 0 0 0.25rem; }
+.dict-book--kobun .db-kobun-exnum { color: #a61f18; font-weight: 800; margin-left: 0.1rem; }
+.dict-book--kobun .db-en { color: #261f18; }
+.dict-book--kobun .db-hl { color: #a61f18; font-weight: 700; }
+.dict-book--kobun .db-ja { font-size: 9px; color: #5f5142; margin: 0 0 0 0.22rem; line-height: 1.6; }
+.dict-book--kobun .db-source { font-size: 8px; color: #8b7a63; }
+.dict-book--kobun .db-kobun-point {
+  display: block;
+  margin-left: 0.25rem;
+  padding: 0.12rem 0.2rem 0.15rem 0.12rem;
+  border: 1px solid #b0241c;
+  border-radius: 2px;
+  background: rgba(255, 251, 240, 0.65);
+}
+.dict-book--kobun .db-kobun-point-tag {
+  display: inline-block;
+  margin-bottom: 0.2rem;
+  padding: 0.1rem 0.12rem;
+  border-radius: 1px;
+  background: #a61f18;
+  color: #fff;
+  font-family: Inter, Arial, sans-serif;
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.dict-book--kobun .db-note { font-size: 8.6px; line-height: 1.6; color: #4f4032; margin: 0; padding: 0; text-indent: 0; }
+.dict-book--kobun .db-note::before { content: none; }
+.dict-book--kobun .db-note + .db-note { margin-top: 0; margin-left: 0.2rem; }
+.dict-book--kobun .db-note b { color: #a61f18; font-weight: 700; }
+.dict-book--kobun .db-report {
+  top: 0.15rem;
+  left: 0.2rem;
+  right: auto;
+  width: 1.3rem;
+  height: 1.3rem;
+  font-size: 0.62rem;
+  background: rgba(255, 250, 240, 0.85);
+  border-color: #d9c7aa;
+  color: #a8957e;
+  z-index: 4;
+}
+.dict-book--kobun .db-entry--current {
+  background: linear-gradient(to left, rgba(255, 231, 174, 0.55), rgba(255, 248, 226, 0.18));
+  box-shadow: inset -4px 0 0 #a61f18;
+}
+.dict-book--kobun .db-pagenum { font-family: Inter, Arial, sans-serif; font-size: 9.5px; color: #6e5b45; }
+.dict-book--kobun .db-empty-page { writing-mode: vertical-rl; margin: 1rem auto; }
+@media (max-width: 767px) {
+  .dict-book--kobun .dict-book-page { height: 68vh; min-height: 440px; }
+  .dict-book--kobun .db-entry--kobun { padding-right: 0.3rem; padding-left: 0.35rem; }
+  .dict-book--kobun .db-word { font-size: 2rem; }
 }
 
 /* ===== ホームの要約＋展開カード（計画書 R5-②） ===== */

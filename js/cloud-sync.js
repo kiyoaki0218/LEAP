@@ -156,6 +156,21 @@
       return "LEAP-" + out;
     }
 
+    // 古文のマスター判定用オプション（通常4択＋例文。例文クイズが無い語は通常4択のみ）
+    function wordStatusOpts(id) {
+      const n = Number(id);
+      if (!(n >= 10001)) return undefined;
+      const w = (typeof KOBUN_SOURCE !== "undefined" && Array.isArray(KOBUN_SOURCE))
+        ? KOBUN_SOURCE.find(x => Number(x.id) === n)
+        : null;
+      const d = (w && w.detail) || (typeof KOBUN_WORD_DETAILS !== "undefined" && KOBUN_WORD_DETAILS
+        ? (KOBUN_WORD_DETAILS[String(n)] || KOBUN_WORD_DETAILS[n])
+        : null);
+      const list = (d && Array.isArray(d.examples)) ? d.examples : [];
+      const hasContext = list.some(ex => ex && ex.quizEligible && ex.answer && ex.prompt && ex.prompt.includes("[ ____ ]"));
+      return { kobun: true, hasContext: hasContext };
+    }
+
     // ---- 集計（自分・フレンド共通） ----
     function tallyWordIds(ids, stats) {
       const map = stats || {};
@@ -168,7 +183,7 @@
         // 判定は辞典・学習記録と同じ LeapWordStatus.statusOf に揃える
         // （旧 mastered フラグなど、total が 0 でも状態を持つ記録を未学習にしない）
         const status = (typeof LeapWordStatus !== "undefined" && LeapWordStatus.statusOf)
-          ? LeapWordStatus.statusOf(s)
+          ? LeapWordStatus.statusOf(s, wordStatusOpts(id))
           : (!total ? "unlearned" : (cor >= 3 && pct >= 90 ? "settled" : (pct < 50 ? "weak" : (cor >= 1 ? "learning" : "weak"))));
         if (status === "unlearned") { unlearned += 1; return; }
         answered += total;
@@ -382,7 +397,7 @@
         if (x.styleMasterMigrated === true || y.styleMasterMigrated === true) mergedStat.styleMasterMigrated = true;
         // 旧データ同士を統合したときも、マスター語の英→日/和英に一度だけ定着タグを付ける
         if (typeof LeapWordStatus !== "undefined" && LeapWordStatus.ensureMasteredStyles) {
-          LeapWordStatus.ensureMasteredStyles(mergedStat);
+          LeapWordStatus.ensureMasteredStyles(mergedStat, wordStatusOpts(id));
         }
         wordStats[id] = mergedStat;
       });
@@ -3162,7 +3177,7 @@
       Object.keys(stats).forEach((id) => {
         const s = stats[id] || {};
         const status = (typeof LeapWordStatus !== "undefined" && LeapWordStatus.statusOf)
-          ? LeapWordStatus.statusOf(s)
+          ? LeapWordStatus.statusOf(s, wordStatusOpts(id))
           : ((cloudNum(s.total) > 0 && Math.round((cloudNum(s.correct) / cloudNum(s.total)) * 100) < 50) ? "weak" : "other");
         if (status !== "weak") return;
         const w = findWordById(id);

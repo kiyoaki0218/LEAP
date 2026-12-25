@@ -11,7 +11,7 @@
 > 4. このルールは `AGENTS.md` にも記載している。
 > 5. 開発の鉄則（更新情報への追記・`APP_VER`/`CACHE`・検証手順など）は `docs/鉄則.md` にまとめている。
 
-最終更新: 2026-12-18
+最終更新: 2026-12-25
 
 ---
 
@@ -73,13 +73,13 @@
 | 永続化 | localStorage（＋任意で Supabase） | キー一覧は §11 |
 | クラウド（任意） | Supabase JS v2（CDN） / Postgres / Auth / RLS | `supabase_config.js` が未設定なら初期化しない。anon / publishable key のみ使用（service_role は使わない） |
 | 管理画面 | `admin.html` ＋ `js/admin.js`（別ページ・`noindex`） | Supabase Auth ＋ `admin_users` 許可リスト。`admin.html` と `js/admin.js` は SW のキャッシュ対象外（Network-First）。`js/admin.js` は `?v=` 付きで読み込む |
-| オフライン | `sw.js`（Cache API） | キャッシュ名 `leap-v136`、Network-First。Supabase・認証コールバック・`admin.html`・`js/admin.js` は Network-Only |
+| オフライン | `sw.js`（Cache API） | キャッシュ名 `leap-v141`、Network-First。Supabase・認証コールバック・`admin.html`・`js/admin.js` は Network-Only |
 | PWA | `manifest.json`、アイコン各種 | standalone 表示、theme `#059669` |
 | ビルド | なし | `.js` データは `<script>` で直接読む |
 
 ### キャッシュ更新の仕組み
 
-- `index.html` 冒頭の `APP_VER`（現在 `leap-v112-modal-a11y-toast`）が `localStorage.LEAP_APP_CACHE_VER` と違えば、全 Cache を削除。
+- `index.html` 冒頭の `APP_VER`（現在 `leap-v117-kobun-vertical`）が `localStorage.LEAP_APP_CACHE_VER` と違えば、全 Cache を削除。
 - `sw.js` は `install` で `skipWaiting()`、`activate` で旧キャッシュ削除＋`clients.claim()`。
 - 新しい Service Worker が `installed` になったときは**勝手にリロードせず**、画面下に「✨ 新しいバージョンがあります / 更新する」バナー（`#app-update-banner`、`showAppUpdateBanner` / `applyAppUpdate`）を出す。
 - 取得は Network-First（HTML は常に最新、オフライン時のみキャッシュ）。
@@ -174,6 +174,9 @@ const LEAP_EXAMPLE_DATA = {
 - `ipa` は **ID で `words_data.js` の単語と対応**する（表示するのは `words_data.js` の `word`、発音記号はこの `ipa`）。この対応は `node patches/build_leap_data.js` が元テキストの見出し番号から決めるため、**元テキストの番号が `words.json` とずれると別単語の発音記号が表示される**（2026-11-28 に 615=obey / 616=resist の入れ替わりを修正済み）。発音記号を直したときは、`words_data.js` の `word` と `examples_data.js` の `word` / `ipa` が同じ単語を指しているかを確認すること。
 - 例文付きの詳細: **2,000 語分（ID 1〜2000）**。`examples[].prompt` は空所化済みの問題文、`hasBlank` が true のものを例文クイズに使用。
 - `LEAP_EXAMPLE_DATA`: **2,000 語分（ID 1〜2000）**。例文クイズ・品詞バッジ用の軽量データ。
+- `LEAP_WORD_DETAILS[id].word` は全 2,300 語で `words_data.js` と一致させる。`patches/build_leap_data.js` の `parseHead()` は `vending machine` / `according to` / `afterward(s)` / `on behalf of ~` のような複数語・括弧付き見出しも切り出し、`〜` を `~` に正規化する（2026-12-25 に 887・999・1399・1400 の不一致を修正）。
+- 例文の `【…】` 変換は `looksLikeTarget()` が不規則活用（froze / sold / wore / wept / woke / swept / shrunk / media / criteria / millennia）と句（cope with → coping with）も対象語として扱う。2026-12-25 に未変換だった 39 例を `【…】`・`hasBlank` 付きに修正し、323 の余分な `[at]`、292・1962 の入れ子括弧も直した。
+- 例文の `ja` は空にしない（No.482 ②・No.1366 ①の訳抜けを補完。`LEAP_EXAMPLE_DATA` の 1366 も補完）。`tests/examples-data.test.js` が `word` 不一致・未変換の対象語括弧・空欄不整合・訳抜けを検査する。
 - ID 2001〜2300 は「語義＋詳細（IPA/語義/コラム）」のみで、例文クイズ対象外。
 
 ### 3.3 参考資料 `reference_data.js`
@@ -234,8 +237,8 @@ const KOBUN_PARTS = [
 - 範囲表記は `numStart` / `numEnd`（冊内番号）を使う。未定義でも `id - 10000` で補完する。
 - 構成は `docs/古文単語330_追加構想.md` の 5章330語（103=敬語30語、104=入試重要100語、105=入試攻略50語）で完成。
 - **詳細データ**: `kobun/kobun_details_data.js` の `KOBUN_WORD_DETAILS`（`id` キー）。見出し漢字・活用/品詞・重要度（★1〜3）・コアイメージ・語義（`important` 付き）・解説/入試/関連（`notes[{label,text}]`）・例文（原文・現代語訳・出典・補足・`prompt`/`answer`）を持つ。`js/core.js` の読み込み時に各語の `detail` と `pos` へ紐づける。
-- 例文は 330 語中 329 語に計 698 件（No.254 は原本のページ欠損で例文なし）。うち見出し語の訳に対応し空所を作れる 666 件を例文クイズに使い、関連語の例文や `【…】` の無い例文は辞典表示のみ（328 語が出題対象。No.32・No.254 は例文クイズ対象外）。原文の `【…】` が空所・強調の対象。
-- 元データは `古文単語データ/*.txt`（Drive の「古文単語データ」13ファイル）。No.1〜293 は `node patches/build_kobun_details.js` で、No.294〜330 は `node patches/build_kobun_294_330.js` で生成する（どちらも生成物は手編集しない。後者は 1〜293 を保ったまま 294〜330 を差し替える追記専用スクリプト）。
+- 例文は 330 語中 329 語に計 698 件（No.254 は原本のページ欠損で例文なし）。うち見出し語の訳に対応し空所を作れる 667 件を例文クイズに使い、関連語の例文や `【…】` の無い例文は辞典表示のみ（329 語が出題対象。No.32 かたち ①は対応訳語が「連語「かたちを変ふ」」だが空所ありのため対象に含め、No.254 いうなり のみ対象外）。原文の `【…】` が空所・強調の対象。
+- 元データは `古文単語データ/*.txt`（Drive の「古文単語データ」13ファイル）。No.1〜293 は `node patches/build_kobun_details.js` で、No.294〜330 は `node patches/build_kobun_294_330.js` で生成する（どちらも生成物は手編集しない。後者は 1〜293 を保ったまま 294〜330 を差し替える追記専用スクリプト）。`patches/build_kobun_details.js` の `quizEligible` は対応訳語が `①`〜`⑳` のほか `連語「…」` の例文も対象にする。
 - No.294〜330 は元テキストの OCR 崩れを次のように手当てした: **No.303 ③**（原文に「やう」が残らず例文が成立しない）は例文から削除、**No.312 ②**（原文・訳から「はやう」が欠落）は訳の「すでに」に合わせて原文を補完。**No.311** は見出しが「副詞・名詞」の二品詞なので `form` を空にした。
 - `kobun/kobun_config.js` と `kobun/kobun_loader.js` は**未使用の足場**（`KOBUN_CONFIG.enabled = false`、`index.html` から読み込んでいない）。実装済みの統合は `index.html` 内の `SUBJECTS` / `applySubject()` 側。
 
@@ -292,9 +295,9 @@ const MOCK_TIER_LABELS = { 1: "最難関", 2: "難関", 3: "中堅", 4: "チャ�
 | 苦手 | そのスタイルの正答率 50% 未満 |
 | 学習中 | そのスタイルの正答率 50% 以上（定着条件は未達） |
 | 定着 | そのスタイルで正解 3 回以上 かつ 正答率 90% 以上 |
-| マスター | 単語全体の別枠（重複可）。英→日（`normal`/`context`/`listening`/`spelling` の合算）と日→英（`ja_to_en`）の**両方**で正解 3 回以上・正答率 90% 以上。分野別の状態（未学習/苦手/学習中/定着）はマスターに置き換えず、その分野の記録だけで判定する。フィルタで「マスター」を選ぶとマスター済みの語だけを表示し、他の状態と重なってもよい |
+| マスター | 単語全体の別枠（重複可）。英→日（`normal`/`context`/`listening`/`spelling` の合算）と日→英（`ja_to_en`）の**両方**で正解 3 回以上・正答率 90% 以上。**古文は `normal`（通常4択）と `context`（例文）の両方が定着でマスター。例文クイズの無い No.254 いうなり は `normal` のみでマスター**（`opts.kobun` / `hasContext`）。分野別の状態（未学習/苦手/学習中/定着）はマスターに置き換えず、その分野の記録だけで判定する。フィルタで「マスター」を選ぶとマスター済みの語だけを表示し、他の状態と重なってもよい |
 
-判定は `js/word-status.js` の `LeapWordStatus.statusOf()`（単語全体）と `statusOfStyle()`（分野別）に一元化している（`STRICT_MASTER = true`）。`isMastered()` は単語全体のマスターを別枠で判定する。辞典一覧・単語詳細・出題設定のフィルタでは、分野別の状態（未学習/苦手/学習中/定着）と別枠の「👑マスター」を重ねて表示し、マスター済みでもリスニング未プレイならリスニングは「未学習」のまま見える。**更新時にすでにマスターだった単語は、記録を 0 にしないため、英→日（`normal`）と和英（`ja_to_en`）に定着条件（3回以上・90%以上）を満たす記録を補って引き継ぐ（`ensureMasteredStyles()`・語ごと `styleMasterMigrated: true` で一度だけ）。** 新しくマスターになる語は実際の記録どおりで、補完はしない。読み込み時（`loadUserData`）とクラウド統合時（`mergeUsers`）に移行する。**旧データ（`byStyle` がない語）は、和英（`jaToEnStats`）の記録だけ残し、それ以外の分野は未学習（0）から始める。旧データですでに両方向マスターだった語は `mastered: true` を残してマスターを維持する**（`legacyMastered()`）。クラウド同期の `wordStats` 統合も `byStyle` を分野ごとに多い方の端末から残す。ロードマップの残り語数・Part 別進捗・フレンド比較の達成数は「定着以上」（`LeapWordStatus.isSettled()` / `statusOf()`）で数える。
+判定は `js/word-status.js` の `LeapWordStatus.statusOf()`（単語全体）と `statusOfStyle()`（分野別）に一元化している（`STRICT_MASTER = true`）。`isMastered()` は単語全体のマスターを別枠で判定する。辞典一覧・単語詳細・出題設定のフィルタでは、分野別の状態（未学習/苦手/学習中/定着）と別枠の「👑マスター」を重ねて表示し、マスター済みでもリスニング未プレイならリスニングは「未学習」のまま見える。**更新時にすでにマスターだった単語は、記録を 0 にしないため、英→日（`normal`）と和英（`ja_to_en`）に定着条件（3回以上・90%以上）を満たす記録を補って引き継ぐ（`ensureMasteredStyles()`・語ごと `styleMasterMigrated: true` で一度だけ）。** 新しくマスターになる語は実際の記録どおりで、補完はしない。読み込み時（`loadUserData`）とクラウド統合時（`mergeUsers`）に移行する。**旧データ（`byStyle` がない語）は、和英（`jaToEnStats`）の記録だけ残し、それ以外の分野は未学習（0）から始める。旧データですでに両方向マスターだった語は `mastered: true` を残してマスターを維持する**（`legacyMastered()`）。クラウド同期の `wordStats` 統合も `byStyle` を分野ごとに多い方の端末から残す。ロードマップの残り語数・Part 別進捗・フレンド比較の達成数は「定着以上」（`LeapWordStatus.isSettled()` / `statusOf()`）で数える。古文では `statusOf(stat, { kobun: true, hasContext })` のように語ごとのオプションを渡す（`hasContext` は例文クイズ対象の例文があるか）。`stylesFor(opts)` は古文で `["normal", "context"]` だけを返し、`summaryOf` / `aggregateOf` / `countStatuses`（id ごとのオプション関数も可）・`nextStep`・`recordAnswer`・`ensureMasteredStyles` が同じ条件を使う。辞典・単語詳細・出題設定・学習記録・クイズ回答時・クラウド統合/移行・フレンド比較（`tallyWordIds`）が同じオプションを渡す。
 
 ### 4.2 出題スタイル
 
@@ -302,13 +305,13 @@ const MOCK_TIER_LABELS = { 1: "最難関", 2: "難関", 3: "中堅", 4: "チャ�
 |---|---|---|
 | `normal`（通常4択） | 英単語を見て日本語の語義を4択で選ぶ | 選択肢表示前に「自力想起」の待ち時間（`brainFirstDelayMs()`: 通常1200ms / スプリント800ms） |
 | `context`（例文・文脈テスト） | 例文の空所に入る語を4択で選ぶ。和訳表示・例文読み上げあり | 英単語ゾーン。古文では同じ `context` を「📝 例文」として使い、古典の例文の空所に入る古語を4択で選ぶ |
-| `listening`（リスニング4択） | 見出し語を隠し、音声だけを聞いて日本語の語義を4択で選ぶ。解答後に見出し語・IPAを開示 | 英単語ゾーンのみ（古文は押すと案内を表示）。音声は `voiceEnabled` に関係なく出題時に自動再生（🔊で再再生） |
-| `spelling`（スペル入力） | 日本語の語義（＋品詞バッジ）を見て英単語を入力する。大文字・小文字は区別しない | 英単語ゾーンのみ（古文は押すと案内を表示）。選択肢は表示しない |
-| `ja_to_en`（和英4択） | 日本語の語義（＋品詞バッジ）を見て英単語を4択で選ぶ。解答後に見出し語・IPAを開示 | 英単語ゾーンのみ（古文は押さえると案内を表示）。音声は出題時に自動再生しない（答えが見えるため） |
-| `chunk`（🧩 チャンク） | 「頻出」コラムのコロケーションを穴埋めする。空欄の前後を英文で見せ、前置詞・動詞・名詞の4択を選ぶ。解答後にパターン全体と日本語訳を表示 | 英単語ゾーンのみ（古文は案内を表示）。頻出コラムのある単語だけを出題（455語・642パターン） |
+| `listening`（リスニング4択） | 見出し語を隠し、音声だけを聞いて日本語の語義を4択で選ぶ。解答後に見出し語・IPAを開示 | 英単語ゾーンのみ（古文ではボタンを表示せず計測しない）。音声は `voiceEnabled` に関係なく出題時に自動再生（🔊で再再生） |
+| `spelling`（スペル入力） | 日本語の語義（＋品詞バッジ）を見て英単語を入力する。大文字・小文字は区別しない | 英単語ゾーンのみ（古文ではボタンを表示せず計測しない）。選択肢は表示しない |
+| `ja_to_en`（和英4択） | 日本語の語義（＋品詞バッジ）を見て英単語を4択で選ぶ。解答後に見出し語・IPAを開示 | 英単語ゾーンのみ（古文ではボタンを表示せず計測しない）。音声は出題時に自動再生しない（答えが見えるため） |
+| `chunk`（🧩 チャンク） | 「頻出」コラムのコロケーションを穴埋めする。空欄の前後を英文で見せ、前置詞・動詞・名詞の4択を選ぶ。解答後にパターン全体と日本語訳を表示 | 英単語ゾーンのみ（古文ではボタンを表示せず計測しない）。頻出コラムのある単語だけを出題（455語・642パターン） |
 
 - 出題スタイルは `LEAP_QUIZ_STYLE_V1` に保存（`normal` / `context` / `listening` / `spelling` / `ja_to_en` / `chunk`。未知の値は `normal` にフォールバック）。
-- 古文ゾーンではスタイルボタンの文言を「📝 例文」に切り替える（スタイルボタンは `flex-wrap` の折り返しレイアウトで LEAP と共通。古文ではチャンク・音声・スペル・和英を無効化）。
+- 古文ゾーンではスタイルボタンを「通常4択」と「📝 例文」の2つだけ表示し、リスニング・スペル・和英・チャンクのボタンは `hidden` で画面から外す（`syncModeUi()`）。`setQuizStyle()` のガードも残し、単語詳細の分野別表・辞典の分野別判定も `stylesFor({ kobun: true })` で2分野だけを扱う。出題設定の説明文（`#quiz-status-note`）もゾーンごとに切り替える。
 - スペル入力では `quiz-spelling-box`（語義＋入力欄＋決定）を表示し、見出し語と選択肢を隠す。採点は `submitSpellingAnswer()` が入力値を突き合わせ、**コイン・EXP・苦手登録・実績・学習状況は4択と同じ `handleAnswer()` に委譲**する（学習記録の整合性を保つため）。解答後は見出し語・IPAを開示し、誤答時は「あなたの解答 / 正解」を表示する。
 - **入力補助**: 出題時に `focusSpellingInput()` で入力欄を自動フォーカスし、毎問の「入力欄タップ」を省く（`renderQuestion()` のスペル分岐から `requestAnimationFrame` + 40ms で呼ぶ。スペルボックスの余白をタップしてもフォーカスされる）。端末キーボードはそのまま使う（`lang="en"` / `autocapitalize="off"` / `enterkeyhint="go"`）。スマホではキーボードを英字（ABC）に切り替える必要がある旨を入力欄下に明記する。**アプリ内キーボード（`quiz-spelling-pad`）は 2026-11-28 に廃止**（端末標準キーボードで十分との判断）。出題語の文字数（`n文字`）を入力欄の横に表示する（`#quiz-spelling-length`）。リスニングでも `#quiz-listening-length` に同じ文字数ヒントを出す。
 
@@ -453,6 +456,7 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
 - 通常モード（ゲームモード `normal`）のクイズは、問題を表示するたびに `saveResumeState()` で現在地を保存する（模試・到達度テストは対象外）。
 - ホームに「⏯ 前回の続きがあります（範囲 ・ n / m 問目から）」バナー（`#home-resume-banner`）を出し、「つづきから」で `resumeQuiz()`、「破棄」で `discardResumeQuiz()`。
 - 再開は保存した単語 ID・並び・スタイル・スコア・誤答を復元して同じ問題から続ける（正解数・コンボ・コインも引き継ぐ）。1問目のみの状態（`index < 1`）はバナーを出さない。
+- **古文も再開対象**: `subject: "kobun"` の保存も `isResumable()` を通し、同じ古文ゾーンでバナー表示・`resumeQuiz()`（`normal` / `context`、単語 ID 10001〜10330、範囲ラベル）から再開できる。LEAP と古文の保存は `subject` で区別し、別ゾーンの保存ではバナーを出さない。
 - **上書きは「2問目以降に進んだとき」だけ。** 新しいクイズを開始して1問目を表示しただけでは、前回の保存を消さない（`LeapQuizResume.canOverwrite(index)` が `index === 0` を拒否）。別のクイズを始め直してホームに戻っても、前回の「つづき」バナーは残る。
 - **完走／中断時は、いま終えたクイズの保存だけを削除する**（`clearResumeStateIfCurrent()` → `LeapQuizResume.matchesQuiz()`）。別のクイズの保存は残る（例: 1問だけの別クイズを完了しても上書き・削除されない）。
 - 保存形式・妥当性・上書き可否は DOM 非依存の `js/quiz-resume.js`（`LeapQuizResume`）に集約し、`tests/resume.test.js` で検証する。
@@ -526,16 +530,18 @@ expRequiredForLevel(level) = 100 + (level - 1) * 50
 - 行タップで**単語詳細シート**: 見出し語・IPA・品詞バッジ・語義（タグ付き）・コラム/頻出・例文（和訳ハイライト・読み上げ）・学習状況バッジ。
 - 古文の行は `num`（冊内番号）を表示し、読みが異なる場合は「読み：〜」を添える。
 - 古文の詳細シートは「古文情報」カードに **読み・見出し漢字・活用/品詞・重要度（★）・収録章・単語番号** を出し、語義（重要な語義は太字）・コアイメージ・解説/入試/関連・例文（原文＋訳＋出典＋補足、`【…】` をハイライト）を表示する。例文は 🔊 で `ja-JP` 読み上げ（LEAP の品詞・IPA・コラム欄は出さない）。
+- **古文まとめ・付録のクイズ表示**: `KOBUN_REFERENCE_TEXT` の `□` 問題（全83問）は、設問・本文・選択肢を先に表示し、`→` 以降の解答・訳は `<details>`（初期状態は閉じ）にまとめる。`{{…}}` は傍線部（下線）、`[ ]` は重要語・正解（赤太字）。入試古文実践講義1〜3の例題には `{{…}}` で傍線部を付ける。
 
 ### 5.1 本誌ビュー（`js/dict-book.js`）
 
-LEAP 本誌の見開きを再現して読み進めるビュー。
+LEAP 本誌／古文単語330 の見開きを再現して読み進めるビュー（現在のゾーン `ALL_WORDS` が対象）。
 
-- **開き方**: 辞典ヘッダーの「📖 本誌」（`openDictBook()`）、または単語詳細シートの「📖 本誌ビュー」（`openDictBookFromDetail()`、`currentDetailWord` の単語から開く）。
-- **紙面**: 見開き1組＝8語（左4語/右4語）。1語＝本誌の1エントリを3カラムで再現（左＝淡い青のパネルに番号・見出し語・IPA・品詞、中＝品詞の赤い小枠＋語義①〜（赤）・▸付きの頻出/派生メモ、右＝①②の例文と訳、`【…】` を赤太字）。各ページ上部に赤いリボンのセクション見出し、右ページ上部に `Active Vocabulary（基幹語）` の running head、左右ページの外側下にノンブル、右端に Part の縦タブ。データは `LEAP_WORD_DETAILS` の `ipa` / `senses` / `notes` / `examples` を使う。
-- **ページめくり**: `dictBookStep(±1)` で前後のページへ。ボタン／左右スワイプ（45px以上）／←→キー、Esc で閉じる。めくりは 0.16s のスライド＋フェードのみ（`flip-next` / `flip-prev`、演出OFF・`prefers-reduced-motion` では即時）。位置は `LEAP_DICT_BOOK_POS_V1` に保存し、開いた語は `db-entry--current` でハイライトする。
-- **レイアウト**: **見開き1組＝1ページ（紙面ページ `pageIndex`、1ページ=4語）**として数える。768px 以上は見開き（左4語＋右4語）、未満は片面（4語）を縦積み。カウンタは `p.12–13 / 全575ページ` のように紙面ページで表す。本誌らしさを優先し、ダークモードでも紙面は明るいまま。古文単語は英語編の本誌対象外として除外する。
-- **発音（🔊）**: 各単語カードの見出し語の右にある 🔊 を押すと、その語を `en-US`・rate 0.9 で読み上げる（`dictBookSpeak(id)` → index.html の `speakEnglish()`、全画面共通）。読み上げの可否は端末の音声合成に依存し、非対応環境ではトーストで知らせる。
+- **開き方**: 辞典ヘッダーの「📖 本誌」（`openDictBook()`）、または単語詳細シートの「📖 本誌ビュー」（`openDictBookFromDetail()`、`currentDetailWord` の単語から開く）。古文ゾーンでも同じボタンから古文単語の本誌ビューが開く。
+- **紙面（LEAP）**: 見開き1組＝8語（左4語/右4語）。1語＝本誌の1エントリを3カラムで再現（左＝淡い青のパネルに番号・見出し語・IPA・品詞、中＝品詞の赤い小枠＋語義①〜（赤）・▸付きの頻出/派生メモ、右＝①②の例文と訳、`【…】` を赤太字）。各ページ上部に赤いリボンのセクション見出し、右ページ上部に `Active Vocabulary（基幹語）` の running head、左右ページの外側下にノンブル、右端に Part の縦タブ。データは `LEAP_WORD_DETAILS` の `ipa` / `senses` / `notes` / `examples` を使う。
+- **紙面（古文）**: `dict-book--kobun` を付けた縦書きの見開き。右ページから左ページへ読み、1ページ2語（見開き4語）を右から左へ並べる。クリーム色の紙面に、縦書き（`writing-mode: vertical-rl`）の大きな見出し語、黒い番号バッジ、重要度★、色付きの円形シール、赤い①・語義、赤枠の POINT（コア・解説・入試・関連）、例文（原文の `【…】` を赤太字、訳・出典・補足）。ページ外側に縦書きの「古文単語330 読解必修語」と章ラベル、外側下にノンブル。バータイトルは「古文単語330 本誌ビュー」。データは `KOBUN_WORD_DETAILS` の `reading` / `kanji` / `pos` / `form` / `frequency` / `senses[{mark,text}]` / `core` / `notes` / `examples[{sentence,ja,source,note}]` を使う。
+- **ページめくり**: `dictBookStep(±1)` で前後のページへ。ボタン／左右スワイプ（45px以上）／←→キー、Esc で閉じる。めくりは 0.16s のスライド＋フェードのみ（`flip-next` / `flip-prev`、演出OFF・`prefers-reduced-motion` では即時）。位置は LEAP が `LEAP_DICT_BOOK_POS_V1`、古文が `LEAP_KOBUN_DICT_BOOK_POS_V1` に保存し、開いた語は `db-entry--current` でハイライトする。
+- **レイアウト**: 紙面ページ `pageIndex` で位置を数える。LEAP は1ページ=4語（見開き8語）、古文は1ページ=2語（見開き4語、右ページが前のページ）。768px 以上は見開き、未満は片面。カウンタは `p.12–13 / 全575ページ`（古文は `p.28–29 / 全165ページ`）のように紙面ページで表す。本誌らしさを優先し、ダークモードでも紙面は明るいまま。
+- **発音（🔊）**: 各単語カードの見出し語の右にある 🔊 を押すと読み上げる（`dictBookSpeak(id)`）。LEAP は `speakEnglish(w.word, { lang: "en-US", rate: 0.9 })`。古文は `speakQuizWord(w)`（`ja-JP`・`LeapKobunReading` の現代仮名遣い、無ければ `speakEnglish` にフォールバック）。読み上げの可否は端末の音声合成に依存し、非対応環境ではトーストで知らせる。
 
 ---
 
@@ -547,6 +553,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 - 60秒・4択。出題形式は「接辞＋語根 → 完成単語の意味」。
 - 正解でスコア・コンボ。誤答でコンボリセット。終了後にベスト記録を表示。
 - 記録は `userData.affixStats` に保存。
+- 古文ゾーンではホームのメニュータイル `#home-affix-tile` を非表示にし、`openAffixHub()` も「語源ラッシュはLEAP専用です」の案内で止める（古文では語源ラッシュを提供しない）。
 
 ### 6.2 接辞神経衰弱（`screen-affix-memory`）
 
@@ -612,9 +619,9 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 ## 7.5 学習記録（`screen-stats`）
 
 - ホームの「📊 学習記録（カレンダー）」から `navigate("screen-stats")` で開き、`renderStatsScreen()` が描画する。対象は**現在のゾーン**。
-- **集計カード**: 連続学習（`userData.streak`）／累計解答（`LeapWordStatus.lifetimeAnswers(userData)` = `dailyLog` 合計・`wordStats` 合計・`totalAnswers` の最大）／マスター語数・定着語数・苦手語数（現在のゾーンの `ALL_WORDS` を `LeapWordStatus.statusOf()` の単語全体判定で数える。苦手は `weakWords` ではなく状態が `weak` の語）。**単語詳細・フレンド比較の「累計解答」も同じ関数**を使う。
+- **集計カード**: 連続学習（`userData.streak`）／累計解答（`LeapWordStatus.lifetimeAnswers(userData)` = `dailyLog` 合計・`wordStats` 合計・`totalAnswers` の最大）／マスター語数・定着語数・苦手語数（現在のゾーンの `ALL_WORDS` を `LeapWordStatus.statusOf()` の単語全体判定で数える。古文は語ごとに `{ kobun: true, hasContext }` を渡す。苦手は `weakWords` ではなく状態が `weak` の語）。**単語詳細・フレンド比較の「累計解答」も同じ関数**を使う。
 - **学習カレンダー**: 直近12週（今日を含む・日曜始まり・最大84日）のヒートマップ。`userData.dailyLog` の日別解答数で色を段階分け（0 / 1–9 / 10–29 / 30–59 / 60+）。セルの `title` に日付と解答数を表示。スタイルは `assets/css/app.css` の `.cal-cell`（ダークモードは `html.dark` / `data-theme="dark"` で上書き）。
-- **Part別の定着率**: 現在のゾーンの有効 Part ごとに、定着＋マスター語数・割合バー（濃色＝マスター／淡色＝定着）・学習済み語数・内訳を表示。
+- **Part別の定着率**: 現在のゾーンの有効 Part ごとに、定着＋マスター語数・割合バー（濃色＝マスター／淡色＝定着）・学習済み語数・内訳を表示。古文では見出しを「章別の定着率（定着＋マスター）」、対象なしを「対象の章がありません。」に切り替える。
 - **記録の仕組み**: `bumpDailyLog()` がクイズの1問解答ごと（正誤共通）に `dailyLog[today]` を +1 する。400日を超えた古い記録は削除。
 - 端末間の統合では同じ日付の解答数を**大きい方（max）**で採用する（合算による二重計上を避けるため）。
 
@@ -735,7 +742,7 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 | `LEAP_SELECTED_PARTS_V1` | 英単語で選択中の Part ID 配列 |
 | `LEAP_KOBUN_SELECTED_PARTS_V1` | 古文で選択中の Part ID 配列 |
 | `LEAP_CUSTOM_RANGE_V1` / `LEAP_KOBUN_CUSTOM_RANGE_V1` | カスタム ID 範囲（開始・終了） |
-| `LEAP_QUIZ_STYLE_V1` | `"normal"` / `"context"` / `"listening"` / `"spelling"` / `"ja_to_en"` |
+| `LEAP_QUIZ_STYLE_V1` | `"normal"` / `"context"` / `"listening"` / `"spelling"` / `"ja_to_en"` / `"chunk"`（古文は `"normal"` / `"context"` のみ） |
 | `LEAP_QUIZ_RESUME_V1` | 中断したクイズの再開情報（`{ v, subject, ids[], index, style, label, correctCount, combo, maxCombo, earnedCoins, earnedExp, score, mistakeIds[], isDaily, isWeak, savedAt }`） |
 | `LEAP_FEEDBACK_V1` | 正誤の効果音・バイブ（`"0"` でOFF。未設定はON） |
 | `LEAP_MOTION_V1` | 演出アニメーション・紙吹雪（`"1"` / `"0"`。未設定は OS の `prefers-reduced-motion` に連動） |
@@ -747,6 +754,8 @@ LEAP 本誌の見開きを再現して読み進めるビュー。
 | `LEAP_QUIZ_STATUS_FILTER_V2` / `_V1` | 旧形式（全スタイル共通の配列／単一値）。V3 が無いときだけ読み、全スタイルへコピーする |
 | `LEAP_DICTIONARY_FILTER_V1` | 辞典の Part / ID範囲 / 学習状況フィルタ |
 | `LEAP_DICT_FILTER_OPEN_V1` | 辞典フィルタパネルの開閉 |
+| `LEAP_DICT_BOOK_POS_V1` | LEAP 本誌ビューの位置（`{ id }`） |
+| `LEAP_KOBUN_DICT_BOOK_POS_V1` | 古文単語 本誌ビューの位置（`{ id }`） |
 | `LEAP_AFFIX_TYPE_V1` | 語源ラッシュの接頭辞/接尾辞 |
 | `LEAP_PWA_BANNER_DISMISSED_V1` | PWA バナーを閉じたか |
 | `LEAP_APP_CACHE_VER` | アプリのキャッシュバージョン（`APP_VER` と比較） |
@@ -1098,7 +1107,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 ├── assets/
 │   └── css/app.css            アプリ固有 CSS（旧 index.html 内の <style> ほか）
 ├── manifest.json              PWA マニフェスト
-├── sw.js                      Service Worker（キャッシュ leap-v136 / Network-First）
+├── sw.js                      Service Worker（キャッシュ leap-v141 / Network-First）
 ├── words_data.js              LEAP_WORDS_DATA（2,300語）
 ├── examples_data.js           LEAP_WORD_DETAILS（2,300語）+ LEAP_EXAMPLE_DATA（2,000語）
 ├── reference_data.js          LEAP_REFERENCE_DATA（5章）
@@ -1113,6 +1122,7 @@ window.LEAP_SUPABASE_CONFIG = { url: "https://xxxx.supabase.co", anonKey: "sb_pu
 │   └── kobun_loader.js        未使用の統合ヘルパー（window.KOBUN）
 ├── tests/
 │   ├── resume.test.js        「つづきから」の保存・検証・上書き可否の単体テスト
+│   ├── examples-data.test.js 例文・単語詳細データの整合性検査テスト
 │   └── cloud-merge.test.js   苦手単語・克服記録のクラウド統合の単体テスト
 ├── docs/
 │   ├── 古文単語330_追加構想.md  古文5章330語の設計・実装手順メモ
@@ -1168,6 +1178,7 @@ node patches/build_leap_data.js
 
 # ロジックの単体テスト（依存パッケージなし）
 node tests/resume.test.js       # つづきからの保存・上書き可否
+node tests/examples-data.test.js # 単語詳細・例文データの整合性
 node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統合
 ```
 
@@ -1223,6 +1234,8 @@ node tests/cloud-merge.test.js  # 苦手単語・克服記録のクラウド統�
 
 | 日付 | 変更内容 |
 |---|---|
+| 2026-12-25 | 📜 **古文本誌ビューを縦書きに刷新＋例文データ・古文の「つづきから」を修正**。① 古文の本誌ビューを参考書の紙面に合わせた縦書き見開きに変更（`dict-book--kobun`）。右ページから左ページへ読み、1ページ2語（見開き4語）、`writing-mode: vertical-rl` の大きな見出し語・重要度★・番号バッジ・色付き円形シール・赤い語義・赤枠 POINT（コア/解説/入試/関連）・例文（`【…】` 赤太字）・外側の縦書き章ラベル「古文単語330 読解必修語」・外側下のノンブル。最終ページの単独ページでは空の対向ページを番号なしにし、カウンタも `p.165 / 全165ページ` にした。LEAP の本誌ビューは従来どおり。② `examples_data.js` の未変換の対象語括弧 39 例（`aging` / `sold` / `coping with` 等）を `【…】`・`hasBlank`・`prompt` 付きに修正し、323 の余分な `[at]`、292・1962 の入れ子括弧も修正。`patches/build_leap_data.js` の `parseHead()` を複数語・括弧付き見出し（`vending machine` / `according to` / `afterward(s)` / `on behalf of ~`）対応にし、`LEAP_WORD_DETAILS.word` の不一致 4 件（887・999・1399・1400）を解消。`looksLikeTarget()` に不規則活用と句の判定を追加。③ 例文の訳抜け 2 件（No.482 ②・No.1366 ①）と `LEAP_EXAMPLE_DATA[1366].ja` を補完。④ 古文 No.32 かたち ①を `quizEligible: true` にし（`build_kobun_details.js` は `連語「…」` の対応訳語も対象）、例文クイズ対象は 667 件・329 語に増加（No.254 は例文なしのまま）。⑤ `js/quiz-resume.js` から古文除外を削除し、古文クイズも「つづきから」で再開可能に（`tests/resume.test.js` の期待値を更新）。⑥ `tests/examples-data.test.js` を追加し、`word` 不一致・未変換の対象語括弧・空欄不整合・訳抜けを機械検査。`updates_data.js` v113 追加。`APP_VER=leap-v117-kobun-vertical` / `CACHE=leap-v141`。|
+| 2026-12-25 | 🖋️ **古文の学習体験と表示の修正**。① 古文のマスター条件を `LeapWordStatus.statusOf(stat, { kobun: true, hasContext })` で「通常4択（`normal`）と例文（`context`）の両方が定着。例文クイズの無い語（No.32・No.254）は通常4択のみ」に変更し、`isMastered` / `nextStep` / `summaryOf` / `aggregateOf` / `countStatuses`（id ごとのオプション関数対応）/ `recordAnswer` / `ensureMasteredStyles` / `stylesFor` を追加。辞典・単語詳細・出題設定・学習記録・クイズ回答時・クラウド統合/移行・フレンド比較に同じオプションを適用。② `js/dict-book.js` を古文単語330に対応（`ALL_WORDS` / `KOBUN_WORD_DETAILS`、読み・漢字・品詞/活用・語義・コア・解説・例文・出典、`ja-JP` 読み上げ、`LEAP_KOBUN_DICT_BOOK_POS_V1`、タイトル・running head・章タブ）。③ 古文ではリスニング・スペル・和英・チャンクのボタンを `hidden` にし（`syncModeUi`）、単語詳細の分野別表・辞典の判定を `stylesFor` で通常4択／例文の2分野に限定。出題設定の説明文 `#quiz-status-note` をゾーン別に切り替え、学習記録の古文時見出しを「章別の定着率（定着＋マスター）」に変更。④ 古文まとめ・付録の `□` クイズ全83問で、解答・訳（`→` 以降）を初期状態で閉じた `<details>` に格納。`{{…}}` を下線（傍線部）として表示し、入試古文実践講義1〜3の例題に傍線を追加（`kobun/kobun_reference_data.js`・元データ `古文単語データ/code_artifact.txt` を同期）。⑤ 古文ゾーンで `#home-affix-tile` を非表示にし、`openAffixHub()` をガード。⑥ 使い方ガイドの学習状況を5段階（未学習／苦手／学習中／定着／マスター）の正しい説明に修正し、復習登録の文言・例文/文脈等の対応・Part／章表記を調整。`js/core.js` の `syncModeUi()` で出題範囲画面の案内文（`#quiz-select-hint`）を古文では「1章・10問・通常4択」に切り替え、`index.html`・`js/roadmap.js` の「Part期限」を「範囲期限」に統一。⑦ No.283 apply の例文を `【applies】`（緑字）・`prompt` 空欄・`answer: "applies"`・`hasBlank: true` に修正し、`LEAP_EXAMPLE_DATA` の en も地の文に変更。`patches/build_leap_data.js` の `looksLikeTarget()` に y→i（applies 等）と語尾 e 脱落（-ing/-ed）を追加。`updates_data.js` v112 追加。`APP_VER=leap-v116-kobun-fixes` / `CACHE=leap-v140`。|
 | 2026-12-18 | 🔍 **全画面の表示数字・内部集計のずれを横断修正**。① ホームの「学習した単語」を現在のゾーンの解答済み語（`getWordStatus` が未学習以外）に統一し、苦手バナーに学習状況と同じ `weak` 語数と復習キュー語数を分けて表示。② デイリーのバッジを「最大490コイン」に修正し、結果画面の「2倍ボーナス」を「デイリーボーナス込み」に修正。③ 結果画面・共有カードの「前回比」を過去最高ではなく直前の記録（`scoreHistory[1]`）と比較。④ 共有URL・共有文の分母を終了理由（時間切れ・サドンデス・中断）に応じて `answeredCount` にし、共有カードの出題スタイルに和英・チャンクを追加。⑤ 新規 `userData.totalCorrect` / `correctLog` を追加し、`grantCorrectAnswerReward()` で実際の正解だけを記録。`js/weekly-ranking.js` `periodStats()`・`js/quests.js` `counters()`・`js/leaderboard.js` `quickStatsExtras()`・`js/ui-stats-dict.js` `_totalCorrect()` / `first_correct` の EXP 換算を廃止（旧データの日は `expLog ÷ 10` で補完）。`js/word-status.js` に `lifetimeCorrect()` を追加し、`tests/weekly-ranking.test.js`・`tests/quests.test.js`・`tests/leaderboard.test.js`・`tests/word-status.test.js` にテスト追加。`js/cloud-sync.js` の統合に `totalCorrect`・`correctLog` を追加し、対戦報酬EXPは正解数に含めない。⑥ フレンド比較の `last7Dates()` をローカル日付に修正。⑦ `buildFriendWeakRanking()` を `LeapWordStatus.statusOf()` の `weak` のみに統一。⑧ `friendQuickStats()` は進捗データがあれば現在の実装で再計算し、実績は現行 `ACHIEVEMENTS` に存在するIDだけ数える。⑨ `js/mock-exam.js` の `mockDeviationView()` はサーバー集計を優先し、履歴・保存画像も同じ値に統一。`mockRecordHistory()` は `mockDeviationView()` を使用。オフライン模試の `range_label` を古文では「古文 全5章」に修正。⑩ 実績の名称・条件を修正（`mastered_*` は「3回正解した◯語」、`kobun_master_*` は「古文を3回正解した◯語」、`kobun_50` は1章のID範囲だけ、`kobun_150` は「150語学習する」）。学習済み判定に `total > 0`（または byStyle の出題）を要求する `_hasPlayedStat()` / `_learnedCount()` を追加し、`_partCoverage()`・単語系実績・進捗に適用。`index.html` の `cloud-sync.js?v=leap-v115`・`quiz-engine.js?v=leap-v115`。`SERVICE.md` 本文（4.6・4.7・4.10・クエスト・週間ランキング・保存形式・マージ・公開集計）更新。`updates_data.js` v111 追加（v72 の最大コイン表記も490に修正）。`APP_VER=leap-v115-all-screens-count-audit` / `CACHE=leap-v139`。|
 | 2026-12-18 | 🔎 **学習状況まわりの数字を横断確認して揃えた**。① `js/quiz-engine.js` に `statusFilterEligiblePool(pool, style)` を追加し、通常の語数・該当語数・出題プールのすべてを「その出題スタイルで出題できる語」（例文あり、チャンクは頻出コラムあり）に揃えた。古文の例文モードでヒントが `hasKobunExample`、実際の出題が `getContextData` と別条件だったため、ヒントも `getContextData` 基準（ラベルは「出題可」）に統一。チャンクのヒントに「チャンク出題可 n 語」を表示。② 学習記録（`renderStatsScreen`）のマスター・定着・苦手カウントを `LeapWordStatus.statusOf()` の単語全体判定に統一し、苦手は `weakWords` ではなく状態が `weak` の語を数えるよう修正（`weakWords` は復習キュー用として維持）。Part別カウントも同じ関数を使用。③ `js/cloud-sync.js` の `tallyWordIds()` が `total` 0 の旧マスター記録を先に未学習扱いしていたのを、`statusOf()` で判定してから未学習を分ける順序に修正（フレンド比較の内訳）。`index.html` の `cloud-sync.js?v=leap-v114`・`quiz-engine.js?v=leap-v114`。`SERVICE.md` 更新。`updates_data.js` v110 追加。`APP_VER=leap-v114-status-counts-audit` / `CACHE=leap-v138`。|
 | 2026-12-18 | 🎯 **学習状況フィルタの語数と絞り込み結果を一致させた**。`js/quiz-engine.js` の `updateQuizStatusHint()`（該当語数・例文ありの該当語数）と `startQuiz()`（出題プールの絞り込み）が `wordMatchesStatuses()` に `style` を渡しておらず、チップの語数（出題スタイル別の `statusOfStyle()`）と該当語数・実際の出題（単語全体の `statusOf()`）が食い違っていた（例: チップは「学習中 118」なのに該当 0 語、定着の語数とマスターの重なりも不一致）。`effectiveQuizStyle()` を渡して全箇所を同じ判定に揃えた。`index.html` の `quiz-engine.js?v=leap-v113`。`SERVICE.md` 更新。`updates_data.js` v109 追加。`APP_VER=leap-v113-status-filter-style` / `CACHE=leap-v137`。|

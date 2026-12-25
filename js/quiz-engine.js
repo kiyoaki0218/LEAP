@@ -2248,9 +2248,14 @@
         : Object.keys(log).reduce((sum, k) => sum + (Number(log[k]) || 0), 0);
       const words = ALL_WORDS || [];
       const stats = userData.wordStats || {};
-      const statusOfWord = (id) => (typeof LeapWordStatus !== "undefined" && LeapWordStatus.statusOf)
-        ? LeapWordStatus.statusOf(stats[id])
-        : getWordStatus(id);
+      const statusOptsFor = (w) => (currentSubject === "kobun")
+        ? { kobun: true, hasContext: hasKobunExample(w) }
+        : undefined;
+      const statusOfWord = (id) => {
+        if (typeof LeapWordStatus === "undefined" || !LeapWordStatus.statusOf) return getWordStatus(id);
+        const w = words.find(x => x.id === id);
+        return LeapWordStatus.statusOf(stats[id], statusOptsFor(w));
+      };
       // 学習状況フィルタ・辞典と同じ「単語全体」の判定で数える（苦手も weakWords ではなく状態から数える）
       let mastered = 0, settled = 0, weak = 0;
       words.forEach(w => {
@@ -2266,6 +2271,12 @@
       setText("stats-mastered", String(mastered));
       setText("stats-settled", String(settled));
       setText("stats-weak", String(weak));
+      const partsTitle = document.getElementById("stats-parts-title");
+      if (partsTitle) {
+        partsTitle.textContent = currentSubject === "kobun"
+          ? "章別の定着率（定着＋マスター）"
+          : "Part別の定着率（定着＋マスター）";
+      }
       const zoneBadge = document.getElementById("stats-zone-badge");
       if (zoneBadge) {
         zoneBadge.textContent = currentSubject === "kobun" ? "古文" : "LEAP";
@@ -2312,7 +2323,7 @@
         if (!parts.length) {
           const empty = document.createElement("p");
           empty.className = "text-[11px] text-slate-400";
-          empty.textContent = "対象のPartがありません。";
+          empty.textContent = currentSubject === "kobun" ? "対象の章がありません。" : "対象のPartがありません。";
           wrap.appendChild(empty);
         }
         parts.forEach((p) => {
@@ -2326,7 +2337,7 @@
           row.className = "space-y-1";
           row.innerHTML = `
             <div class="flex items-center justify-between gap-2 text-[11px]">
-              <span class="min-w-0 truncate font-bold text-slate-700">${escapeHtml(p.name || `Part ${p.id}`)}</span>
+              <span class="min-w-0 truncate font-bold text-slate-700">${escapeHtml(p.name || (currentSubject === "kobun" ? `章 ${p.id}` : `Part ${p.id}`))}</span>
               <span class="shrink-0 text-slate-500 tabular-nums"><span class="font-extrabold text-emerald-700">${m + s}</span>/${total}語 ・ ${rate}%</span>
             </div>
             <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden flex">
@@ -2631,7 +2642,10 @@
       // 出題スタイル別（通常・例文・音声・スペル・和英）の内訳を残す。
       // 既存の total/correct（全スタイル合算）と jaToEnStats は後方互換のためそのまま維持する。
       if (typeof LeapWordStatus !== "undefined" && LeapWordStatus.recordAnswer) {
-        LeapWordStatus.recordAnswer(userData.wordStats[q.word.id], activeQuizStyle(), !!selectedOption.isCorrect);
+        const answerOpts = (currentSubject === "kobun")
+          ? { kobun: true, hasContext: hasKobunExample(q.word) }
+          : undefined;
+        LeapWordStatus.recordAnswer(userData.wordStats[q.word.id], activeQuizStyle(), !!selectedOption.isCorrect, answerOpts);
       }
       // 和英4択の正誤は4択と共通の記録に加えて、別枠（jaToEnStats）にも残す
       if (activeQuizStyle() === "ja_to_en") {

@@ -174,7 +174,7 @@ function parseEntry(num, block) {
           ja: "",
           source: "",
           note: "",
-          quizEligible: (new RegExp("^[" + CIRCLED + "]$")).test(senseMark)
+          quizEligible: (new RegExp("^[" + CIRCLED + "]$")).test(senseMark) || /^連語「[^」]+」$/.test(senseMark)
         };
         entry.examples.push(current);
         return;

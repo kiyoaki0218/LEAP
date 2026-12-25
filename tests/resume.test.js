@@ -81,12 +81,13 @@ test("canOverwrite: 1問目(index 0)では上書きしない", () => {
   assert.strictEqual(R.canOverwrite(4), true);
 });
 
-test("isResumable: 2問目以降だけ・同一ゾーンだけ・古文は不可", () => {
+test("isResumable: 2問目以降だけ・同一ゾーンだけ・古文も再開できる", () => {
   const p = R.buildPayload(baseQuiz);
   assert.strictEqual(R.isResumable(p, "leap"), true);
   assert.strictEqual(R.isResumable({ ...p, index: 0 }, "leap"), false);
   assert.strictEqual(R.isResumable(p, "kobun"), false);
-  assert.strictEqual(R.isResumable({ ...p, subject: "kobun" }, "kobun"), false);
+  assert.strictEqual(R.isResumable({ ...p, subject: "kobun", ids: [10001, 10002, 10003], style: "context" }, "kobun"), true);
+  assert.strictEqual(R.isResumable({ ...p, subject: "kobun", index: 0 }, "kobun"), false);
   assert.strictEqual(R.isResumable({ ...p, v: 9 }, "leap"), false);
 });
 

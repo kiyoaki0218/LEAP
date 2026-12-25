@@ -64,10 +64,9 @@
     return Number(currentIndex) >= 1;
   }
 
-  // いま見ているゾーンで「つづきから」を出してよいか（古文は対象外）
+  // いま見ているゾーンで「つづきから」を出してよいか（LEAP・古文の両方に対応）
   function isResumable(payload, subject) {
     if (!isValid(payload)) return false;
-    if (payload.subject === "kobun") return false;
     if (payload.subject !== normalizeSubject(subject)) return false;
     return payload.index >= 1;
   }

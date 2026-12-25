@@ -36,7 +36,7 @@ function stripBrackets(s) {
 
 function parseHead(head) {
   const text = head.replace(/^\s+/, "");
-  let m = text.match(/^([^\s\u3000]+)\s*\[([^\]]*)\]\s*([\s\S]*)$/);
+  let m = text.match(/^([A-Za-z][A-Za-z0-9()~〜.\-'’ ]*?)\s*\[([^\]]*)\]\s*([\s\S]*)$/);
   let word = "";
   let ipa = "";
   let rest = text;
@@ -49,7 +49,8 @@ function parseHead(head) {
     word = (sp[0] || "").trim();
     rest = text.slice(word.length).trim();
   }
-  word = word.replace(/^[【（(]+|[】）)]+$/g, "").trim();
+  if (/^[【（(].*[】）)]$/.test(word)) word = word.slice(1, -1).trim();
+  word = word.replace(/〜/g, "~").trim();
 
   // 品詞の後ろに発音記号が来る形式（例: increase 自動：[inkríːs]）に対応
   const ipaTokens = [];
@@ -109,12 +110,42 @@ function escapeRegExp(s) {
   return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+const IRREGULAR_FORMS = {
+  freeze: ["froze", "frozen"],
+  sell: ["sold"],
+  wear: ["wore", "worn"],
+  weep: ["wept"],
+  wake: ["woke", "woken"],
+  sweep: ["swept"],
+  shrink: ["shrank", "shrunk", "shrunken"],
+  medium: ["media"],
+  criterion: ["criteria"],
+  millennium: ["millennia"]
+};
+
 function looksLikeTarget(token, word) {
-  const t = String(token || "").toLowerCase().replace(/[^a-z-]/g, "");
-  const w = String(word || "").toLowerCase().replace(/[^a-z-]/g, "");
-  if (!t || !w) return false;
-  if (t === w || t.startsWith(w) || w.startsWith(t)) return true;
-  return t.length >= 3 && w.length >= 3 && (t.includes(w) || w.includes(t));
+  const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z -]/g, " ").replace(/\s+/g, " ").trim();
+  const singleMatch = (t, w) => {
+    if (!t || !w) return false;
+    if (t === w || t.startsWith(w) || w.startsWith(t)) return true;
+    // y → i + es/ed/er/est（apply→applies, vary→varies, early→earlier）
+    if (w.length >= 3 && w.endsWith("y")) {
+      const stem = w.slice(0, -1) + "i";
+      if (t.startsWith(stem) && /^(?:es|ed|er|est|ly)(?:\s|$)/.test(t.slice(stem.length))) return true;
+    }
+    // 語尾の e を落とす -ing / -ed（age→aging, decline→declining, cope with→coping with）
+    if (w.length >= 3 && w.endsWith("e")) {
+      const stem = w.slice(0, -1);
+      if (t === stem + "ing" || t === stem + "ed" || t.startsWith(stem + "ing ") || t.startsWith(stem + "ed ")) return true;
+    }
+    if ((IRREGULAR_FORMS[w] || []).includes(t)) return true;
+    return t.length >= 3 && w.length >= 3 && (t.includes(w) || w.includes(t));
+  };
+  const t = norm(token);
+  const w = norm(word);
+  const tFirst = t.split(" ")[0];
+  const wFirst = w.split(" ")[0];
+  return singleMatch(t, w) || singleMatch(tFirst, wFirst) || singleMatch(t, wFirst) || singleMatch(tFirst, w);
 }
 
 function parseExampleLine(line, word) {

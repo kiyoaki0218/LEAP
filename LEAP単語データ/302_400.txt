@@ -256,7 +256,7 @@
 　派生・関連：sale「販売、売上高」⇨ for sale「売り物の」、on sale「販売されて」、seller「売り手、売れる商品」
 　［活用］sell - sold - sold
 　例文：
-　① We [sold] our car for [at] 500,000 yen.　①私たちは車を50万円で売った。
+　① We [sold] our car for 500,000 yen.　①私たちは車を50万円で売った。
 　② Her books [sell] very well.　②彼女の本は売れ行きがとてもよい（よく売れる）。
 
 324

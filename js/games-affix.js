@@ -57,6 +57,10 @@
     }
 
     function openAffixHub() {
+      if (typeof currentSubject !== "undefined" && currentSubject === "kobun") {
+        if (typeof showToast === "function") showToast("語源ラッシュはLEAP専用です");
+        return;
+      }
       loadAffixType();
       navigate("screen-affix");
       syncAffixTypeUi();

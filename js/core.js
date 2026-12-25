@@ -370,7 +370,7 @@
     // 今回のクイズで実際に使うゲームモード（忘却曲線復習などは常に通常）
     let quizGameMode = "normal";
 
-    // 古文は「例文クイズ」のみ使える（例文が無い語は語義→古語）。リスニング・スペルはLEAP専用
+    // 古文は「通常4択」と「例文」のみ使える（例文が無い語は語義→古語）。リスニング・スペル・和英・チャンクはLEAP専用
     function effectiveQuizStyle() {
       if (currentSubject === "kobun") return quizStyle === "context" ? "context" : "normal";
       return quizStyle;
@@ -467,6 +467,22 @@
         chunkBtn.className = style === "chunk" ? activeCls : idleCls;
         chunkBtn.disabled = isKobun;
         chunkBtn.classList.toggle("opacity-40", isKobun);
+      }
+      // 古文では計測しないスタイルを画面から外す
+      [listeningBtn, spellingBtn, jaToEnBtn, chunkBtn].forEach((btn) => {
+        if (btn) btn.classList.toggle("hidden", isKobun);
+      });
+      const selectHint = document.getElementById("quiz-select-hint");
+      if (selectHint) {
+        selectHint.textContent = isKobun
+          ? "迷ったら、下までスクロールして「この条件でスタート」を押すだけでOK（1章・10問・通常4択ではじめられます）。"
+          : "迷ったら、下までスクロールして「この条件でスタート」を押すだけでOK（Part 1・10問・通常4択ではじめられます）。";
+      }
+      const statusNote = document.getElementById("quiz-status-note");
+      if (statusNote) {
+        statusNote.innerHTML = isKobun
+          ? "設定は出題スタイルごとに別々に保存されます（通常4択／例文）。<br>未学習＝まだ出題なし／苦手＝正答率50%未満／学習中＝正答率50%以上だが定着前／定着＝3回以上正解かつ正答率90%以上（その出題スタイルの記録だけで判定）<br>👑マスター＝単語全体の別枠（<b>通常4択と例文の両方が定着</b>。例文クイズの無い語は通常4択のみ。マスターになっても各出題スタイルの状態はそのまま残ります）。<br>古文ではリスニング・スペル・和英・チャンクは計測しません。"
+          : "設定は出題スタイルごとに別々に保存されます（例: 通常4択は「未学習」、和英4択は「苦手」）。<br>未学習＝まだ出題なし／苦手＝正答率50%未満／学習中＝正答率50%以上だが定着前／定着＝正解3回以上かつ正答率90%以上（いずれもその出題スタイルの記録だけで判定）<br>👑マスター＝単語全体の別枠（英→日と日→英の両方が定着条件を満たす）。マスターになっても各出題スタイルの状態はそのまま残り、「マスター」で絞ると分野別の状態と重なって表示されます。<br>これまでにマスターになった単語は、記録を0にしないため、英→日（通常4択）と和英に定着タグを付けて引き継ぎます（一度だけ）。";
       }
       document.querySelectorAll("[data-game-mode]").forEach(btn => {
         const on = btn.dataset.gameMode === gameMode;
@@ -573,6 +589,8 @@
       ALL_WORDS = [...conf.words];
       PARTS = conf.parts;
       document.body.classList.toggle("kobun-mode", key === "kobun");
+      const affixTile = document.getElementById("home-affix-tile");
+      if (affixTile) affixTile.classList.toggle("hidden", key === "kobun");
       try { localStorage.setItem(SUBJECT_STORAGE_KEY, key); } catch (e) {}
 
       const heroBadge = document.getElementById("home-hero-badge");

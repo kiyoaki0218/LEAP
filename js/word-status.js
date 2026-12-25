@@ -25,6 +25,8 @@
    ============================================================ */
 (function (root) {
   const STYLES = ["normal", "context", "listening", "spelling", "ja_to_en", "chunk"];
+  // 古文は通常4択と例文の2種類だけ。マスターは両方の定着（例文が無い語は通常4択のみ）
+  const KOBUN_STYLES = ["normal", "context"];
   const STYLE_LABELS = {
     normal: "通常4択（英→日）",
     context: "例文",
@@ -57,6 +59,10 @@
 
   function pct(correct, total) {
     return total > 0 ? Math.round((correct / total) * 100) : 0;
+  }
+
+  function stylesFor(opts) {
+    return (opts && opts.kobun) ? KOBUN_STYLES : STYLES;
   }
 
   function emptyStyles() {
@@ -116,23 +122,24 @@
     return { enToJa: enToJa, jaToEn: { correct: by.ja_to_en.correct, total: by.ja_to_en.total } };
   }
 
-  function aggregateOf(stat) {
+  function aggregateOf(stat, opts) {
     const by = byStyleOf(stat);
     let total = 0;
     let correct = 0;
-    STYLES.forEach((s) => { total += by[s].total; correct += by[s].correct; });
+    stylesFor(opts).forEach((s) => { total += by[s].total; correct += by[s].correct; });
     return { correct: correct, total: total };
   }
 
   // 分野別サマリ（辞典一覧の代表値・単語詳細の内訳）
-  function summaryOf(stat) {
+  function summaryOf(stat, opts) {
+    const styles = stylesFor(opts);
     const by = byStyleOf(stat);
-    const played = STYLES.filter((s) => by[s].total > 0);
+    const played = styles.filter((s) => by[s].total > 0);
     let total = 0;
     let correct = 0;
-    STYLES.forEach((s) => { total += by[s].total; correct += by[s].correct; });
+    styles.forEach((s) => { total += by[s].total; correct += by[s].correct; });
     if (!played.length) {
-      return { played: [], unplayed: STYLES.slice(), avg: null, weakest: null, byStyle: by, total: 0, correct: 0 };
+      return { played: [], unplayed: styles.slice(), avg: null, weakest: null, byStyle: by, total: 0, correct: 0 };
     }
     let sum = 0;
     let weakest = null;
@@ -145,7 +152,7 @@
     });
     return {
       played: played,
-      unplayed: STYLES.filter((s) => by[s].total === 0),
+      unplayed: styles.filter((s) => by[s].total === 0),
       avg: Math.round(sum / played.length),
       weakest: weakest,
       byStyle: by,
@@ -160,8 +167,19 @@
     const strict = (o.strictMaster != null) ? !!o.strictMaster : STRICT_MASTER;
     if (!stat || typeof stat !== "object") return "unlearned";
     if (stat.mastered === true || legacyMastered(stat)) return "mastered";
-    const agg = aggregateOf(stat);
+    const agg = aggregateOf(stat, o);
     if (!agg.total) return "unlearned";
+    if (o.kobun && strict) {
+      const by = byStyleOf(stat);
+      const normalOk = isSettledStat(null, by.normal.correct, by.normal.total);
+      const needContext = o.hasContext !== false;
+      const contextOk = !needContext || isSettledStat(null, by.context.correct, by.context.total);
+      if (normalOk && contextOk) return "mastered";
+      const pk = pct(agg.correct, agg.total);
+      if (pk < 50) return "weak";
+      if (isSettledStat(null, agg.correct, agg.total)) return "settled";
+      return agg.correct >= 1 ? "learning" : "weak";
+    }
     const p = pct(agg.correct, agg.total);
     if (p < 50) return "weak";
     if (!isSettledStat(null, agg.correct, agg.total)) {
@@ -210,17 +228,21 @@
   // 一度限りの移行: この時点でマスターの単語は、英→日（normal）と和英（ja_to_en）に
   // 定着タグを付ける（旧データで英→日の記録が 0 に見えるのを防ぐ）。
   // 移行済みの印を語ごとに残すので、移行後に間違えても再び定着には戻さない。
-  function ensureMasteredStyles(stat) {
+  function ensureMasteredStyles(stat, opts) {
+    const o = opts || {};
     if (!stat || typeof stat !== "object") return false;
     if (stat.styleMasterMigrated === true) return false;
-    const mastered = isMastered(stat);
+    const mastered = isMastered(stat, o);
     const legacy = legacyMastered(stat);
     if (!stat.byStyle || typeof stat.byStyle !== "object") {
       stat.byStyle = byStyleOf(stat);
     }
     if (legacy || stat.mastered === true) stat.mastered = true;
     if (mastered) {
-      ["normal", "ja_to_en"].forEach((style) => {
+      const tags = o.kobun
+        ? (o.hasContext === false ? ["normal"] : ["normal", "context"])
+        : ["normal", "ja_to_en"];
+      tags.forEach((style) => {
         const cur = (stat.byStyle[style] && typeof stat.byStyle[style] === "object")
           ? stat.byStyle[style]
           : { correct: 0, total: 0 };
@@ -247,7 +269,8 @@
     const out = { unlearned: 0, weak: 0, learning: 0, settled: 0, mastered: 0 };
     const stats = (wordStats && typeof wordStats === "object") ? wordStats : {};
     Object.keys(stats).forEach((id) => {
-      const s = statusOf(stats[id], opts);
+      const per = (typeof opts === "function") ? opts(id) : opts;
+      const s = statusOf(stats[id], per);
       if (out[s] != null) out[s] += 1;
     });
     return out;
@@ -259,8 +282,24 @@
     const strict = (o.strictMaster != null) ? !!o.strictMaster : STRICT_MASTER;
     if (!stat || typeof stat !== "object") return "はじめて解く";
     if (legacyMastered(stat)) return "マスター済み";
-    const agg = aggregateOf(stat);
+    const agg = aggregateOf(stat, o);
     if (!agg.total) return "はじめて解く";
+    if (strict && o.kobun) {
+      const by = byStyleOf(stat);
+      const stepFor = (label, v) => {
+        if (!v || !v.total) return label + "が未プレイ";
+        if (v.correct < SETTLED_MIN_CORRECT) return label + " あと" + (SETTLED_MIN_CORRECT - v.correct) + "回正解";
+        if (pct(v.correct, v.total) < SETTLED_MIN_PCT) return label + " 正答率 " + pct(v.correct, v.total) + "%（90%以上で定着）";
+        return "";
+      };
+      const nStep = stepFor("通常4択", by.normal);
+      if (nStep) return nStep;
+      if (o.hasContext !== false) {
+        const cStep = stepFor("例文", by.context);
+        if (cStep) return cStep;
+      }
+      return "マスター済み";
+    }
     if (agg.correct < SETTLED_MIN_CORRECT) return "あと" + (SETTLED_MIN_CORRECT - agg.correct) + "回正解";
     if (pct(agg.correct, agg.total) < SETTLED_MIN_PCT) return "正答率 " + pct(agg.correct, agg.total) + "%（90%以上で定着）";
     if (!strict) return "マスター済み";
@@ -278,13 +317,13 @@
   // 解答を1件記録する（byStyle の加算と、旧データの移行）。
   // 旧データは和英だけ引き継ぎ、他分野は0から始める。旧マスターは mastered を保存する。
   // total / correct（全スタイル合算）の加算は呼び出し側の既存処理に任せる。
-  function recordAnswer(stat, style, isCorrect) {
+  function recordAnswer(stat, style, isCorrect, opts) {
     const s = (stat && typeof stat === "object") ? stat : {};
     if (!s.byStyle || typeof s.byStyle !== "object") {
       if (legacyMastered(s)) s.mastered = true;
       s.byStyle = byStyleOf(s);
     }
-    ensureMasteredStyles(s);
+    ensureMasteredStyles(s, opts);
     const key = STYLES.indexOf(style) >= 0 ? style : "normal";
     const cur = (s.byStyle[key] && typeof s.byStyle[key] === "object")
       ? s.byStyle[key]
@@ -318,6 +357,8 @@
 
   root.LeapWordStatus = {
     STYLES: STYLES,
+    KOBUN_STYLES: KOBUN_STYLES,
+    stylesFor: stylesFor,
     STYLE_LABELS: STYLE_LABELS,
     STYLE_SHORT: STYLE_SHORT,
     EN_TO_JA_STYLES: EN_TO_JA_STYLES,
@@ -327,6 +368,7 @@
     pct: pct,
     legacyMastered: legacyMastered,
     byStyleOf: byStyleOf,
+    aggregateOf: aggregateOf,
     directionStats: directionStats,
     summaryOf: summaryOf,
     statusOf: statusOf,

@@ -1039,7 +1039,7 @@
 　★①は a minute hour「細かい時間（→分）」から。（＊a second「秒」は a second minute hour「2番目の細かい時間（←minute よりもさらに細かい）」から。）
 　派生・関連：diminish「減少する」、minimum「最小限の」
 　例文：
-　① The station is ten [minutes'] [a ten-[minute]] walk from here.　①駅はここから歩いて10分です。
+　① The station is ten [minutes'] (a ten-minute) walk from here.　①駅はここから歩いて10分です。
 　② Wait a [minute].　②ちょっと待ってください。
 　③ take the [minutes] of the meeting　③会議の議事録を取る
 　④ a [minute] fraction　④ごく小さな破片

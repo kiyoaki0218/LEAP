@@ -154,8 +154,21 @@
       // 移行: すでにマスターの単語は英→日（通常4択）と和英に定着タグを付ける（一度だけ）
       let masteredStylesMigrated = false;
       if (typeof LeapWordStatus !== "undefined" && LeapWordStatus.ensureMasteredStyles) {
-        Object.values(userData.wordStats).forEach(stat => {
-          if (LeapWordStatus.ensureMasteredStyles(stat)) masteredStylesMigrated = true;
+        Object.keys(userData.wordStats).forEach(rawId => {
+          const stat = userData.wordStats[rawId];
+          const id = Number(rawId);
+          let opts;
+          if (id >= 10001) {
+            const w = (typeof KOBUN_SOURCE !== "undefined" && Array.isArray(KOBUN_SOURCE))
+              ? KOBUN_SOURCE.find(x => Number(x.id) === id)
+              : null;
+            const kd = (w && w.detail) || (typeof KOBUN_WORD_DETAILS !== "undefined" && KOBUN_WORD_DETAILS
+              ? (KOBUN_WORD_DETAILS[String(id)] || KOBUN_WORD_DETAILS[id])
+              : null);
+            const exs = (kd && Array.isArray(kd.examples)) ? kd.examples : [];
+            opts = { kobun: true, hasContext: exs.some(ex => ex && ex.quizEligible && ex.answer && ex.prompt && ex.prompt.includes("[ ____ ]")) };
+          }
+          if (LeapWordStatus.ensureMasteredStyles(stat, opts)) masteredStylesMigrated = true;
         });
       }
       if (masteredStylesMigrated) {

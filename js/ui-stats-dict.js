@@ -31,9 +31,11 @@
       return _learnedCount(u, (k, s) => (Number(s.correct) || 0) >= 3 && (!pred || pred(k, s)));
     }
     // マスター（英→日・日→英の両方向）の語数。判定は LeapWordStatus に一元化
+    // 「両方向の◯語」実績は LEAP の英→日/日→英を対象にするため、古文（10001〜）は数えない
     function _masteredCount(u) {
-      if (typeof LeapWordStatus === "undefined" || !LeapWordStatus.countStatuses) return 0;
-      return LeapWordStatus.countStatuses(u.wordStats).mastered;
+      if (typeof LeapWordStatus === "undefined" || !LeapWordStatus.isMastered) return 0;
+      const stats = (u && u.wordStats && typeof u.wordStats === "object") ? u.wordStats : {};
+      return Object.keys(stats).filter(id => Number(id) < 10001 && LeapWordStatus.isMastered(stats[id], undefined)).length;
     }
     // Partごとの解答済み単語の割合（0〜1）
     function _partCoverage(u, partId) {
@@ -785,11 +787,43 @@
       mastered: "マスター"
     };
 
+    // 単語のゾーンに合わせた判定オプション（古文は通常4択＋例文、例文が無い語は通常4択のみ）
+    function findStatusWord(id) {
+      const n = Number(id);
+      if (!Number.isFinite(n)) return null;
+      const pools = [];
+      if (typeof ALL_WORDS !== "undefined" && Array.isArray(ALL_WORDS)) pools.push(ALL_WORDS);
+      if (typeof KOBUN_SOURCE !== "undefined" && Array.isArray(KOBUN_SOURCE)) pools.push(KOBUN_SOURCE);
+      if (typeof LEAP_SOURCE !== "undefined" && Array.isArray(LEAP_SOURCE)) pools.push(LEAP_SOURCE);
+      for (let i = 0; i < pools.length; i++) {
+        const w = pools[i].find(x => Number(x.id) === n);
+        if (w) return w;
+      }
+      return null;
+    }
+    function hasKobunQuizExample(w) {
+      const d = (w && w.detail) || (typeof KOBUN_WORD_DETAILS !== "undefined" && KOBUN_WORD_DETAILS
+        ? (KOBUN_WORD_DETAILS[String(w.id)] || KOBUN_WORD_DETAILS[w.id])
+        : null);
+      const list = (d && Array.isArray(d.examples)) ? d.examples : [];
+      return list.some(ex => ex && ex.quizEligible && ex.answer && ex.prompt && ex.prompt.includes("[ ____ ]"));
+    }
+    function statusOptsForWord(w) {
+      if (!w) return undefined;
+      const isKobun = (w.subject === "kobun") || (typeof w.num === "number") || Number(w.id) >= 10001;
+      if (!isKobun) return undefined;
+      return { kobun: true, hasContext: hasKobunQuizExample(w) };
+    }
+    function statusOptsForId(id) {
+      return statusOptsForWord(findStatusWord(id));
+    }
+
     // マスターは単語全体の別枠（分野別の状態とは重複してよい）
     function isWordMastered(id) {
       const s = (userData.wordStats || {})[id];
       if (!s) return false;
-      if (typeof LeapWordStatus !== "undefined" && LeapWordStatus.isMastered) return LeapWordStatus.isMastered(s);
+      const opts = statusOptsForId(id);
+      if (typeof LeapWordStatus !== "undefined" && LeapWordStatus.isMastered) return LeapWordStatus.isMastered(s, opts);
       if (s.mastered === true) return true;
       return getWordStatus(id) === "mastered";
     }
@@ -800,9 +834,10 @@
       const s = (userData.wordStats || {})[id];
       if (!s) return "unlearned";
       if (!s.total && !s.byStyle) return "unlearned";
+      const opts = statusOptsForId(id);
       if (typeof LeapWordStatus !== "undefined") {
         if (style && LeapWordStatus.statusOfStyle) return LeapWordStatus.statusOfStyle(s, style);
-        if (LeapWordStatus.statusOf) return LeapWordStatus.statusOf(s);
+        if (LeapWordStatus.statusOf) return LeapWordStatus.statusOf(s, opts);
       }
       if (!s.total) return "unlearned";
       const pct = Math.round((s.correct / s.total) * 100);
@@ -924,7 +959,7 @@
         if (st) {
           const status = getWordStatus(w.id, listStyle);
           const sum = (typeof LeapWordStatus !== "undefined" && LeapWordStatus.summaryOf)
-            ? LeapWordStatus.summaryOf(st)
+            ? LeapWordStatus.summaryOf(st, statusOptsForWord(w))
             : null;
           const styleStat = (sum && sum.byStyle && sum.byStyle[listStyle]) || { correct: 0, total: 0 };
           if (styleStat.total > 0) {
@@ -1113,6 +1148,7 @@
       currentDetailWord = w;
       // 🚩 データの誤り報告がどの語かを参照できるようにする
       if (w && w.id != null) modal.dataset.wordId = String(w.id);
+      else delete modal.dataset.wordId;
       const d = w.detail || null;
 
       const meta = document.getElementById("word-detail-meta");
@@ -1155,11 +1191,12 @@
 
       // 分野（出題スタイル）別の学習状況。既定は1行サマリ、タップで内訳（未プレイの分野も出す）
       const wordStat = (userData.wordStats || {})[w.id];
+      const statOpts = statusOptsForWord(w);
       if (typeof LeapWordStatus !== "undefined" && LeapWordStatus.summaryOf
         && w.id != null && wordStat && Number(wordStat.total) > 0) {
-        const sum = LeapWordStatus.summaryOf(wordStat);
-        const wholeStatus = LeapWordStatus.statusOf(wordStat);
-        const mastered = (typeof LeapWordStatus.isMastered === "function") ? LeapWordStatus.isMastered(wordStat) : wholeStatus === "mastered";
+        const sum = LeapWordStatus.summaryOf(wordStat, statOpts);
+        const wholeStatus = LeapWordStatus.statusOf(wordStat, statOpts);
+        const mastered = (typeof LeapWordStatus.isMastered === "function") ? LeapWordStatus.isMastered(wordStat, statOpts) : wholeStatus === "mastered";
         const statusLabel = mastered
           ? "👑 マスター（別枠）"
           : ({ unlearned: "未学習", weak: "苦手", learning: "学習中", settled: "定着", mastered: "マスター" }[wholeStatus] || "学習中");
@@ -1172,7 +1209,8 @@
         const weakestText = (sum.weakest && sum.played.length > 1 && sum.weakest.pct < 100)
           ? `最弱 ${sum.weakest.short} ${sum.weakest.pct}%`
           : "";
-        const rows = LeapWordStatus.STYLES.map((style) => {
+        const statusStyles = (typeof LeapWordStatus.stylesFor === "function") ? LeapWordStatus.stylesFor(statOpts) : LeapWordStatus.STYLES;
+        const rows = statusStyles.map((style) => {
           const v = sum.byStyle[style];
           const played = v.total > 0;
           const rate = played ? LeapWordStatus.pct(v.correct, v.total) + "%" : "未プレイ";
@@ -1193,14 +1231,16 @@
           + `</div>`
           + `<p class="text-xs font-bold text-slate-900 mt-1">${escapeHtml(statusLabel)} ・ ${escapeHtml(summaryText)}</p>`
           + (weakestText ? `<p class="text-[11px] font-bold text-rose-600 mt-0.5">${escapeHtml(weakestText)}</p>` : "")
-          + `<p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(LeapWordStatus.nextStep(wordStat))}</p>`
+          + `<p class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(LeapWordStatus.nextStep(wordStat, statOpts))}</p>`
           + `</summary>`
           + `<div class="mt-2 pt-2 border-t border-slate-200">`
           + `<table class="w-full text-[11px]">`
           + `<thead><tr class="text-[10px] text-slate-400"><th class="text-left font-bold py-1 pr-2">分野</th><th class="text-right font-bold py-1 px-1">判定</th><th class="text-right font-bold py-1 px-2">正答率</th><th class="text-right font-bold py-1 pl-2">回数</th></tr></thead>`
           + `<tbody>${rows}</tbody>`
           + `</table>`
-          + `<p class="text-[10px] text-slate-400 mt-2 leading-relaxed">「未プレイ」はまだその分野で解いていない分野です（分野別の記録は 2026-12 以降）。マスターは単語全体の別枠で、分野別の判定とは重複します。</p>`
+          + `<p class="text-[10px] text-slate-400 mt-2 leading-relaxed">${isKobunWord
+            ? "「未プレイ」はまだその分野で解いていない分野です。古文のマスターは通常4択と例文の両方が定着（例文クイズの無い語は通常4択のみ）で、分野別の判定とは重複します。"
+            : "「未プレイ」はまだその分野で解いていない分野です（分野別の記録は 2026-12 以降）。マスターは単語全体の別枠で、分野別の判定とは重複します。"}</p>`
           + `</div>`
           + `</details>`;
       }
@@ -1505,8 +1545,11 @@
     }
 
     // [ ] は本書の赤字（重要語・正解・訳の要点）として強調する
+    // [ ] は本書の赤字（重要語・正解・訳の要点）、{{ }} は傍線部として表示する
     function kobunRefInline(text) {
-      return escapeHtml(String(text || "")).replace(/\[([^\[\]]*[^\[\]\s][^\[\]]*)\]/g, '<span class="font-bold text-rose-600">$1</span>');
+      return escapeHtml(String(text || ""))
+        .replace(/\{\{([^{}]+)\}\}/g, '<span class="underline decoration-rose-500 decoration-2 underline-offset-2 font-semibold">$1</span>')
+        .replace(/\[([^\[\]]*[^\[\]\s][^\[\]]*)\]/g, '<span class="font-bold text-rose-600">$1</span>');
     }
 
     function kobunRefArrowHtml(t) {
@@ -1591,21 +1634,34 @@
       const m = first.match(/^(\d+)\s*([\s\S]*)$/);
       const no = m ? m[1] : "";
       const head = m ? m[2] : first;
-      const rest = [];
-      let choices = "";
+      const bodyLines = [];
+      const choiceLines = [];
+      const answerLines = [];
+      let inAnswer = false;
       lines.slice(1).forEach(line => {
         const t = String(line || "").trim();
         if (!t) return;
-        if (!choices && /^[①-⑳]/.test(t)) { choices = kobunRefChoicesHtml(t); return; }
-        rest.push(t);
+        if (/^→/.test(t)) inAnswer = true;
+        if (inAnswer) { answerLines.push(t); return; }
+        if (/^[①-⑳]/.test(t) || /^[ABＡＢ][：:]\s*[①-⑳]/.test(t)) { choiceLines.push(t); return; }
+        bodyLines.push(t);
       });
+      const choicesHtml = choiceLines.map(t => /^[①-⑳]/.test(t) ? kobunRefChoicesHtml(t) : kobunRefLineBodyHtml(t)).join("");
+      // 解答・訳は最初は閉じておく（設問と選択肢だけ先に見える）
+      const answerHtml = answerLines.length
+        ? `<details class="rounded-lg border border-emerald-200 bg-white/70 px-2.5 py-2">`
+          + `<summary class="cursor-pointer select-none text-[11px] font-bold text-emerald-700">解答・訳を見る</summary>`
+          + `<div class="mt-2 space-y-1.5">${answerLines.map(t => kobunRefLineHtml(t)).join("")}</div>`
+          + `</details>`
+        : "";
       return `<div class="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-3 space-y-2">`
         + `<div class="flex gap-2 items-start">`
         + `<span class="shrink-0 mt-0.5 min-w-[24px] h-6 px-1 rounded-md bg-slate-900 text-white text-[10px] font-bold flex items-center justify-center">${escapeHtml(no || "問")}</span>`
         + `<p class="min-w-0 flex-1 text-[13px] font-semibold text-slate-800 leading-relaxed break-words">${kobunRefInline(head)}</p>`
         + `</div>`
-        + (choices ? `<div class="pl-1 sm:pl-8">${choices}</div>` : "")
-        + (rest.length ? `<div class="space-y-1.5 pl-1 sm:pl-8">${rest.map(t => kobunRefLineHtml(t)).join("")}</div>` : "")
+        + (bodyLines.length ? `<div class="space-y-1.5 pl-1 sm:pl-8">${bodyLines.map(t => kobunRefLineHtml(t)).join("")}</div>` : "")
+        + (choicesHtml ? `<div class="space-y-1.5 pl-1 sm:pl-8">${choicesHtml}</div>` : "")
+        + (answerHtml ? `<div class="pl-1 sm:pl-8">${answerHtml}</div>` : "")
         + `</div>`;
     }
 
@@ -1700,7 +1756,7 @@
         + `<p class="text-[10px] font-bold uppercase tracking-widest text-emerald-300">KOBUN REFERENCE</p>`
         + `<h3 class="text-lg font-extrabold mt-0.5">${escapeHtml(ch.label)}</h3>`
         + (ch.subtitle ? `<p class="text-[11px] text-slate-300 mt-0.5 leading-relaxed">${escapeHtml(ch.subtitle)}</p>` : "")
-        + `<p class="text-[10px] text-slate-400 mt-1.5">全${kobunRefChapters.length}章中 ${kobunRefTab + 1}章目 ・ [ ] の語は重要語・正解</p>`
+        + `<p class="text-[10px] text-slate-400 mt-1.5">全${kobunRefChapters.length}章中 ${kobunRefTab + 1}章目 ・ [ ] の語は重要語・正解 ・ 下線は傍線部</p>`
         + `</div>`;
       box.innerHTML = header + kobunRefChapterHtml(ch);
     }

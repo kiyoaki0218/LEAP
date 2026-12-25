@@ -1,7 +1,7 @@
 /* ============================================================
    志望校ロードマップ
    ------------------------------------------------------------
-   志望校と試験日から「1日あたりの語数」と「Part ごとの期限」を逆算し、
+       志望校と試験日から「1日あたりの語数」と「範囲ごとの期限」を逆算し、
    いまの習得状況と比べて先行/遅れを出す。
    計算部分（LeapRoadmapPlan）は DOM 非依存でテスト可能。
    ============================================================ */
@@ -231,7 +231,7 @@
           <span class="text-xl">🎯</span>
           <div class="min-w-0 flex-1">
             <p class="text-sm font-extrabold text-slate-900">志望校ロードマップ</p>
-            <p class="text-[11px] text-slate-500 mt-0.5">志望校と試験日から、1日のノルマとPart期限を自動で作ります</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">志望校と試験日から、1日のノルマと範囲期限を自動で作ります</p>
           </div>
           <button type="button" onclick="openRoadmap()" class="shrink-0 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold rounded-xl transition cursor-pointer">計画を作る</button>
         </div>`;

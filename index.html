@@ -11,7 +11,7 @@
     <script>
     // キャッシュ強制更新ロジック: 新バージョン検知時に古いServiceWorkerキャッシュを破棄
     (function() {
-      const APP_VER = "leap-v115-all-screens-count-audit";
+      const APP_VER = "leap-v117-kobun-vertical";
       try {
         const storedVer = localStorage.getItem("LEAP_APP_CACHE_VER");
         if (storedVer !== APP_VER) {
@@ -400,7 +400,7 @@
               <span class="menu-tile-label">学習記録</span>
               <span class="menu-tile-sub">カレンダー</span>
             </button>
-            <button type="button" class="menu-tile" onclick="openAffixHub()">
+            <button type="button" id="home-affix-tile" class="menu-tile" onclick="openAffixHub()">
               <span class="menu-tile-icon">🧩</span>
               <span class="menu-tile-label">語源ラッシュ</span>
               <span class="menu-tile-sub">接辞ゲーム</span>
@@ -492,7 +492,7 @@
         <button type="button" onclick="navigate('screen-home')" class="text-sm text-slate-500 hover:text-slate-800 shrink-0 whitespace-nowrap">戻る</button>
       </div>
 
-      <p class="text-[11px] text-slate-500 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 leading-relaxed">迷ったら、下までスクロールして「この条件でスタート」を押すだけでOK（Part 1・10問・通常4択ではじめられます）。</p>
+      <p id="quiz-select-hint" class="text-[11px] text-slate-500 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 leading-relaxed">迷ったら、下までスクロールして「この条件でスタート」を押すだけでOK（Part 1・10問・通常4択ではじめられます）。</p>
 
       <!-- 出題スタイル（通常4択 / 例文・文脈テスト） -->
       <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm space-y-2">
@@ -617,7 +617,7 @@
           <button type="button" data-quiz-status="settled" onclick="setQuizStatusFilter('settled')">定着<span class="quiz-status-count">0</span></button>
           <button type="button" data-quiz-status="mastered" onclick="setQuizStatusFilter('mastered')">マスター<span class="quiz-status-count">0</span></button>
         </div>
-        <p class="text-[11px] text-slate-400 leading-relaxed">設定は出題スタイルごとに別々に保存されます（例: 通常4択は「未学習」、和英4択は「苦手」）。<br>未学習＝まだ出題なし／苦手＝正答率50%未満／学習中＝正答率50%以上／定着＝正解3回以上かつ正答率90%以上（いずれもその出題スタイルの記録だけで判定）<br>👑マスター＝単語全体の別枠（英→日と日→英の両方が定着条件を満たす）。マスターになっても各出題スタイルの状態はそのまま残り、「マスター」で絞ると分野別の状態と重なって表示されます。<br>これまでにマスターになった単語は、記録を0にしないため、英→日（通常4択）と和英に定着タグを付けて引き継ぎます（一度だけ）。</p>
+        <p id="quiz-status-note" class="text-[11px] text-slate-400 leading-relaxed">設定は出題スタイルごとに別々に保存されます（例: 通常4択は「未学習」、和英4択は「苦手」）。<br>未学習＝まだ出題なし／苦手＝正答率50%未満／学習中＝正答率50%以上だが定着前／定着＝正解3回以上かつ正答率90%以上（その出題スタイルの記録だけで判定）<br>👑マスター＝単語全体の別枠（英→日と日→英の両方が定着条件を満たす）。マスターになっても各出題スタイルの状態はそのまま残り、「マスター」で絞ると分野別の状態と重なって表示されます。<br>これまでにマスターになった単語は、記録を0にしないため、英→日（通常4択）と和英に定着タグを付けて引き継ぎます（一度だけ）。</p>
       </div>
 
       <button type="button" id="start-quiz-btn" onclick="startCustomQuiz()" class="w-full py-4 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
@@ -1424,7 +1424,7 @@
 
       <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
         <div class="flex items-center justify-between">
-          <p class="text-xs font-bold text-slate-700">Part別の定着率（定着＋マスター）</p>
+          <p id="stats-parts-title" class="text-xs font-bold text-slate-700">Part別の定着率（定着＋マスター）</p>
           <span id="stats-zone-badge" class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">LEAP</span>
         </div>
         <div id="stats-parts" class="space-y-2.5"></div>
@@ -1477,7 +1477,7 @@
       <div class="flex items-center justify-between pb-2 border-b border-slate-200">
         <div>
           <h2 class="text-xl font-bold text-slate-900">🎯 志望校ロードマップ</h2>
-          <p class="text-xs text-slate-400">志望校と試験日から、1日の語数とPart期限を逆算</p>
+          <p class="text-xs text-slate-400">志望校と試験日から、1日の語数と範囲ごとの期限を逆算</p>
         </div>
         <button type="button" onclick="navigate('screen-home')" class="text-sm text-slate-500 hover:text-slate-800 shrink-0 whitespace-nowrap">戻る</button>
       </div>
@@ -2545,15 +2545,15 @@
         <ol class="space-y-3">
           <li class="flex gap-2.5">
             <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">1</span>
-            <span class="text-xs text-slate-600 leading-relaxed"><b class="text-slate-900">範囲と問題数を選んでスタート</b><br>トップの「クイズを始める」→ Part を選ぶ →「この条件でスタート」。最初は10問がおすすめです。</span>
+            <span class="text-xs text-slate-600 leading-relaxed"><b class="text-slate-900">範囲と問題数を選んでスタート</b><br>トップの「クイズを始める」→ 範囲（Part／章）を選ぶ →「この条件でスタート」。最初は10問がおすすめです。</span>
           </li>
           <li class="flex gap-2.5">
             <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">2</span>
-            <span class="text-xs text-slate-600 leading-relaxed"><b class="text-slate-900">答え合わせの画面で意味を確認</b><br>4択を選ぶと正解と語義が出ます。間違えた単語は自動で「苦手」に登録されます。</span>
+            <span class="text-xs text-slate-600 leading-relaxed"><b class="text-slate-900">答え合わせの画面で意味を確認</b><br>4択を選ぶと正解と語義が出ます。間違えた単語は自動で復習リストに登録されます。</span>
           </li>
           <li class="flex gap-2.5">
             <span class="w-6 h-6 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold flex items-center justify-center shrink-0">3</span>
-            <span class="text-xs text-slate-600 leading-relaxed"><b class="text-slate-900">翌日トップの「復習」を押す</b><br>忘れかけた頃にちょうど出てくるので、覚え直しが最小の回数で済みます。</span>
+            <span class="text-xs text-slate-600 leading-relaxed"><b class="text-slate-900">翌日トップの「今日復習」を押す</b><br>忘れかけた頃にちょうど出てくるので、覚え直しが最小の回数で済みます。</span>
           </li>
         </ol>
 
@@ -2562,15 +2562,17 @@
           <div class="grid grid-cols-2 gap-1.5 text-[11px]">
             <span class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-500">未学習：まだ出題なし</span>
             <span class="px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700">苦手：正答率50%未満</span>
-            <span class="px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700">学習中：正答率50%以上</span>
-            <span class="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">マスター：3回以上正解</span>
+            <span class="px-2 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-700">学習中：正答率50%以上だが定着前</span>
+            <span class="px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700">定着：3回以上正解・正答率90%以上</span>
+            <span class="col-span-2 px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">マスター：英→日と和英の両方が定着（古文は通常4択と例文。例文クイズの無い語は通常4択のみ）</span>
           </div>
+          <p class="text-[10px] text-slate-400 leading-relaxed">判定は出題スタイルごと。マスターは単語全体の別枠で、分野別の状態とは重複して表示されます。</p>
         </div>
 
         <div class="rounded-xl border border-slate-200 p-3 space-y-1.5">
           <p class="text-[11px] font-extrabold text-slate-700">🧭 慣れてきたら使える機能</p>
           <p class="text-[11px] text-slate-500 leading-relaxed">
-            <b class="text-slate-700">例文・リスニング・スペル</b>で同じ単語を別角度から練習／<b class="text-slate-700">到達度テスト</b>で50問の実力チェック／<b class="text-slate-700">学習記録</b>でカレンダーとマスター率／<b class="text-slate-700">語源ラッシュ</b>で接辞をゲーム感覚で暗記。トップの「ほかのメニュー」にまとまっています。
+            <b class="text-slate-700">例文・文脈・リスニング・スペル・和英・チャンク</b>で同じ単語を別角度から練習（古文は通常4択と例文）／<b class="text-slate-700">到達度テスト</b>で50問の実力チェック／<b class="text-slate-700">学習記録</b>でカレンダーとマスター率／<b class="text-slate-700">語源ラッシュ</b>で接辞をゲーム感覚で暗記（LEAPのみ）。トップの「ほかのメニュー」にまとまっています。
           </p>
         </div>
 
